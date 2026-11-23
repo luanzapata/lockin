@@ -1,0 +1,86 @@
+/**
+ * Semáforo de segurança (SPEC 5).
+ *
+ * Verde: ritmo até o limite verde/amarelo (inclusive).
+ * Amarelo: acima disso até o limite amarelo/vermelho (inclusive).
+ * Vermelho: acima do limite amarelo/vermelho, OU meta calórica abaixo do piso,
+ *           OU déficit acima da fração máxima do gasto total com TEF (decisão fechada 11).
+ */
+import type { Parametros, Sexo } from "./config";
+import { exigirNumeroFinito, exigirPositivo } from "./erros";
+import { gastoTotal, metaCalorica } from "./metaCalorica";
+import { ritmoPercentualDeDeficit } from "./deficit";
+
+export type Cor = "verde" | "amarelo" | "vermelho";
+
+export type MotivoSemaforo = "ritmo_agressivo" | "ritmo_acima_do_limite" | "abaixo_do_piso" | "deficit_acima_do_limite";
+
+export interface ResultadoSemaforo {
+  cor: Cor;
+  motivos: MotivoSemaforo[];
+  metaCalorica: number;
+  piso: number;
+  gastoTotalNaMeta: number;
+  deficitMaximo: number;
+  ritmoPercentualSemana: number;
+}
+
+const ORDEM: Record<Cor, number> = { verde: 0, amarelo: 1, vermelho: 2 };
+
+export function corMaisGrave(a: Cor, b: Cor): Cor {
+  return ORDEM[a] >= ORDEM[b] ? a : b;
+}
+
+export function avaliarSemaforo(
+  e: { ritmoPercentualSemana: number; G: number; D: number; sexo: Sexo },
+  P: Parametros,
+): ResultadoSemaforo {
+  exigirNumeroFinito(e.ritmoPercentualSemana, "ritmo");
+  exigirPositivo(e.G, "G");
+  exigirNumeroFinito(e.D, "D");
+  const motivos: MotivoSemaforo[] = [];
+  let cor: Cor = "verde";
+
+  if (e.ritmoPercentualSemana > P.semaforoLimiteAmareloVermelho) {
+    cor = "vermelho";
+    motivos.push("ritmo_acima_do_limite");
+  } else if (e.ritmoPercentualSemana > P.semaforoLimiteVerdeAmarelo) {
+    cor = "amarelo";
+    motivos.push("ritmo_agressivo");
+  }
+
+  const meta = metaCalorica(e.G, e.D, P.tef);
+  const piso = e.sexo === "masculino" ? P.pisoCaloricoMasculino : P.pisoCaloricoFeminino;
+  if (meta < piso) {
+    cor = "vermelho";
+    motivos.push("abaixo_do_piso");
+  }
+
+  const total = gastoTotal(e.G, meta, P.tef);
+  const deficitMaximo = P.deficitMaximoFracaoGastoTotal * total;
+  if (e.D > deficitMaximo) {
+    cor = "vermelho";
+    motivos.push("deficit_acima_do_limite");
+  }
+
+  return {
+    cor,
+    motivos,
+    metaCalorica: meta,
+    piso,
+    gastoTotalNaMeta: total,
+    deficitMaximo,
+    ritmoPercentualSemana: e.ritmoPercentualSemana,
+  };
+}
+
+/** Atalho: avalia o semáforo a partir de um déficit D, derivando o ritmo pelo peso tendência. */
+export function avaliarSemaforoPorDeficit(
+  e: { D: number; G: number; pesoTendencia: number; sexo: Sexo },
+  P: Parametros,
+): ResultadoSemaforo {
+  return avaliarSemaforo(
+    { ritmoPercentualSemana: ritmoPercentualDeDeficit(e.D, e.pesoTendencia, P), G: e.G, D: e.D, sexo: e.sexo },
+    P,
+  );
+}
