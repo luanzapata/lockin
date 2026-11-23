@@ -383,6 +383,11 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
 14. Aviso do plano alimentar quando o total diferir mais de 10% da meta calórica.
 15. Ritmo real medido nos últimos 14 dias (variação do peso tendência); sem dados suficientes, a projeção mostra "dados insuficientes".
 16. Plausibilidade: o app pede confirmação quando a ingestão do dia fica abaixo de metade do basal.
+17. Peso-alvo com IMC abaixo de 18,5 é **bloqueado** (não só alertado), pelo princípio 6.
+18. Prazos em dias (estender a data, modo por ritmo, projeção) são arredondados para cima.
+19. Escolha automática de variante só nos grupos em que todas as variantes são por esforço (leve, moderada, vigorosa). Nos grupos por velocidade, carga ou modalidade (corrida, bicicleta ergométrica, tênis etc.) o usuário escolhe.
+20. Treino extra também ocupa tempo de "Sentado, descanso ou TV", como o treino planejado.
+21. Deslize: com aumento acima do limite de redistribuição, mesmo no verde, recomenda estender a data. Se a meta atual já estiver no vermelho, não há recomendação automática e a meta precisa ser refeita com data mais distante.
 
 **Em aberto**
 
