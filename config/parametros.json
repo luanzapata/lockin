@@ -1,11 +1,29 @@
 {
-  "versao": "2026-11-23.1",
+  "versao": "2026-11-23.2",
   "parametros": {
-    "tef": {
-      "valor": 0.10,
-      "unidade": "fração da ingestão",
-      "fonte": "SPEC.md v0.4, seção 4.3 e decisão fechada 2",
-      "status": "provisório, validar com nutricionista"
-    }
+    "tef": { "valor": 0.10, "unidade": "fração da ingestão", "fonte": "SPEC v0.4 §4.3; decisão fechada 2", "status": "provisório (referência geral; revisão profissional opcional)" },
+    "kcalPorKgGordura": { "valor": 7700, "unidade": "kcal/kg", "fonte": "SPEC v0.4 §4.3 e §5", "status": "provisório (referência geral; revisão profissional opcional)" },
+    "semaforoLimiteVerdeAmarelo": { "valor": 0.75, "unidade": "% do peso por semana", "fonte": "SPEC v0.4 §5", "status": "provisório (referência geral; revisão profissional opcional)" },
+    "semaforoLimiteAmareloVermelho": { "valor": 1.0, "unidade": "% do peso por semana", "fonte": "SPEC v0.4 §5", "status": "provisório (referência geral; revisão profissional opcional)" },
+    "pisoCaloricoFeminino": { "valor": 1200, "unidade": "kcal/dia", "fonte": "SPEC v0.4 §5 (referência geral)", "status": "provisório (referência geral; revisão profissional opcional)" },
+    "pisoCaloricoMasculino": { "valor": 1500, "unidade": "kcal/dia", "fonte": "SPEC v0.4 §5 (referência geral)", "status": "provisório (referência geral; revisão profissional opcional)" },
+    "deficitMaximoFracaoGastoTotal": { "valor": 0.25, "unidade": "fração do gasto total com TEF", "fonte": "SPEC v0.4 §5; decisão fechada 11", "status": "provisório (referência geral; revisão profissional opcional)" },
+    "imcMinimoPesoAlvo": { "valor": 18.5, "unidade": "kg/m²", "fonte": "SPEC v0.4 §3.2 e §5", "status": "provisório (referência geral; revisão profissional opcional)" },
+    "idadeMinima": { "valor": 18, "unidade": "anos", "fonte": "SPEC v0.4 §3.6", "status": "definido" },
+    "janelaMediaMovelDias": { "valor": 7, "unidade": "dias", "fonte": "SPEC v0.4 §4.7", "status": "provisório" },
+    "janelaRitmoRealDias": { "valor": 14, "unidade": "dias", "fonte": "SPEC v0.5 §4.7; padrão recomendado, decisão de 23/11/2026", "status": "provisório" },
+    "intensidadeLeveMaximo": { "valor": 3, "unidade": "esforço 1 a 10", "fonte": "SPEC v0.4 §3.4", "status": "definido" },
+    "intensidadeModeradaMaximo": { "valor": 6, "unidade": "esforço 1 a 10", "fonte": "SPEC v0.4 §3.4", "status": "definido" },
+    "categoriaSubstituidaPorTreino": { "valor": "07020", "unidade": "código Compendium", "fonte": "SPEC v0.4 §4.2; decisão fechada 8", "status": "definido" },
+    "redistribuicaoAumentoMaximoKcal": { "valor": 150, "unidade": "kcal/dia", "fonte": "SPEC v0.4 §6.4", "status": "provisório (referência geral; revisão profissional opcional)" },
+    "deslizesRepetidosQuantidade": { "valor": 2, "unidade": "deslizes", "fonte": "SPEC v0.4 §6.4; decisão fechada 12", "status": "provisório" },
+    "deslizesRepetidosJanelaDias": { "valor": 14, "unidade": "dias", "fonte": "SPEC v0.4 §6.4; decisão fechada 12", "status": "provisório" },
+    "presumidosSeguidosParaConfirmacao": { "valor": 3, "unidade": "dias", "fonte": "SPEC v0.4 §6.2", "status": "provisório" },
+    "prazoDetalhamentoDias": { "valor": 1, "unidade": "dias após o dia da alteração (até o fim do dia)", "fonte": "SPEC v0.4 §6.2; decisão fechada 1", "status": "definido" },
+    "lembretesMaximoPorDiaPendente": { "valor": 2, "unidade": "lembretes", "fonte": "SPEC v0.4 §6.2", "status": "definido" },
+    "fracaoMaximaMargemConsumo": { "valor": 0.5, "unidade": "fração do saldo positivo", "fonte": "SPEC v0.4 §6.5", "status": "provisório" },
+    "plausibilidadeFracaoBasal": { "valor": 0.5, "unidade": "fração do basal", "fonte": "SPEC v0.5 §6.2 (exemplo da própria spec adotado)", "status": "provisório" },
+    "avisoPlanoAlimentarFracao": { "valor": 0.10, "unidade": "fração da meta calórica", "fonte": "SPEC v0.4 §3.5; decisão do usuário em 23/11/2026", "status": "provisório" },
+    "metodosGorduraConfiaveis": { "valor": ["dexa", "bioimpedancia_clinica", "dobras_profissional"], "unidade": "métodos", "fonte": "SPEC v0.4 §4.1", "status": "definido" }
   }
 }

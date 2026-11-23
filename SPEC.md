@@ -1,12 +1,14 @@
 # Lock IN — Especificação do projeto
 
-Versão 0.4 · 23 de novembro de 2026 · Rascunho para validação
+Versão 0.5 · 23 de novembro de 2026 · Rascunho para validação
 
 Lock IN é um aplicativo de uso pessoal (com potencial de abrir para outras pessoas no futuro) para controlar treinos e dieta com precisão. Ele calcula gasto calórico e déficit, mostra o quanto o usuário está perto ou longe da meta e entrega resumos diários, semanais e mensais.
 
 Este arquivo é a fonte de verdade do projeto. Substitui a versão 0.1 do documento criado na conversa.
 
 **Mudanças da v0.4:** a v1 passa a rodar localmente no computador, sem custo de hospedagem; nuvem, celular e Telegram ficam para depois da validação. Stack definida (seção 11). Novas decisões fechadas sobre treino, intensidade, semana, semáforo e deslizes (seção 11).
+
+**Mudanças da v0.5:** o app deve funcionar sem depender de um profissional. Os parâmetros de segurança usam referências gerais conservadoras; a revisão por nutricionista passa a ser opcional. Detalhes técnicos de cálculo seguem o padrão recomendado (o usuário delegou essas decisões). Novas decisões fechadas 13 a 16.
 
 ---
 
@@ -37,7 +39,7 @@ Este arquivo é a fonte de verdade do projeto. Substitui a versão 0.1 do docume
 
 1. **Cálculo é código determinístico.** Basal, gasto, déficit, projeção e semáforo são funções testadas.
 2. **IA só interpreta e explica.** Nunca calcula nem escolhe recomendações.
-3. **Parâmetros de segurança em configuração**, para ajuste e validação por um profissional.
+3. **Parâmetros de segurança em configuração**, com referências gerais conservadoras. O app funciona sem acompanhamento profissional para adultos que passam na triagem; a revisão por um profissional é opcional e altera só a configuração, não o código.
 4. **Estimativa é tratada como estimativa.** O app calibra o gasto estimado com a tendência real do peso.
 5. **Tom neutro.** Mensagens informam, não culpam nem premiam em excesso.
 6. **Segurança antes de meta.** Uma meta insegura não é aceita, nem como padrão nem por redistribuição automática.
@@ -377,6 +379,10 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
 10. Semana de segunda a domingo.
 11. Limites exatos do semáforo ficam na cor mais segura (0,75% verde; 1,0% amarelo). O limite de 25% usa o gasto total com TEF.
 12. Deslizes repetidos: 2 ou mais em 14 dias (provisório).
+13. Basal recalculado toda segunda-feira, junto com a meta semanal, usando o peso tendência do dia.
+14. Aviso do plano alimentar quando o total diferir mais de 10% da meta calórica.
+15. Ritmo real medido nos últimos 14 dias (variação do peso tendência); sem dados suficientes, a projeção mostra "dados insuficientes".
+16. Plausibilidade: o app pede confirmação quando a ingestão do dia fica abaixo de metade do basal.
 
 **Em aberto**
 
@@ -387,7 +393,7 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
 5. Proteção de dados (LGPD): armazenamento, consentimento e exclusão, antes de abrir a outros usuários.
 6. Base nutricional (TACO, USDA ou Open Food Facts) e como lidar com alimentos que ela não cobre.
 7. Hospedagem na nuvem e formato para celular, depois da validação local (preferência por opções gratuitas).
-8. Limiares sem número definido: mudança de peso tendência que dispara o recálculo do basal (4.1); diferença entre plano alimentar e meta que gera aviso (3.5); divergência do ritmo real que gera aviso (6.2); confirmar "metade do basal" como limite de plausibilidade (6.2).
+8. Divergência entre o ritmo real do peso e o previsto que gera aviso (6.2): definir durante o uso real, junto com a calibração.
 
 ## 12. Riscos e limitações
 
@@ -404,7 +410,7 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
 ## 13. Plano de construção por fases
 
 0. **Preparação:** ambiente (Node.js), repositório git e estrutura de pastas.
-1. **Validação da especificação:** revisar parâmetros, MET e regras (ideal: com um nutricionista). Pode correr em paralelo; os valores ficam marcados como provisórios na configuração.
+1. **Validação da especificação (opcional):** revisar parâmetros, MET e regras com um profissional, se o usuário quiser. Não bloqueia nenhuma fase; os valores ficam marcados como provisórios na configuração.
 2. **Motor de cálculo e testes:** basal, gasto, TEF, déficit, semáforo, fluxos de deslize e saldo, status do dia.
 3. **Banco de dados local (SQLite) e registros:** peso, plano alimentar, refeições (entrada manual), treinos, dias.
 4. **Telas no computador (navegador):** cadastro, check-in do dia, registro de alterações, resumos diário, semanal e mensal.
