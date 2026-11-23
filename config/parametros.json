@@ -1,0 +1,11 @@
+{
+  "versao": "2026-11-23.1",
+  "parametros": {
+    "tef": {
+      "valor": 0.10,
+      "unidade": "fração da ingestão",
+      "fonte": "SPEC.md v0.4, seção 4.3 e decisão fechada 2",
+      "status": "provisório, validar com nutricionista"
+    }
+  }
+}

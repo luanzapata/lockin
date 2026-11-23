@@ -1,0 +1,6 @@
+node_modules/
+# Dados pessoais locais (banco SQLite): nunca vão para o histórico do git
+dados/
+*.sqlite
+*.sqlite3
+*.db
