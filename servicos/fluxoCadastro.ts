@@ -19,6 +19,7 @@ import {
   ETAPAS_CADASTRO, type EtapaCadastro, obterPerfil, salvarDadosCorpo, salvarEtapaCadastro, salvarPreferencias, salvarTriagem,
 } from "../db/usuarios";
 import { adicionarTreino, definirMeta, previaDaMeta, type PreviaMeta, salvarRotina, salvarTiposDaSemana } from "./cadastro";
+import { type AlimentoTaco, porcaoTaco } from "./taco";
 import { exigirCorpo, exigirTriagemLiberada, gastoDaSemana, tendenciaAte } from "./semana";
 
 // ---------- Datas e validação de entrada ----------
@@ -261,7 +262,11 @@ export function removerTreino(db: Banco, usuarioId: number, treinoId: unknown): 
 
 // ---------- Etapa 6: plano alimentar (SPEC 3.5) ----------
 
-export function salvarPlanoDoDia(db: Banco, usuarioId: number, tipo: unknown, refeicoes: unknown): void {
+/**
+ * Itens com `tacoId` vêm da TACO: o nome e as calorias são os da tabela, calculados pela quantidade em gramas
+ * (o valor de kcal enviado pela tela é ignorado). Os demais itens são digitados pelo usuário.
+ */
+export function salvarPlanoDoDia(db: Banco, usuarioId: number, tipo: unknown, refeicoes: unknown, taco: AlimentoTaco[] | null = null): void {
   exigirEtapaLiberada(db, usuarioId, "alimentacao");
   const t = tipoDia(tipo);
   if (!Array.isArray(refeicoes)) invalido("Plano alimentar inválido.");
@@ -269,6 +274,12 @@ export function salvarPlanoDoDia(db: Banco, usuarioId: number, tipo: unknown, re
     const nome = texto(r?.nome, `o nome da refeição ${i + 1}`);
     if (!Array.isArray(r.itens) || r.itens.length === 0) invalido(`Adicione pelo menos um alimento em "${nome}".`, { refeicao: nome });
     const itens: ItemAlimento[] = r.itens.map((it: Record<string, unknown>) => {
+      if (it?.tacoId !== undefined && it.tacoId !== null) {
+        if (!taco) throw new ErroMotor("CADASTRO_INCOMPLETO", "A tabela TACO não está instalada neste computador.", { item: "taco" });
+        const gramas = numeroPositivo(it.quantidade, "a quantidade em gramas");
+        const { alimento, kcal } = porcaoTaco(taco, it.tacoId, gramas);
+        return { alimento: alimento.nome, quantidade: gramas, unidade: "g", kcal, tacoId: alimento.id };
+      }
       const alimento = texto(it?.alimento, `o alimento em "${nome}"`);
       const kcal = it.kcal;
       if (typeof kcal !== "number" || !Number.isFinite(kcal) || kcal < 0) invalido(`Informe as calorias de "${alimento}".`, { alimento });

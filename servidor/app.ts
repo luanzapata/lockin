@@ -11,6 +11,7 @@ import { ErroMotor } from "../engine/erros";
 import type { Banco } from "../db/conexao";
 import { obterPerfil } from "../db/usuarios";
 import * as cadastro from "../servicos/fluxoCadastro";
+import { type BaseTaco, buscarAlimentos, porcaoTaco } from "../servicos/taco";
 
 export const PASTA_WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..", "web");
 
@@ -32,6 +33,13 @@ export interface OpcoesServidor {
   pastaWeb?: string;
   /** Relógio (os testes fixam a data). */
   agora?: () => Date;
+  /** Tabela TACO carregada (null se ainda não foi importada com `npm run taco`). */
+  taco?: BaseTaco | null;
+}
+
+function exigirTaco(o: OpcoesServidor) {
+  if (!o.taco) throw new ErroHttp(404, "A tabela TACO não está instalada neste computador. Rode: npm run taco");
+  return o.taco.alimentos;
 }
 
 /** Erro com código HTTP e mensagem em português, mostrada na tela. */
@@ -107,7 +115,7 @@ async function lerJson(req: IncomingMessage): Promise<Record<string, unknown>> {
   }
 }
 
-type Rota = (o: OpcoesServidor, corpo: Record<string, unknown>, hoje: string) => unknown;
+type Rota = (o: OpcoesServidor, corpo: Record<string, unknown>, hoje: string, url: URL) => unknown;
 
 /** Operações do app. A chave é "MÉTODO /caminho". */
 const ROTAS: Record<string, Rota> = {
@@ -124,11 +132,22 @@ const ROTAS: Record<string, Rota> = {
   "POST /api/cadastro/variante": (_o, c) => cadastro.varianteDoTreino(c.grupo, c.esforco),
   "POST /api/cadastro/treinos": (o, c) => ({ id: cadastro.adicionarTreinoDoCadastro(o.db, o.usuarioId, c) }),
   "POST /api/cadastro/treinos/remover": (o, c) => cadastro.removerTreino(o.db, o.usuarioId, c.id),
-  "POST /api/cadastro/alimentacao": (o, c) => cadastro.salvarPlanoDoDia(o.db, o.usuarioId, c.tipo, c.refeicoes),
+  "POST /api/cadastro/alimentacao": (o, c) => cadastro.salvarPlanoDoDia(o.db, o.usuarioId, c.tipo, c.refeicoes, o.taco?.alimentos ?? null),
   "POST /api/cadastro/preferencias": (o, c, hoje) => cadastro.salvarPreferenciasDoCadastro(o.db, o.usuarioId, c, hoje),
   "POST /api/cadastro/etapa": (o, c, hoje) => ({ proxima: cadastro.concluirEtapa(o.db, o.usuarioId, c.etapa as never, hoje) }),
   "GET /api/cadastro/revisao": (o, _c, hoje) => cadastro.revisaoDoCadastro(o.db, o.usuarioId, hoje),
   "POST /api/cadastro/concluir": (o, _c, hoje) => cadastro.concluirCadastro(o.db, o.usuarioId, hoje),
+
+  // Base nutricional TACO (decisão 28)
+  "GET /api/alimentos": (o, _c, _h, url) => ({
+    instalada: Boolean(o.taco),
+    fonte: o.taco?.fonte ?? null,
+    alimentos: o.taco ? buscarAlimentos(o.taco.alimentos, url.searchParams.get("q") ?? "") : [],
+  }),
+  "POST /api/alimentos/porcao": (o, c) => {
+    const r = porcaoTaco(exigirTaco(o), c.id, c.quantidade);
+    return { id: r.alimento.id, nome: r.alimento.nome, quantidade: c.quantidade, unidade: "g", kcal: r.kcal };
+  },
 };
 
 /** "Hoje" no fuso do usuário (SPEC 3.7). */
@@ -149,7 +168,7 @@ async function atender(req: IncomingMessage, res: ServerResponse, o: OpcoesServi
     }
     const corpo = metodo === "POST" ? await lerJson(req) : {};
     try {
-      const resultado = rota(o, corpo, hojeDoUsuario(o));
+      const resultado = rota(o, corpo, hojeDoUsuario(o), url);
       return enviarJson(res, 200, resultado ?? { ok: true });
     } catch (e) {
       if (e instanceof ErroMotor) return enviarJson(res, 400, { erro: e.message, codigo: e.codigo, detalhes: e.detalhes });

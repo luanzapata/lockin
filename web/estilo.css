@@ -290,3 +290,19 @@ details.novo[open] summary { margin-bottom: 12px; }
   .tabela.alimentos td { border: 0; width: auto !important; padding: 0; }
   .tabela.alimentos td:first-child { grid-column: 1 / -1; }
 }
+
+/* ---------- Busca na TACO ---------- */
+.com-busca { position: relative; }
+.com-busca .etiqueta { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin: 0; background: var(--superficie); }
+.da-taco .com-busca input { padding-right: 64px; }
+.da-taco input[readonly] { color: var(--texto-suave); background: transparent; }
+.sugestoes-busca {
+  position: absolute; z-index: 10; left: 4px; right: 4px; top: calc(100% - 2px);
+  list-style: none; margin: 0; padding: 4px; max-height: 280px; overflow-y: auto;
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+.sugestoes-busca li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+.sugestoes-busca li small { color: var(--texto-suave); white-space: nowrap; }
+.sugestoes-busca li:hover, .sugestoes-busca li[aria-selected="true"] { background: var(--fundo); }
+.sugestoes-busca li.vazia { cursor: default; color: var(--texto-suave); }

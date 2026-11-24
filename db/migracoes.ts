@@ -200,4 +200,8 @@ export const MIGRACOES: string[] = [
     atualizado_em TEXT NOT NULL
   );
   `,
+  // 3: item do plano alimentar ligado a um alimento da TACO (decisão 28); kcal recalculada pela quantidade
+  `
+  ALTER TABLE plano_item ADD COLUMN taco_id INTEGER;
+  `,
 ];

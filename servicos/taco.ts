@@ -1,0 +1,121 @@
+/**
+ * Base nutricional TACO (SPEC decisão 28): Tabela Brasileira de Composição de Alimentos, 4ª edição
+ * revisada e ampliada, NEPA/UNICAMP, 2011. Valores por 100 g de parte comestível.
+ *
+ * A planilha oficial é baixada para `dados/taco-original/` e convertida para `dados/taco.json`
+ * pelo comando `npm run taco` (fora do git, como os demais dados locais).
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { kcalDaPorcao } from "../engine/alimentos";
+import { ErroMotor } from "../engine/erros";
+
+export const FONTE_TACO =
+  "Tabela Brasileira de Composição de Alimentos (TACO), 4ª edição revisada e ampliada. NEPA/UNICAMP, Campinas, 2011. nepa.unicamp.br";
+
+export const CAMINHO_TACO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "dados", "taco.json");
+
+export interface AlimentoTaco {
+  /** Número do alimento na TACO. */
+  id: number;
+  nome: string;
+  categoria: string;
+  /** Valores por 100 g; null quando a TACO não informa (NA, *, vazio). "Tr" (traços) vira 0. */
+  kcal: number;
+  proteinaG: number | null;
+  lipidiosG: number | null;
+  carboidratoG: number | null;
+  fibraG: number | null;
+}
+
+export interface BaseTaco {
+  fonte: string;
+  arquivoOrigem: string;
+  sha256Origem: string;
+  alimentos: AlimentoTaco[];
+}
+
+function valor(celula: string | undefined): number | null {
+  const t = (celula ?? "").trim();
+  if (t === "Tr") return 0;
+  if (t === "" || t === "NA" || t === "*") return null;
+  const n = Number(t.replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+}
+
+const arred = (n: number | null, casas: number) => (n === null ? null : Math.round(n * 10 ** casas) / 10 ** casas);
+
+/**
+ * Converte as linhas da aba principal da TACO ("CMVCol taco3") em alimentos.
+ * Colunas usadas: 0 número, 1 descrição, 3 energia (kcal), 5 proteína, 6 lipídeos, 8 carboidrato, 9 fibra.
+ * Linhas com só um texto na primeira coluna são títulos de categoria.
+ */
+export function converterTaco(linhas: string[][]): AlimentoTaco[] {
+  const alimentos: AlimentoTaco[] = [];
+  let categoria = "";
+  for (const l of linhas) {
+    const preenchidas = l.filter((c) => c.trim() !== "");
+    const numero = Number(l[0]);
+    if (preenchidas.length === 1 && l[0]?.trim() && !Number.isInteger(numero)) {
+      categoria = l[0].trim();
+      continue;
+    }
+    if (!Number.isInteger(numero) || numero <= 0) continue;
+    const nome = (l[1] ?? "").replace(/\s+/g, " ").trim();
+    const kcal = valor(l[3]);
+    if (!nome || kcal === null) continue;
+    alimentos.push({
+      id: numero,
+      nome,
+      categoria,
+      kcal: arred(kcal, 1)!,
+      proteinaG: arred(valor(l[5]), 1),
+      lipidiosG: arred(valor(l[6]), 1),
+      carboidratoG: arred(valor(l[8]), 1),
+      fibraG: arred(valor(l[9]), 1),
+    });
+  }
+  return alimentos;
+}
+
+/** Carrega `dados/taco.json`; devolve null se a tabela ainda não foi importada. */
+export function carregarBaseTaco(caminho: string = CAMINHO_TACO): BaseTaco | null {
+  if (!existsSync(caminho)) return null;
+  return JSON.parse(readFileSync(caminho, "utf8")) as BaseTaco;
+}
+
+/** Minúsculas e sem acentos, para buscar "acucar" e achar "Açúcar". */
+export function normalizar(t: string): string {
+  return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+/**
+ * Busca por palavras: todas as palavras digitadas precisam aparecer no nome (em qualquer ordem).
+ * Ordena primeiro os nomes que começam pela primeira palavra, depois os mais curtos.
+ */
+export function buscarAlimentos(alimentos: AlimentoTaco[], termo: string, limite = 15): AlimentoTaco[] {
+  const palavras = normalizar(termo).split(/[\s,]+/).filter((p) => p.length > 0);
+  if (palavras.length === 0) return [];
+  const achados = alimentos
+    .map((a) => ({ a, n: normalizar(a.nome) }))
+    .filter(({ n }) => palavras.every((p) => n.includes(p)));
+  achados.sort((x, y) => {
+    const px = x.n.startsWith(palavras[0]!) ? 0 : 1;
+    const py = y.n.startsWith(palavras[0]!) ? 0 : 1;
+    return px - py || x.n.length - y.n.length || x.a.id - y.a.id;
+  });
+  return achados.slice(0, limite).map(({ a }) => a);
+}
+
+export function alimentoPorId(alimentos: AlimentoTaco[], id: unknown): AlimentoTaco {
+  const a = typeof id === "number" ? alimentos.find((x) => x.id === id) : undefined;
+  if (!a) throw new ErroMotor("CODIGO_DESCONHECIDO", "Alimento não encontrado na tabela TACO.", { id });
+  return a;
+}
+
+/** Calorias de uma porção em gramas de um alimento da TACO. */
+export function porcaoTaco(alimentos: AlimentoTaco[], id: unknown, gramas: unknown): { alimento: AlimentoTaco; kcal: number } {
+  const alimento = alimentoPorId(alimentos, id);
+  return { alimento, kcal: Math.round(kcalDaPorcao(alimento.kcal, gramas as number)) };
+}

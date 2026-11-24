@@ -13,3 +13,4 @@ export * from "./deslize";
 export * from "./saldoPositivo";
 export * from "./triagem";
 export * from "./sugestao";
+export * from "./alimentos";

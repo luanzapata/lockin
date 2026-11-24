@@ -1,7 +1,7 @@
 # Lock IN: estado do projeto
 
 App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e projeção de chegada à meta.
-**`SPEC.md` é a fonte de verdade** (v0.6, decisões fechadas 1 a 36 na seção 11). Leia-o antes de propor mudanças.
+**`SPEC.md` é a fonte de verdade** (v0.6, decisões fechadas 1 a 37 na seção 11). Leia-o antes de propor mudanças.
 
 ## Sobre o usuário
 
@@ -43,13 +43,15 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 - **Fase 4, bloco A:** servidor local, atalho na área de trabalho e casca visual.
 - **Fase 4, bloco B:** cadastro em 8 etapas no navegador (`servicos/fluxoCadastro.ts` + `web/cadastro.js`).
   A meta fica em `rascunho_meta` (migração 2) até a revisão final, que só salva se não estiver vermelha.
+- **TACO** (decisões 28 e 37): busca de alimentos no plano alimentar; calorias pela quantidade em gramas,
+  calculadas no motor (`kcalDaPorcao`). Planilha oficial em `dados/taco-original/`, convertida para
+  `dados/taco.json` com `npm run taco` (ambos fora do git). `plano_item.taco_id` (migração 3).
 
 ### O que falta
 
 - **Fase 4:** telas no navegador, em blocos: A (servidor, atalho, casca) ✅ → B cadastro ✅ → C dia a dia →
   D resumos → E deslize e saldo → F ajustes.
-  - busca de alimentos na TACO no plano alimentar e nas refeições (decisão 28): falta baixar a tabela
-    (pedir permissão ao usuário antes do download);
+  - busca na TACO também no registro de refeições do dia a dia (bloco C);
   - painel com avisos no lugar de lembretes (decisão 31), check-in do dia e registro de exceções;
   - resumos diário, semanal e mensal;
   - telas de escolha de deslize e de saldo, que precisam gravar com `registrarEscolha`;
@@ -76,6 +78,8 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `servicos/semana.ts` | `planoDaSemana()`, `gastoDaSemana()` |
 | `servicos/cadastro.ts` | `salvarRotina()`, `adicionarTreino()`, `previaDaMeta()`, `definirMeta()` |
 | `servicos/diaADia.ts` | `algoMudou()`, `seguiOPlano()`, `alteracaoDetalhada()`, `fecharDia()` |
+| `servicos/taco.ts` | Base TACO: conversão da planilha, carga de `dados/taco.json`, busca e porção |
+| `scripts/importar-taco.ts`, `scripts/xlsx.ts` | `npm run taco`: lê o .xlsx oficial (sem pacotes) e gera `dados/taco.json` |
 | `servicos/fluxoCadastro.ts` | Etapas do cadastro para as telas: validação de entrada, rascunho da meta, revisão |
 | `servidor/app.ts` | Servidor local (`node:http`, só 127.0.0.1): entrega `web/` e as operações `/api/...` |
 | `servidor/iniciar.ts` | Liga o servidor e abre o navegador (`npm start`) |
@@ -96,6 +100,7 @@ npm test             # roda todos os testes
 npm run typecheck    # checa os tipos do TypeScript
 npm start            # abre o app (servidor local + navegador em http://localhost:4321)
 npm run atalho       # cria o atalho "Lock IN" na área de trabalho
+npm run taco         # converte a planilha da TACO (dados/taco-original/) em dados/taco.json
 ```
 
 **Abrir o app:** dois cliques no atalho "Lock IN" da área de trabalho. A janela preta abre minimizada e

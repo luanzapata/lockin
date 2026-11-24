@@ -123,3 +123,36 @@ describe("operações do cadastro pela API", () => {
     expect(r.status).toBe(400);
   });
 });
+
+describe("busca de alimentos na TACO pela API", () => {
+  it("sem a tabela instalada, avisa e não quebra", async () => {
+    const r = await (await fetch(`http://127.0.0.1:${porta}/api/alimentos?q=arroz`)).json();
+    expect(r).toEqual({ instalada: false, fonte: null, alimentos: [] });
+    const p = await fetch(`http://127.0.0.1:${porta}/api/alimentos/porcao`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: 3, quantidade: 100 }),
+    });
+    expect(p.status).toBe(404);
+  });
+
+  it("com a tabela, busca e calcula a porção", async () => {
+    const s = criarServidor({
+      db, usuarioId,
+      taco: { fonte: "TACO", arquivoOrigem: "x.xlsx", sha256Origem: "0", alimentos: [
+        { id: 3, nome: "Arroz, tipo 1, cozido", categoria: "Cereais", kcal: 128.3, proteinaG: 2.5, lipidiosG: 0.2, carboidratoG: 28.1, fibraG: 1.6 },
+      ] },
+    });
+    await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+    const p2 = (s.address() as AddressInfo).port;
+    try {
+      const busca = await (await fetch(`http://127.0.0.1:${p2}/api/alimentos?q=arroz%20cozido`)).json();
+      expect(busca.instalada).toBe(true);
+      expect(busca.alimentos.map((a: { id: number }) => a.id)).toEqual([3]);
+      const porcao = await (await fetch(`http://127.0.0.1:${p2}/api/alimentos/porcao`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: 3, quantidade: 150 }),
+      })).json();
+      expect(porcao).toEqual({ id: 3, nome: "Arroz, tipo 1, cozido", quantidade: 150, unidade: "g", kcal: 192 });
+    } finally {
+      s.close();
+    }
+  });
+});

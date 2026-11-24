@@ -8,6 +8,8 @@ export interface ItemAlimento {
   quantidade: number;
   unidade: string;
   kcal: number;
+  /** Número do alimento na TACO, quando veio da base nutricional (decisão 28). */
+  tacoId?: number | null;
 }
 
 export interface RefeicaoPlano {
@@ -27,10 +29,10 @@ export function salvarPlanoAlimentar(
   return transacao(db, () => {
     db.prepare("DELETE FROM plano_refeicao WHERE usuario_id = ? AND tipo_dia = ?").run(usuarioId, tipo);
     const insR = db.prepare("INSERT INTO plano_refeicao (usuario_id, tipo_dia, nome, ordem) VALUES (?, ?, ?, ?)");
-    const insI = db.prepare("INSERT INTO plano_item (refeicao_id, alimento, quantidade, unidade, kcal) VALUES (?, ?, ?, ?, ?)");
+    const insI = db.prepare("INSERT INTO plano_item (refeicao_id, alimento, quantidade, unidade, kcal, taco_id) VALUES (?, ?, ?, ?, ?, ?)");
     return refeicoes.map((r, ordem) => {
       const id = Number(insR.run(usuarioId, tipo, r.nome, ordem).lastInsertRowid);
-      for (const i of r.itens) insI.run(id, i.alimento, i.quantidade, i.unidade, i.kcal);
+      for (const i of r.itens) insI.run(id, i.alimento, i.quantidade, i.unidade, i.kcal, i.tacoId ?? null);
       return id;
     });
   });
@@ -40,9 +42,11 @@ export function obterPlanoAlimentar(db: Banco, usuarioId: number, tipo: TipoDia)
   const refeicoes = db
     .prepare("SELECT id, nome FROM plano_refeicao WHERE usuario_id = ? AND tipo_dia = ? ORDER BY ordem, id")
     .all(usuarioId, tipo) as { id: number; nome: string }[];
-  const itens = db.prepare("SELECT alimento, quantidade, unidade, kcal FROM plano_item WHERE refeicao_id = ? ORDER BY id");
+  const itens = db.prepare("SELECT alimento, quantidade, unidade, kcal, taco_id FROM plano_item WHERE refeicao_id = ? ORDER BY id");
   return refeicoes.map((r) => {
-    const lista = (itens.all(r.id) as unknown as ItemAlimento[]).map((i) => ({ ...i }));
+    const lista = (itens.all(r.id) as unknown as (Omit<ItemAlimento, "tacoId"> & { taco_id: number | null })[]).map(
+      ({ taco_id, ...i }) => ({ ...i, tacoId: taco_id }),
+    );
     return { id: r.id, nome: r.nome, itens: lista, kcal: lista.reduce((s, i) => s + i.kcal, 0) };
   });
 }

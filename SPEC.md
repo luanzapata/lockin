@@ -10,7 +10,7 @@ Este arquivo é a fonte de verdade do projeto. Substitui a versão 0.1 do docume
 
 **Mudanças da v0.5:** o app deve funcionar sem depender de um profissional. Os parâmetros de segurança usam referências gerais conservadoras; a revisão por nutricionista passa a ser opcional. Detalhes técnicos de cálculo seguem o padrão recomendado (o usuário delegou essas decisões). Novas decisões fechadas 13 a 16.
 
-**Mudanças da v0.6:** além de acompanhar o plano que o usuário já tem, o app passa a oferecer **montar a dieta e o treino junto com o usuário** (fase 6, depois do uso real). A base nutricional é a TACO, já na fase 4. Novas decisões fechadas 27 a 36 e novos itens em aberto 9 a 11.
+**Mudanças da v0.6:** além de acompanhar o plano que o usuário já tem, o app passa a oferecer **montar a dieta e o treino junto com o usuário** (fase 6, depois do uso real). A base nutricional é a TACO, já na fase 4. Novas decisões fechadas 27 a 37 e novos itens em aberto 9 a 11.
 
 ---
 
@@ -431,6 +431,7 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
 34. Na v1 local o peso é sempre em kg; a opção em libras aparece desativada até as telas fazerem a conversão.
 35. Na triagem, a pergunta sobre gravidez ou amamentação só aparece para o sexo biológico feminino; para o masculino a resposta é "não".
 36. A rotina de 24 h começa vazia. A sugestão de distribuição inicial pela profissão (seção 3.3) fica para depois, porque exige valores com fonte (item em aberto 11).
+37. TACO na prática: a planilha oficial (`Taco-4a-Edicao.xlsx`, nepa.unicamp.br) é convertida para `dados/taco.json` pelo comando `npm run taco`, fora do git como os demais dados locais. Entram os 591 alimentos que têm energia na tabela; os 6 sem energia analisada (por exemplo leite de vaca integral) ficam de fora, e o usuário digita as calorias à mão. Valores "NA" ficam vazios e "Tr" (traços) conta como zero. Item do plano escolhido na TACO usa gramas, guarda o número do alimento e tem as calorias calculadas pelo motor (proporção do valor por 100 g); a tela não calcula.
 
 **Em aberto**
 

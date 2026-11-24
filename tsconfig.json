@@ -18,6 +18,7 @@
     "config",
     "db",
     "servicos",
-    "servidor"
+    "servidor",
+    "scripts"
   ]
 }

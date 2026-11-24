@@ -215,3 +215,33 @@ describe("hojeNoFuso", () => {
     expect(hojeNoFuso("UTC", agora)).toBe("2026-11-24");
   });
 });
+
+describe("plano alimentar com alimentos da TACO (decisão 28)", () => {
+  const TACO = [
+    { id: 3, nome: "Arroz, tipo 1, cozido", categoria: "Cereais e derivados", kcal: 128.3, proteinaG: 2.5, lipidiosG: 0.2, carboidratoG: 28.1, fibraG: 1.6 },
+  ];
+
+  it("usa nome e calorias da tabela, pela quantidade em gramas (ignora kcal enviada pela tela)", async () => {
+    const { obterPlanoAlimentar } = await import("../db/alimentacao");
+    ateRotina();
+    concluirEtapa(db, u, "treinos", HOJE);
+    salvarPlanoDoDia(db, u, "util", [{ nome: "Almoço", itens: [
+      { tacoId: 3, alimento: "qualquer", quantidade: 150, unidade: "colher", kcal: 9999 },
+      { alimento: "Feijão caseiro", quantidade: 1, unidade: "concha", kcal: 140 },
+    ] }], TACO);
+    const [almoco] = obterPlanoAlimentar(db, u, "util");
+    expect(almoco!.itens).toEqual([
+      { alimento: "Arroz, tipo 1, cozido", quantidade: 150, unidade: "g", kcal: 192, tacoId: 3 },
+      { alimento: "Feijão caseiro", quantidade: 1, unidade: "concha", kcal: 140, tacoId: null },
+    ]);
+    expect(almoco!.kcal).toBe(332);
+  });
+
+  it("recusa item da TACO quando a tabela não está instalada ou o alimento não existe", () => {
+    ateRotina();
+    concluirEtapa(db, u, "treinos", HOJE);
+    const plano = (tacoId: number) => [{ nome: "Almoço", itens: [{ tacoId, quantidade: 100 }] }];
+    expect(codigo(() => salvarPlanoDoDia(db, u, "util", plano(3), null))).toBe("CADASTRO_INCOMPLETO");
+    expect(codigo(() => salvarPlanoDoDia(db, u, "util", plano(999), TACO))).toBe("CODIGO_DESCONHECIDO");
+  });
+});

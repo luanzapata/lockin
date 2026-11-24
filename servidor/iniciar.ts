@@ -7,6 +7,7 @@
 import { spawn } from "node:child_process";
 import { abrirBanco, CAMINHO_PADRAO } from "../db/conexao";
 import { usuarioPrincipal } from "../db/usuarios";
+import { carregarBaseTaco } from "../servicos/taco";
 import { criarServidor } from "./app";
 
 const PORTA = Number(process.env.LOCKIN_PORTA ?? 4321);
@@ -34,7 +35,8 @@ async function jaEstaAberto(): Promise<boolean> {
 const CAMINHO_BANCO = process.env.LOCKIN_BANCO ?? CAMINHO_PADRAO;
 const db = abrirBanco(CAMINHO_BANCO);
 const usuarioId = usuarioPrincipal(db);
-const servidor = criarServidor({ db, usuarioId });
+const taco = carregarBaseTaco();
+const servidor = criarServidor({ db, usuarioId, taco });
 
 servidor.on("error", async (e: NodeJS.ErrnoException) => {
   if (e.code === "EADDRINUSE" && (await jaEstaAberto())) {
@@ -52,6 +54,7 @@ servidor.listen(PORTA, "127.0.0.1", () => {
   console.log("");
   console.log("  Lock IN está aberto em " + ENDERECO);
   console.log("  Dados salvos em " + CAMINHO_BANCO);
+  console.log(taco ? `  Tabela TACO: ${taco.alimentos.length} alimentos` : "  Tabela TACO não instalada (rode: npm run taco)");
   console.log("");
   console.log("  Deixe esta janela aberta (pode minimizar).");
   console.log("  Para sair do app, feche esta janela.");
