@@ -388,6 +388,11 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
 19. Escolha automática de variante só nos grupos em que todas as variantes são por esforço (leve, moderada, vigorosa). Nos grupos por velocidade, carga ou modalidade (corrida, bicicleta ergométrica, tênis etc.) o usuário escolhe.
 20. Treino extra também ocupa tempo de "Sentado, descanso ou TV", como o treino planejado.
 21. Deslize: com aumento acima do limite de redistribuição, mesmo no verde, recomenda estender a data. Se a meta atual já estiver no vermelho, não há recomendação automática e a meta precisa ser refeita com data mais distante.
+22. Registro de comida só das exceções: uma refeição registrada substitui uma refeição do plano ou é extra; pular uma refeição = substituí-la com 0 kcal. Ingestão de um dia alterado = plano − refeições substituídas + refeições registradas. Dias confirmados e presumidos usam o plano.
+23. A triagem de saúde precisa estar respondida e liberada antes de qualquer meta ou plano.
+24. Se não houver registro de peso na janela da média móvel, o plano da semana usa a tendência do registro mais recente.
+25. Meta vermelha não é salva: o app mostra a primeira data segura (fora do vermelho) e a primeira data verde. Antes de a rotina estar preenchida, a prévia da meta avalia só o ritmo; o semáforo completo vem com a rotina.
+26. Banco de dados: SQLite embutido no Node.js, num único arquivo local (`dados/lockin.sqlite`), fora do histórico do git.
 
 **Em aberto**
 
