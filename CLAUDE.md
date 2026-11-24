@@ -1,0 +1,110 @@
+# Lock IN: estado do projeto
+
+App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e projeção de chegada à meta.
+**`SPEC.md` é a fonte de verdade** (v0.5, decisões fechadas 1 a 26 na seção 11). Leia-o antes de propor mudanças.
+
+## Sobre o usuário
+
+- É leigo em programação e em nutrição. Explique tudo em português simples.
+- Não quer opinar em regras de cálculo. Adote o padrão recomendado ou o mais conservador, marque como
+  "provisório" em `config/parametros.json`, registre a decisão no SPEC (seção 11) e informe no relatório.
+  Pergunte só o que é preferência pessoal (custo, formato, rotina).
+- O app não deve depender de um profissional de saúde. A revisão por nutricionista é opcional, mas o
+  aviso "não substitui orientação profissional" permanece.
+- Custo zero: nada de VPS ou serviço pago. A v1 roda localmente no PC.
+
+## Situação das fases (SPEC seção 13)
+
+| Fase | Situação |
+|---|---|
+| 0. Preparação (Node.js, git, estrutura) | ✅ Pronta |
+| 1. Validação por profissional | Opcional; não bloqueia nada |
+| 2. Motor de cálculo + testes | ✅ Pronta |
+| 3. Banco de dados local + registros | ✅ Pronta |
+| 4. Telas no computador (navegador) | ⏳ **Próxima** |
+| 5. Uso real por algumas semanas + calibração | Pendente |
+| 6. Nuvem e versão para celular (PWA), opções gratuitas | Pendente |
+| 7. IA + Telegram | Pendente |
+| 8. Contas, LGPD e abertura a outras pessoas | Pendente |
+
+### O que já existe
+
+- **Fase 2, motor** (`engine/`): basal (Mifflin-St Jeor; Katch-McArdle só com método confiável), idade, IMC,
+  gasto do dia pelo orçamento de 24 h, escolha de variante por esforço, estados de treino, meta calórica
+  semanal com TEF, déficit por data e por ritmo, semáforo, sugestão de data segura, peso tendência (média
+  móvel de 7 dias), ritmo real (14 dias), projeção, status do dia e saldo, prazo de detalhamento,
+  plausibilidade, deslize, saldo positivo e triagem.
+- **Fase 3, banco** (`db/`): SQLite embutido no Node (`node:sqlite`), com migrações. Guarda perfil, triagem,
+  pesos, metas versionadas, rotina de 24 h, dias da semana, treinos planejados, pedidos de atividade, plano
+  alimentar, refeições, dias, ajustes de treino, escolhas e o histórico da configuração.
+- **Fase 3, serviços** (`servicos/`): plano da semana, regras do cadastro (rotina que fecha, treino que cabe,
+  meta segura) e o dia a dia ("algo mudou", "segui o plano", detalhar, fechar o dia).
+
+### O que falta
+
+- **Fase 4:** telas no navegador.
+  - cadastro em etapas: corpo → triagem → meta → rotina → treinos → plano alimentar → preferências;
+  - check-in do dia e registro de exceções;
+  - resumos diário, semanal e mensal;
+  - telas de escolha de deslize e de saldo, que precisam gravar com `registrarEscolha`;
+  - um atalho para abrir o app.
+- **Ainda não implementados:** as funções de resumo (diário, semanal, mensal) e o fluxo que dispara deslize e
+  saldo a partir do saldo acumulado. O motor já tem os cálculos (`opcoesDeslize`, `opcoesSaldoPositivo`).
+- **Em aberto no SPEC:** o limiar do aviso de divergência entre o peso real e o previsto (decidir na fase 5,
+  junto com a calibração); a base nutricional (TACO, USDA ou Open Food Facts); a LGPD antes de abrir a outros.
+
+## Onde ficam os arquivos
+
+| Caminho | Conteúdo |
+|---|---|
+| `SPEC.md` | Especificação (fonte de verdade) |
+| `config/parametros.json` | Todos os parâmetros numéricos, com fonte e status |
+| `config/catalogo.json` | Rotina (§3.3) e atividades (Apêndice A), Compendium 2024 |
+| `engine/` | Motor de cálculo: funções puras, sem banco, telas ou IA. `engine/index.ts` exporta tudo |
+| `engine/config.ts` | Carrega e valida parâmetros e catálogo (`PARAMETROS`, `CATALOGO`) |
+| `db/migracoes.ts` | Estrutura do banco. Nunca altere uma migração já usada; acrescente outra |
+| `db/conexao.ts` | `abrirBanco()`, `transacao()`; caminho padrão `dados/lockin.sqlite` |
+| `db/*.ts` | Leitura e gravação por assunto (usuarios, pesos, metas, rotina, alimentacao, dias) |
+| `servicos/semana.ts` | `planoDaSemana()`, `gastoDaSemana()` |
+| `servicos/cadastro.ts` | `salvarRotina()`, `adicionarTreino()`, `previaDaMeta()`, `definirMeta()` |
+| `servicos/diaADia.ts` | `algoMudou()`, `seguiOPlano()`, `alteracaoDetalhada()`, `fecharDia()` |
+| `*.test.ts` | Testes, ao lado de cada arquivo |
+| `dados/` | Dados pessoais (SQLite). Fica fora do git; fazer backup (ex.: OneDrive) |
+
+## Como rodar
+
+Requisito: Node.js (v26 instalado). Na pasta `lock-in`:
+
+```
+npm install          # só na primeira vez, ou após mudar package.json
+npm test             # roda todos os testes
+npm run typecheck    # checa os tipos do TypeScript
+```
+
+**Ainda não há app para abrir:** as telas são a fase 4. Até lá, o projeto só é usado pelos testes.
+
+Notas do ambiente (Windows):
+- Se o PowerShell não achar `node` logo após instalar, recarregue o PATH ou abra um terminal novo.
+- Mensagens de commit com aspas quebram no PowerShell 5.1. Use o Bash com `git commit -F arquivo`.
+- Os avisos "LF will be replaced by CRLF" do git são inofensivos.
+
+## Regras que não podem ser quebradas (SPEC §0, §2, §5 e §7)
+
+1. **Nenhuma recomendação automática pode levar o usuário ao vermelho.** Opção "redistribuir" vermelha
+   aparece bloqueada; meta vermelha não é salva. Há um teste de propriedade que garante isso.
+2. **Nenhum cálculo é feito por IA.** A IA só interpreta texto ou foto e explica decisões que o motor já tomou.
+   Ela não escolhe opções, não gera números e não libera planos bloqueados.
+3. **O motor é feito de funções puras**, sem dependência de interface, banco de dados ou IA.
+4. **Nenhum número fixo no código:** limites, pisos, constantes e MET ficam em `config/`, com a fonte indicada.
+5. **Não invente valores.** Um MET ou atividade nova só entra com código e fonte. Regras técnicas sem número
+   seguem o padrão recomendado e são registradas no SPEC.
+6. **Cada regra do SPEC tem pelo menos um teste**, incluindo os três testes de propriedade da seção 10.
+7. **Triagem:** menor de 18 anos, gravidez ou amamentação, transtorno alimentar ou condição que exija
+   acompanhamento → nenhum plano de déficit é gerado.
+8. **Peso-alvo com IMC abaixo de 18,5 é bloqueado.**
+9. **Dia presumido nunca gera saldo positivo;** dia com alteração pendente não gera saldo e fica fora da
+   calibração e das médias; a calibração usa só dias confirmados ou alterados.
+10. **O app mede e acompanha, não prescreve dieta.** O usuário informa o plano alimentar que já segue.
+11. **Tom neutro:** sem bronca nem prêmio exagerado; nunca sugerir treinar mais para poder comer; sem
+    conselho médico.
+12. **Commits pequenos e descritivos**; não publicar nada sem aprovação do usuário.
