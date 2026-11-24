@@ -1,0 +1,140 @@
+/**
+ * Plano da semana: junta os dados salvos e o motor de cálculo.
+ * Recalculado a partir da segunda-feira (decisões 10 e 13): peso tendência, basal, gasto previsto
+ * de cada dia, déficit, meta calórica fixa da semana e semáforo.
+ */
+import { calcularTmb, type ResultadoTmb } from "../engine/basal";
+import { CATALOGO, type Catalogo, PARAMETROS, type Parametros } from "../engine/config";
+import { type Data, idadeEmAnos, inicioDaSemana } from "../engine/datas";
+import { deficitModoData, deficitModoRitmo, type PlanoDeficit } from "../engine/deficit";
+import { ErroMotor } from "../engine/erros";
+import { gastoDoDia } from "../engine/gasto";
+import { metaDaSemana, verificarPlanoAlimentar } from "../engine/metaCalorica";
+import { type RegistroPeso, pesoTendencia } from "../engine/peso";
+import { avaliarSemaforo, type ResultadoSemaforo } from "../engine/semaforo";
+import { avaliarTriagem } from "../engine/triagem";
+import { totalDoPlano } from "../db/alimentacao";
+import type { Banco } from "../db/conexao";
+import { obterMetaAtiva } from "../db/metas";
+import { listarPesos } from "../db/pesos";
+import { type TipoDia, obterBlocosDoPerfil, obterDiasDaSemana, treinosDoDiaDaSemana } from "../db/rotina";
+import { type Perfil, obterPerfil } from "../db/usuarios";
+
+export type ItemFaltante = "corpo" | "triagem" | "peso" | "meta" | "rotina";
+
+function incompleto(item: ItemFaltante, mensagem: string): never {
+  throw new ErroMotor("CADASTRO_INCOMPLETO", mensagem, { item });
+}
+
+export interface CorpoCompleto {
+  sexo: NonNullable<Perfil["sexo"]>;
+  nascimento: string;
+  alturaCm: number;
+  gordura: Perfil["gordura"];
+}
+
+export function exigirCorpo(perfil: Perfil): CorpoCompleto {
+  if (!perfil.sexo || !perfil.nascimento || !perfil.alturaCm) incompleto("corpo", "Preencha sexo, data de nascimento e altura.");
+  return { sexo: perfil.sexo, nascimento: perfil.nascimento, alturaCm: perfil.alturaCm, gordura: perfil.gordura };
+}
+
+/** SPEC 3.6: sem triagem respondida e liberada, nenhum plano de déficit é gerado. */
+export function exigirTriagemLiberada(perfil: Perfil, nascimento: string, hoje: Data, P: Parametros): void {
+  if (!perfil.triagem) incompleto("triagem", "Responda a triagem de saúde antes de gerar o plano.");
+  const r = avaliarTriagem({ idade: idadeEmAnos(nascimento, hoje), ...perfil.triagem }, P);
+  if (!r.liberado) {
+    throw new ErroMotor("TRIAGEM_BLOQUEIA", "Nestes casos o plano não é gerado automaticamente: procure acompanhamento profissional.", {
+      motivos: r.motivos,
+    });
+  }
+}
+
+/**
+ * Peso tendência na data. Se não houver registro nos últimos dias da janela, usa a tendência
+ * do registro mais recente anterior à data. Sem nenhum registro, retorna null.
+ */
+export function tendenciaAte(registros: RegistroPeso[], data: Data, P: Parametros): { kg: number; data: Data } | null {
+  const ate = registros.filter((r) => r.data <= data);
+  if (ate.length === 0) return null;
+  const naData = pesoTendencia(ate, data, P);
+  if (naData !== null) return { kg: naData, data };
+  const ultima = ate[ate.length - 1]!.data;
+  return { kg: pesoTendencia(ate, ultima, P)!, data: ultima };
+}
+
+export interface GastoSemana {
+  segunda: Data;
+  corpo: CorpoCompleto;
+  pesoTendencia: { kg: number; data: Data };
+  tmb: ResultadoTmb;
+  tipos: TipoDia[];
+  /** Gasto previsto (sem TEF) de segunda a domingo. */
+  gPorDia: number[];
+  gMedio: number;
+}
+
+export interface PlanoSemana extends GastoSemana {
+  deficit: PlanoDeficit;
+  metaCalorica: number;
+  semaforo: ResultadoSemaforo;
+  avisosPlanoAlimentar: Partial<Record<TipoDia, { total: number; diferenca: number; fracao: number; aviso: boolean }>>;
+}
+
+/**
+ * Gasto previsto da semana que contém `data`, sem depender da meta.
+ * `referencia` é a data usada para o peso tendência, a idade e a triagem (padrão: a segunda-feira).
+ */
+export function gastoDaSemana(
+  db: Banco, usuarioId: number, data: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO, referencia?: Data,
+): GastoSemana {
+  const segunda = inicioDaSemana(data);
+  const ref = referencia ?? segunda;
+  const perfil = obterPerfil(db, usuarioId);
+  const corpo = exigirCorpo(perfil);
+  exigirTriagemLiberada(perfil, corpo.nascimento, ref, P);
+
+  const pt = tendenciaAte(listarPesos(db, usuarioId, ref), ref, P);
+  if (!pt) incompleto("peso", "Registre seu peso para gerar o plano.");
+
+  const tiposOuNulos = obterDiasDaSemana(db, usuarioId);
+  if (tiposOuNulos.some((t) => t === null)) incompleto("rotina", "Defina o tipo de cada dia da semana (útil ou folga).");
+  const tipos = tiposOuNulos as TipoDia[];
+  const blocos = { util: obterBlocosDoPerfil(db, usuarioId, "util"), folga: obterBlocosDoPerfil(db, usuarioId, "folga") };
+  for (const t of new Set(tipos)) if (blocos[t].length === 0) incompleto("rotina", `Preencha a rotina de 24 h do dia de ${t === "util" ? "trabalho" : "folga"}.`);
+
+  const tmb = calcularTmb(
+    { sexo: corpo.sexo, pesoKg: pt.kg, alturaCm: corpo.alturaCm, idade: idadeEmAnos(corpo.nascimento, ref), ...(corpo.gordura ? { gordura: corpo.gordura } : {}) },
+    P,
+  );
+
+  const gPorDia = tipos.map((tipo, d) => {
+    const treinos = treinosDoDiaDaSemana(db, usuarioId, d).map((t) => ({ codigo: t.codigo, minutos: t.minutos }));
+    return gastoDoDia({ tmb: tmb.tmb, orcamento: blocos[tipo], treinos }, C, P).G;
+  });
+  const gMedio = gPorDia.reduce((s, g) => s + g, 0) / 7;
+  return { segunda, corpo, pesoTendencia: pt, tmb, tipos, gPorDia, gMedio };
+}
+
+export function planoDaSemana(db: Banco, usuarioId: number, data: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO): PlanoSemana {
+  const g = gastoDaSemana(db, usuarioId, data, P, C);
+  const meta = obterMetaAtiva(db, usuarioId);
+  if (!meta) incompleto("meta", "Defina uma meta para gerar o plano.");
+  const { segunda, corpo, tipos, gPorDia } = g;
+  const pt = g.pesoTendencia;
+
+  const deficit =
+    meta.modo === "data"
+      ? deficitModoData({ pesoTendencia: pt.kg, pesoAlvo: meta.pesoAlvoKg, hoje: segunda, dataAlvo: meta.dataAlvo }, P)
+      : deficitModoRitmo({ pesoTendencia: pt.kg, pesoAlvo: meta.pesoAlvoKg, hoje: segunda, ritmo: meta.ritmo }, P);
+
+  const semana = metaDaSemana(gPorDia, deficit.D, P);
+  const semaforo = avaliarSemaforo({ ritmoPercentualSemana: deficit.ritmoPercentualSemana, G: semana.gMedio, D: deficit.D, sexo: corpo.sexo }, P);
+
+  const avisosPlanoAlimentar: PlanoSemana["avisosPlanoAlimentar"] = {};
+  for (const t of new Set(tipos)) {
+    const total = totalDoPlano(db, usuarioId, t);
+    if (total > 0) avisosPlanoAlimentar[t] = { total, ...verificarPlanoAlimentar(total, semana.meta, P) };
+  }
+
+  return { ...g, deficit, metaCalorica: semana.meta, semaforo, avisosPlanoAlimentar };
+}
