@@ -44,8 +44,12 @@ export function migrar(db: Banco): void {
   }
 }
 
-/** Executa `fn` numa transação: ou tudo é salvo, ou nada é. */
+/**
+ * Executa `fn` numa transação: ou tudo é salvo, ou nada é.
+ * Dentro de outra transação, só executa `fn`: quem abriu a transação de fora decide salvar ou desfazer.
+ */
 export function transacao<T>(db: Banco, fn: () => T): T {
+  if (db.isTransaction) return fn();
   db.exec("BEGIN");
   try {
     const r = fn();

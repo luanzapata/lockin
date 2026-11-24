@@ -7,8 +7,10 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readFile } from "node:fs/promises";
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ErroMotor } from "../engine/erros";
 import type { Banco } from "../db/conexao";
 import { obterPerfil } from "../db/usuarios";
+import * as cadastro from "../servicos/fluxoCadastro";
 
 export const PASTA_WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..", "web");
 
@@ -28,6 +30,8 @@ export interface OpcoesServidor {
   db: Banco;
   usuarioId: number;
   pastaWeb?: string;
+  /** Relógio (os testes fixam a data). */
+  agora?: () => Date;
 }
 
 /** Erro com código HTTP e mensagem em português, mostrada na tela. */
@@ -83,14 +87,74 @@ export function estadoDoApp(db: Banco, usuarioId: number) {
   };
 }
 
+const LIMITE_CORPO_BYTES = 1_000_000;
+
+async function lerJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const partes: Buffer[] = [];
+  let total = 0;
+  for await (const parte of req) {
+    total += (parte as Buffer).length;
+    if (total > LIMITE_CORPO_BYTES) throw new ErroHttp(413, "Dados grandes demais.");
+    partes.push(parte as Buffer);
+  }
+  if (total === 0) return {};
+  try {
+    const v = JSON.parse(Buffer.concat(partes).toString("utf8"));
+    if (v === null || typeof v !== "object" || Array.isArray(v)) throw new Error();
+    return v as Record<string, unknown>;
+  } catch {
+    throw new ErroHttp(400, "Dados em formato inválido.");
+  }
+}
+
+type Rota = (o: OpcoesServidor, corpo: Record<string, unknown>, hoje: string) => unknown;
+
+/** Operações do app. A chave é "MÉTODO /caminho". */
+const ROTAS: Record<string, Rota> = {
+  "GET /api/estado": (o) => estadoDoApp(o.db, o.usuarioId),
+
+  // Cadastro em etapas (SPEC 3)
+  "GET /api/cadastro": (o, _c, hoje) => cadastro.estadoDoCadastro(o.db, o.usuarioId, hoje),
+  "POST /api/cadastro/corpo": (o, c, hoje) => cadastro.salvarCorpo(o.db, o.usuarioId, c as unknown as cadastro.EntradaCorpo, hoje),
+  "POST /api/cadastro/triagem": (o, c, hoje) => cadastro.responderTriagem(o.db, o.usuarioId, c as unknown as cadastro.EntradaTriagem, hoje),
+  "POST /api/cadastro/meta/previa": (o, c, hoje) => cadastro.previaMeta(o.db, o.usuarioId, c, hoje),
+  "POST /api/cadastro/meta": (o, c, hoje) => cadastro.guardarRascunhoMeta(o.db, o.usuarioId, c, hoje),
+  "POST /api/cadastro/rotina": (o, c) => cadastro.salvarRotinaDoCadastro(o.db, o.usuarioId, c.tipo, c.blocos),
+  "POST /api/cadastro/dias": (o, c) => cadastro.salvarDiasDoCadastro(o.db, o.usuarioId, c.tipos),
+  "POST /api/cadastro/variante": (_o, c) => cadastro.varianteDoTreino(c.grupo, c.esforco),
+  "POST /api/cadastro/treinos": (o, c) => ({ id: cadastro.adicionarTreinoDoCadastro(o.db, o.usuarioId, c) }),
+  "POST /api/cadastro/treinos/remover": (o, c) => cadastro.removerTreino(o.db, o.usuarioId, c.id),
+  "POST /api/cadastro/alimentacao": (o, c) => cadastro.salvarPlanoDoDia(o.db, o.usuarioId, c.tipo, c.refeicoes),
+  "POST /api/cadastro/preferencias": (o, c, hoje) => cadastro.salvarPreferenciasDoCadastro(o.db, o.usuarioId, c, hoje),
+  "POST /api/cadastro/etapa": (o, c, hoje) => ({ proxima: cadastro.concluirEtapa(o.db, o.usuarioId, c.etapa as never, hoje) }),
+  "GET /api/cadastro/revisao": (o, _c, hoje) => cadastro.revisaoDoCadastro(o.db, o.usuarioId, hoje),
+  "POST /api/cadastro/concluir": (o, _c, hoje) => cadastro.concluirCadastro(o.db, o.usuarioId, hoje),
+};
+
+/** "Hoje" no fuso do usuário (SPEC 3.7). */
+function hojeDoUsuario(o: OpcoesServidor): string {
+  return cadastro.hojeNoFuso(obterPerfil(o.db, o.usuarioId).fuso, o.agora?.() ?? new Date());
+}
+
 async function atender(req: IncomingMessage, res: ServerResponse, o: OpcoesServidor): Promise<void> {
   if (!hostLocal(req)) throw new ErroHttp(403, "O Lock IN só atende este computador.");
   const metodo = req.method ?? "GET";
   const url = new URL(req.url ?? "/", "http://localhost");
 
   if (url.pathname.startsWith("/api/")) {
-    if (url.pathname === "/api/estado" && metodo === "GET") return enviarJson(res, 200, estadoDoApp(o.db, o.usuarioId));
-    throw new ErroHttp(404, "Operação não encontrada.");
+    const rota = ROTAS[`${metodo} ${url.pathname}`];
+    if (!rota) throw new ErroHttp(404, "Operação não encontrada.");
+    if (metodo === "POST" && !String(req.headers["content-type"] ?? "").startsWith("application/json")) {
+      throw new ErroHttp(415, "Envie os dados em JSON.");
+    }
+    const corpo = metodo === "POST" ? await lerJson(req) : {};
+    try {
+      const resultado = rota(o, corpo, hojeDoUsuario(o));
+      return enviarJson(res, 200, resultado ?? { ok: true });
+    } catch (e) {
+      if (e instanceof ErroMotor) return enviarJson(res, 400, { erro: e.message, codigo: e.codigo, detalhes: e.detalhes });
+      throw e;
+    }
   }
 
   if (metodo !== "GET" && metodo !== "HEAD") throw new ErroHttp(405, "Operação não permitida.");

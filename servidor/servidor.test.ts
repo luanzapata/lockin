@@ -95,3 +95,31 @@ describe("servidor local (decisão 33)", () => {
     expect((await pedir("/index.html", { metodo: "POST" })).status).toBe(405);
   });
 });
+
+describe("operações do cadastro pela API", () => {
+  const enviar = (caminho: string, corpo: unknown, tipo = "application/json") =>
+    fetch(`http://127.0.0.1:${porta}${caminho}`, { method: "POST", headers: { "Content-Type": tipo }, body: JSON.stringify(corpo) });
+
+  it("salva o corpo e avança para a triagem", async () => {
+    const r = await enviar("/api/cadastro/corpo", { sexo: "feminino", nascimento: "1990-03-15", alturaCm: 165, pesoKg: 70 });
+    expect(r.status).toBe(200);
+    const estado = await (await fetch(`http://127.0.0.1:${porta}/api/cadastro`)).json();
+    expect(estado.etapa).toBe("triagem");
+    expect(estado.pesoHoje).toBe(70);
+    expect(estado.catalogo.rotina.length).toBeGreaterThan(0);
+  });
+
+  it("devolve erro do motor com código e mensagem em português", async () => {
+    const r = await enviar("/api/cadastro/corpo", { sexo: "feminino", nascimento: "1990-03-15", alturaCm: -1, pesoKg: 70 });
+    expect(r.status).toBe(400);
+    const corpo = await r.json();
+    expect(corpo.codigo).toBe("ENTRADA_INVALIDA");
+    expect(corpo.erro).toMatch(/altura/);
+  });
+
+  it("recusa dados que não são JSON", async () => {
+    expect((await enviar("/api/cadastro/corpo", {}, "text/plain")).status).toBe(415);
+    const r = await fetch(`http://127.0.0.1:${porta}/api/cadastro/corpo`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{quebrado" });
+    expect(r.status).toBe(400);
+  });
+});

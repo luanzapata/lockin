@@ -192,4 +192,12 @@ export const MIGRACOES: string[] = [
     registrado_em TEXT NOT NULL
   );
   `,
+  // 2: rascunho da meta durante o cadastro (SPEC decisão 32: a meta só é salva na revisão final)
+  `
+  CREATE TABLE rascunho_meta (
+    usuario_id INTEGER PRIMARY KEY REFERENCES usuario(id) ON DELETE CASCADE,
+    definicao_json TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL
+  );
+  `,
 ];

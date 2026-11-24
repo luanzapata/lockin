@@ -121,3 +121,19 @@ describe("banco: rotina, treinos, alimentação e dias", () => {
     ).toThrow();
   });
 });
+
+describe("transacao aninhada", () => {
+  it("uma falha na transação de fora desfaz também o que a de dentro gravou", async () => {
+    const { abrirBanco, transacao } = await import("./conexao");
+    const { criarUsuario } = await import("./usuarios");
+    const db = abrirBanco(":memory:");
+    expect(() =>
+      transacao(db, () => {
+        transacao(db, () => criarUsuario(db));
+        throw new Error("falha");
+      }),
+    ).toThrow("falha");
+    expect((db.prepare("SELECT count(*) AS n FROM usuario").get() as { n: number }).n).toBe(0);
+    expect(db.isTransaction).toBe(false);
+  });
+});

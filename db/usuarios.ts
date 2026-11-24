@@ -3,7 +3,10 @@ import type { Sexo } from "../engine/config";
 import { validarData } from "../engine/datas";
 import { type Banco, agoraIso, deBool, paraBool } from "./conexao";
 
-export type EtapaCadastro = "corpo" | "meta" | "rotina" | "treinos" | "alimentacao" | "triagem" | "preferencias" | "concluido";
+export type EtapaCadastro = "corpo" | "triagem" | "meta" | "rotina" | "treinos" | "alimentacao" | "preferencias" | "revisao" | "concluido";
+
+/** Ordem das etapas do cadastro (SPEC 3 e decisão 32). */
+export const ETAPAS_CADASTRO: readonly EtapaCadastro[] = ["corpo", "triagem", "meta", "rotina", "treinos", "alimentacao", "preferencias", "revisao", "concluido"];
 
 export interface Triagem {
   gravidezOuAmamentacao: boolean;
