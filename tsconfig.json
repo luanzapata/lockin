@@ -9,7 +9,15 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "include": ["engine", "config", "db", "servicos"]
+  "include": [
+    "engine",
+    "config",
+    "db",
+    "servicos",
+    "servidor"
+  ]
 }

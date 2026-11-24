@@ -5,6 +5,8 @@
   "description": "Lock IN: controle de treino e dieta com motor de cálculo determinístico",
   "type": "module",
   "scripts": {
+    "start": "node --import ./servidor/carregador.mjs servidor/iniciar.ts",
+    "atalho": "node scripts/criar-atalho.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"

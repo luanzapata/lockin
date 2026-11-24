@@ -1,0 +1,97 @@
+import { request } from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { abrirBanco, type Banco } from "../db/conexao";
+import { salvarEtapaCadastro, usuarioPrincipal } from "../db/usuarios";
+import { criarServidor } from "./app";
+
+let db: Banco;
+let usuarioId: number;
+let porta: number;
+const servidor = { fechar: () => {} };
+
+/** Faz um pedido cru (sem normalizar o caminho), para testar caminhos maliciosos. */
+function pedir(caminho: string, opcoes: { metodo?: string; host?: string } = {}) {
+  return new Promise<{ status: number; tipo: string; corpo: string }>((ok, falha) => {
+    const req = request(
+      { host: "127.0.0.1", port: porta, path: caminho, method: opcoes.metodo ?? "GET", headers: { Host: opcoes.host ?? `localhost:${porta}` } },
+      (res) => {
+        let corpo = "";
+        res.setEncoding("utf8");
+        res.on("data", (p) => (corpo += p));
+        res.on("end", () => ok({ status: res.statusCode ?? 0, tipo: String(res.headers["content-type"] ?? ""), corpo }));
+      },
+    );
+    req.on("error", falha);
+    req.end();
+  });
+}
+
+beforeAll(async () => {
+  db = abrirBanco(":memory:");
+  usuarioId = usuarioPrincipal(db);
+  const s = criarServidor({ db, usuarioId });
+  await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+  porta = (s.address() as AddressInfo).port;
+  servidor.fechar = () => s.close();
+});
+
+afterAll(() => {
+  servidor.fechar();
+  db.close();
+});
+
+describe("servidor local (decisão 33)", () => {
+  it("entrega a página inicial", async () => {
+    const r = await pedir("/");
+    expect(r.status).toBe(200);
+    expect(r.tipo).toContain("text/html");
+    expect(r.corpo).toContain("Lock IN");
+    expect(r.corpo).toContain("não substitui a orientação");
+  });
+
+  it("entrega os arquivos da tela com o tipo certo", async () => {
+    expect((await pedir("/app.js")).tipo).toContain("text/javascript");
+    expect((await pedir("/estilo.css")).tipo).toContain("text/css");
+  });
+
+  it("informa o estado do cadastro", async () => {
+    const antes = JSON.parse((await pedir("/api/estado")).corpo);
+    expect(antes).toEqual({ etapaCadastro: "corpo", cadastroConcluido: false });
+
+    salvarEtapaCadastro(db, usuarioId, "concluido");
+    const depois = JSON.parse((await pedir("/api/estado")).corpo);
+    expect(depois).toEqual({ etapaCadastro: "concluido", cadastroConcluido: true });
+    salvarEtapaCadastro(db, usuarioId, "corpo");
+  });
+
+  it("não entrega arquivos fora da pasta das telas", async () => {
+    for (const caminho of ["/../package.json", "/..%2fpackage.json", "/..%2f..%2fdados%2flockin.sqlite", "/%2e%2e/SPEC.md"]) {
+      const r = await pedir(caminho);
+      expect(r.status, caminho).toBe(404);
+      expect(r.corpo, caminho).not.toContain("lock-in@");
+    }
+  });
+
+  it("responde 404 com mensagem para página ou operação inexistente", async () => {
+    expect((await pedir("/nao-existe.html")).status).toBe(404);
+    const r = await pedir("/api/nao-existe");
+    expect(r.status).toBe(404);
+    expect(JSON.parse(r.corpo).erro).toBeTruthy();
+  });
+
+  it("recusa pedidos que não vêm do próprio computador", async () => {
+    const r = await pedir("/api/estado", { host: "site-externo.com" });
+    expect(r.status).toBe(403);
+  });
+
+  it("aceita localhost, 127.0.0.1 e [::1] como endereço", async () => {
+    for (const host of [`localhost:${porta}`, `127.0.0.1:${porta}`, `[::1]:${porta}`]) {
+      expect((await pedir("/api/estado", { host })).status, host).toBe(200);
+    }
+  });
+
+  it("recusa métodos de escrita em arquivos da tela", async () => {
+    expect((await pedir("/index.html", { metodo: "POST" })).status).toBe(405);
+  });
+});

@@ -21,7 +21,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | 1. Validação por profissional | Opcional; não bloqueia nada |
 | 2. Motor de cálculo + testes | ✅ Pronta |
 | 3. Banco de dados local + registros | ✅ Pronta |
-| 4. Telas no computador (navegador) | ⏳ **Próxima** |
+| 4. Telas no computador (navegador) | ⏳ **Em andamento** (bloco A pronto: servidor, atalho, casca) |
 | 5. Uso real por algumas semanas + calibração | Pendente |
 | 6. Montar dieta e treino junto com o usuário (SPEC §3.8) | Pendente |
 | 7. Nuvem e versão para celular (PWA), opções gratuitas | Pendente |
@@ -43,7 +43,8 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 
 ### O que falta
 
-- **Fase 4:** telas no navegador.
+- **Fase 4:** telas no navegador, em blocos: A (servidor, atalho, casca) ✅ → B cadastro → C dia a dia →
+  D resumos → E deslize e saldo → F ajustes.
   - cadastro em etapas: corpo → triagem → meta (prévia) → rotina → treinos → plano alimentar →
     preferências → revisão final (salva a meta; decisão 32);
   - busca de alimentos na TACO no plano alimentar e nas refeições (decisão 28);
@@ -73,6 +74,12 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `servicos/semana.ts` | `planoDaSemana()`, `gastoDaSemana()` |
 | `servicos/cadastro.ts` | `salvarRotina()`, `adicionarTreino()`, `previaDaMeta()`, `definirMeta()` |
 | `servicos/diaADia.ts` | `algoMudou()`, `seguiOPlano()`, `alteracaoDetalhada()`, `fecharDia()` |
+| `servidor/app.ts` | Servidor local (`node:http`, só 127.0.0.1): entrega `web/` e as operações `/api/...` |
+| `servidor/iniciar.ts` | Liga o servidor e abre o navegador (`npm start`) |
+| `servidor/carregador.mjs` | Deixa o Node rodar o TypeScript do projeto sem pacotes extras |
+| `web/` | Telas: `index.html`, `estilo.css`, `app.js` (JS puro, sem cálculo; pede tudo à `/api`) |
+| `Abrir Lock IN.cmd` | O que o atalho da área de trabalho executa |
+| `scripts/criar-atalho.mjs` | Cria o atalho "Lock IN" na área de trabalho (`npm run atalho`) |
 | `*.test.ts` | Testes, ao lado de cada arquivo |
 | `dados/` | Dados pessoais (SQLite). Fica fora do git; fazer backup (ex.: OneDrive) |
 
@@ -84,9 +91,18 @@ Requisito: Node.js (v26 instalado). Na pasta `lock-in`:
 npm install          # só na primeira vez, ou após mudar package.json
 npm test             # roda todos os testes
 npm run typecheck    # checa os tipos do TypeScript
+npm start            # abre o app (servidor local + navegador em http://localhost:4321)
+npm run atalho       # cria o atalho "Lock IN" na área de trabalho
 ```
 
-**Ainda não há app para abrir:** as telas são a fase 4. Até lá, o projeto só é usado pelos testes.
+**Abrir o app:** dois cliques no atalho "Lock IN" da área de trabalho. A janela preta abre minimizada e
+precisa ficar aberta; fechar a janela fecha o app. Abrir de novo com o app já aberto só abre o navegador.
+
+**Testar sem mexer nos dados reais:** `LOCKIN_BANCO=:memory: LOCKIN_PORTA=4399 npm start -- --sem-navegador`
+(configuração `lockin-teste` em `.claude/launch.json`).
+
+**Sem dependências de execução:** o Node 26 roda o TypeScript direto; `servidor/carregador.mjs` resolve os
+imports sem extensão e os JSON. Não há framework de tela nem pacote extra.
 
 Notas do ambiente (Windows):
 - Se o PowerShell não achar `node` logo após instalar, recarregue o PATH ou abra um terminal novo.
