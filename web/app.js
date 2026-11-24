@@ -2,6 +2,7 @@
 // As telas não calculam nada: pedem os números ao servidor (/api/...), que usa o motor.
 import { telaCadastro } from "./cadastro.js";
 import { telaDia, telaPainel } from "./dia.js";
+import { telaResumos } from "./resumos.js";
 import { api, html } from "./ui.js";
 
 const conteudo = document.getElementById("conteudo");
@@ -32,7 +33,7 @@ const telas = {
   },
   "/dia": (data) => telaDia(conteudo, data, irPara),
   "/cadastro": (resto) => telaCadastro(conteudo, resto, irPara),
-  "/resumos": () => (conteudo.innerHTML = html`<section class="cartao"><h1>Resumos</h1><p class="suave">Em construção.</p></section>`),
+  "/resumos": (resto) => telaResumos(conteudo, resto),
   "/ajustes": () => (conteudo.innerHTML = html`<section class="cartao"><h1>Ajustes</h1><p class="suave">Em construção.</p></section>`),
 };
 

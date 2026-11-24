@@ -10,7 +10,7 @@ Este arquivo é a fonte de verdade do projeto. Substitui a versão 0.1 do docume
 
 **Mudanças da v0.5:** o app deve funcionar sem depender de um profissional. Os parâmetros de segurança usam referências gerais conservadoras; a revisão por nutricionista passa a ser opcional. Detalhes técnicos de cálculo seguem o padrão recomendado (o usuário delegou essas decisões). Novas decisões fechadas 13 a 16.
 
-**Mudanças da v0.6:** além de acompanhar o plano que o usuário já tem, o app passa a oferecer **montar a dieta e o treino junto com o usuário** (fase 6, depois do uso real). A base nutricional é a TACO, já na fase 4. Novas decisões fechadas 27 a 41 e novos itens em aberto 9 a 11.
+**Mudanças da v0.6:** além de acompanhar o plano que o usuário já tem, o app passa a oferecer **montar a dieta e o treino junto com o usuário** (fase 6, depois do uso real). A base nutricional é a TACO, já na fase 4. Novas decisões fechadas 27 a 44 e novos itens em aberto 9 a 11.
 
 ---
 
@@ -436,6 +436,9 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
 39. Fechamento dos dias: um dia passado sem registro é fechado sozinho como presumido quando o app é aberto; qualquer mudança num dia (hoje ou passado) o refecha na hora. Se a mudança deixa a ingestão abaixo do limite de plausibilidade, o fechamento antigo é desfeito e o dia fica fora do saldo até o usuário confirmar ou corrigir. O acompanhamento começa no dia em que a meta atual foi salva.
 40. Saída rápida ("não lembro direito"): o usuário informa um valor aproximado e marca como estimativa; o dia fica com confiança menor. Não há um valor padrão de "refeição média", porque exigiria número sem fonte.
 41. "Segui o plano" num dia com exceções registradas apaga essas exceções. Detalhar um dia substitui todas as exceções dele; sem nenhuma exceção, o dia volta a ser confirmado.
+42. Resumos (6.6): contam só dias dentro do acompanhamento; hoje entra apenas se já tiver registro. Totais de treino da semana usam só os dias já fechados, como o saldo. O impacto na data é saldo ÷ déficit diário planejado (regra de 6.5), mostrado com uma casa decimal ("cerca de 1,4 dia").
+43. Meta da semana batida: a soma dos saldos dos dias contabilizados da semana não é negativa (o déficit realizado alcançou o planejado). Sem dia contabilizado, ainda não há resposta.
+44. Aderência (resumo mensal): dias registrados (confirmados ou alterados) sobre o total, e dias contabilizados que alcançaram o déficit planejado (saldo ≥ 0). Presumidos e alterações sem detalhes aparecem à parte.
 
 **Em aberto**
 

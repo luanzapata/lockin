@@ -12,6 +12,7 @@ import type { Banco } from "../db/conexao";
 import { obterPerfil } from "../db/usuarios";
 import * as cadastro from "../servicos/fluxoCadastro";
 import * as dia from "../servicos/registroDia";
+import * as resumos from "../servicos/resumos";
 import { type BaseTaco, buscarAlimentos, porcaoTaco } from "../servicos/taco";
 
 export const PASTA_WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..", "web");
@@ -149,6 +150,11 @@ const ROTAS: Record<string, Rota> = {
   "POST /api/peso": (o, c, hoje) => dia.registrarPesoDoDia(o.db, o.usuarioId, c.kg, c.data, hoje),
   "POST /api/variante": (_o, c) => cadastro.varianteDoTreino(c.grupo, c.esforco),
   "GET /api/catalogo": (o, _c, hoje) => cadastro.estadoDoCadastro(o.db, o.usuarioId, hoje).catalogo,
+
+  // Resumos (SPEC 6.6)
+  "GET /api/resumo/dia": (o, _c, hoje, url) => resumos.resumoDiario(o.db, o.usuarioId, url.searchParams.get("data") ?? hoje, hoje),
+  "GET /api/resumo/semana": (o, _c, hoje, url) => resumos.resumoSemanal(o.db, o.usuarioId, url.searchParams.get("data") ?? hoje, hoje),
+  "GET /api/resumo/mes": (o, _c, hoje, url) => resumos.resumoMensal(o.db, o.usuarioId, url.searchParams.get("mes") ?? hoje.slice(0, 7), hoje),
 
   // Base nutricional TACO (decisão 28)
   "GET /api/alimentos": (o, _c, _h, url) => ({

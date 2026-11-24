@@ -49,7 +49,7 @@ export function situacaoDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
   return { status, semDetalhes: status === "pendente" && prazoExpirado(data, hoje, P) };
 }
 
-function treinosDoDia(db: Banco, usuarioId: number, data: Data, status: StatusDia): Treino[] {
+export function treinosDoDia(db: Banco, usuarioId: number, data: Data, status: StatusDia): Treino[] {
   const planejados = treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(data));
   const base = planejados.map((t) => ({ codigo: t.codigo, minutos: t.minutos }));
   if (status !== "alterado") return base;

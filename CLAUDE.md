@@ -1,7 +1,7 @@
 # Lock IN: estado do projeto
 
 App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e projeção de chegada à meta.
-**`SPEC.md` é a fonte de verdade** (v0.6, decisões fechadas 1 a 41 na seção 11). Leia-o antes de propor mudanças.
+**`SPEC.md` é a fonte de verdade** (v0.6, decisões fechadas 1 a 44 na seção 11). Leia-o antes de propor mudanças.
 
 ## Sobre o usuário
 
@@ -21,7 +21,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | 1. Validação por profissional | Opcional; não bloqueia nada |
 | 2. Motor de cálculo + testes | ✅ Pronta |
 | 3. Banco de dados local + registros | ✅ Pronta |
-| 4. Telas no computador (navegador) | ⏳ **Em andamento** (blocos A, B e C prontos: servidor, cadastro, dia a dia) |
+| 4. Telas no computador (navegador) | ⏳ **Em andamento** (blocos A a D prontos: servidor, cadastro, dia a dia, resumos) |
 | 5. Uso real por algumas semanas + calibração | Pendente |
 | 6. Montar dieta e treino junto com o usuário (SPEC §3.8) | Pendente |
 | 7. Nuvem e versão para celular (PWA), opções gratuitas | Pendente |
@@ -50,19 +50,19 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
   "segui o plano", "algo mudou" com segundo toque, detalhar o dia (refeições trocadas/puladas/extras com
   TACO; treino feito com outra duração/não feito/trocado/extra; estimativa), "tem certeza?" da ingestão
   baixa e registro de peso (`servicos/registroDia.ts` + `web/dia.js`). Dias passados fecham sozinhos.
+- **Fase 4, bloco D:** resumos diário, semanal e mensal (`servicos/resumos.ts`, regras em `engine/resumo.ts`,
+  tela `web/resumos.js` com gráfico de peso em SVG, dica ao passar o mouse e tabela).
 
 ### O que falta
 
 - **Fase 4:** telas no navegador, em blocos: A (servidor, atalho, casca) ✅ → B cadastro ✅ → C dia a dia ✅ →
-  D resumos → E deslize e saldo → F ajustes.
-  - resumos diário, semanal e mensal;
+  D resumos ✅ → E deslize e saldo → F ajustes.
   - telas de escolha de deslize e de saldo, que precisam gravar com `registrarEscolha`;
   - telas de dieta e treino com lugar para o botão "montar comigo" (fase 6).
   - **Cuidado no bloco F:** `salvarPlanoAlimentar` apaga e recria as refeições do plano (ids novos). Refeições
     registradas que substituem uma refeição do plano perdem a referência (`ON DELETE SET NULL`) e passariam a
     contar como extra. Editar o plano depois do cadastro precisa preservar os ids ou versionar o plano.
-- **Ainda não implementados:** as funções de resumo (diário, semanal, mensal) e o fluxo que dispara deslize e
-  saldo a partir do saldo acumulado. O motor já tem os cálculos (`opcoesDeslize`, `opcoesSaldoPositivo`).
+- **Ainda não implementado:** o fluxo que dispara deslize e saldo a partir do saldo acumulado (bloco E). O motor já tem os cálculos (`opcoesDeslize`, `opcoesSaldoPositivo`).
 - **Em aberto no SPEC:** o limiar do aviso de divergência entre o peso real e o previsto (decidir na fase 5,
   junto com a calibração); objetivo por foto ou descrição do corpo desejado (item 9); objetivos além de
   emagrecer, como ganho de massa (item 10); sugestão da rotina pela profissão (item 11); a LGPD antes de
@@ -84,13 +84,15 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `servicos/cadastro.ts` | `salvarRotina()`, `adicionarTreino()`, `previaDaMeta()`, `definirMeta()` |
 | `servicos/diaADia.ts` | `algoMudou()`, `seguiOPlano()`, `alteracaoDetalhada()`, `fecharDia()` |
 | `servicos/registroDia.ts` | Painel, check-in, "algo mudou", detalhes do dia, peso e fechamento automático |
+| `servicos/resumos.ts` | `resumoDiario()`, `resumoSemanal()`, `resumoMensal()` |
+| `servicos/apoioTestes.ts` | `cadastroCompleto()`: usuário pronto para testes de serviço |
 | `servicos/taco.ts` | Base TACO: conversão da planilha, carga de `dados/taco.json`, busca e porção |
 | `scripts/importar-taco.ts`, `scripts/xlsx.ts` | `npm run taco`: lê o .xlsx oficial (sem pacotes) e gera `dados/taco.json` |
 | `servicos/fluxoCadastro.ts` | Etapas do cadastro para as telas: validação de entrada, rascunho da meta, revisão |
 | `servidor/app.ts` | Servidor local (`node:http`, só 127.0.0.1): entrega `web/` e as operações `/api/...` |
 | `servidor/iniciar.ts` | Liga o servidor e abre o navegador (`npm start`) |
 | `servidor/carregador.mjs` | Deixa o Node rodar o TypeScript do projeto sem pacotes extras |
-| `web/` | Telas em JS puro, sem cálculo (pedem tudo à `/api`): `app.js` (rotas), `ui.js` (utilidades), `cadastro.js`, `dia.js` (painel e dia), `alimentos.js` (busca TACO) |
+| `web/` | Telas em JS puro, sem cálculo (pedem tudo à `/api`): `app.js` (rotas), `ui.js` (utilidades), `cadastro.js`, `dia.js` (painel e dia), `resumos.js`, `alimentos.js` (busca TACO) |
 | `Abrir Lock IN.cmd` | O que o atalho da área de trabalho executa |
 | `scripts/criar-atalho.mjs` | Cria o atalho "Lock IN" na área de trabalho (`npm run atalho`) |
 | `*.test.ts` | Testes, ao lado de cada arquivo |

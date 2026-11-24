@@ -10,6 +10,8 @@
   --verde: #2e7d4f;
   --amarelo: #b7860b;
   --vermelho: #b3261e;
+  --grafico: #0f8a6c;
+  --grade: #e6e9e6;
   --raio: 12px;
   --sombra: 0 1px 2px rgba(0, 0, 0, 0.06);
   color-scheme: light;
@@ -27,6 +29,8 @@
     --verde: #5cc28a;
     --amarelo: #e3b341;
     --vermelho: #f2766b;
+    --grafico: #2fa383;
+    --grade: #262d2a;
     --sombra: none;
     color-scheme: dark;
   }
@@ -328,3 +332,36 @@ form.linha { flex-direction: row; align-items: flex-end; gap: 12px; flex-wrap: w
 .atividade .variante { grid-column: 1 / -1; }
 #resultado:empty, #resultadoHoje:empty { display: none; }
 #resultado, #resultadoHoje { margin-top: 12px; }
+
+/* ---------- Resumos ---------- */
+.navegacao-periodo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 8px; }
+.navegacao-periodo h2 { margin: 0; text-align: center; flex: 1; }
+.navegacao-periodo [aria-disabled="true"] { opacity: 0.35; }
+a.aba { text-decoration: none; }
+.ponto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+.ponto.verde { background: var(--verde); }
+.ponto.amarelo { background: var(--amarelo); }
+.ponto.vermelho { background: var(--vermelho); }
+.titulo-grafico { margin-bottom: 0; }
+
+/* Gráfico de peso: uma cor de série (validada nos dois temas), grade e eixos discretos. */
+.grafico-peso { margin: 8px 0 16px; }
+.grafico-peso .legenda { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.85rem; color: var(--texto-suave); margin-bottom: 6px; }
+.grafico-peso .legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.grafico-area { position: relative; }
+.grafico-peso svg.g-plot { width: 100%; height: auto; display: block; overflow: visible; }
+.g-grade { stroke: var(--grade); stroke-width: 1; }
+.g-eixo { fill: var(--texto-suave); font-size: 12px; }
+.g-rotulo { fill: var(--texto); font-size: 12px; font-weight: 600; }
+.g-linha { fill: none; stroke: var(--grafico); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.g-ponto { fill: var(--grafico); stroke: var(--superficie); stroke-width: 2; fill-opacity: 0.55; }
+.g-alvo { stroke: var(--texto-suave); stroke-width: 1; }
+.g-mira { stroke: var(--texto-suave); stroke-width: 1; }
+.g-captura { fill: transparent; cursor: crosshair; touch-action: pan-y; }
+.g-dica {
+  position: absolute; top: 4px; transform: translateX(-50%); pointer-events: none;
+  display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; font-size: 0.85rem;
+  background: var(--superficie); border: 1px solid var(--borda); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  white-space: nowrap;
+}
+.tabela-grafico summary { cursor: pointer; color: var(--destaque); font-size: 0.9rem; }
