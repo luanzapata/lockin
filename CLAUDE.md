@@ -1,7 +1,7 @@
 # Lock IN: estado do projeto
 
 App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e projeção de chegada à meta.
-**`SPEC.md` é a fonte de verdade** (v0.5, decisões fechadas 1 a 26 na seção 11). Leia-o antes de propor mudanças.
+**`SPEC.md` é a fonte de verdade** (v0.6, decisões fechadas 1 a 33 na seção 11). Leia-o antes de propor mudanças.
 
 ## Sobre o usuário
 
@@ -23,9 +23,10 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | 3. Banco de dados local + registros | ✅ Pronta |
 | 4. Telas no computador (navegador) | ⏳ **Próxima** |
 | 5. Uso real por algumas semanas + calibração | Pendente |
-| 6. Nuvem e versão para celular (PWA), opções gratuitas | Pendente |
-| 7. IA + Telegram | Pendente |
-| 8. Contas, LGPD e abertura a outras pessoas | Pendente |
+| 6. Montar dieta e treino junto com o usuário (SPEC §3.8) | Pendente |
+| 7. Nuvem e versão para celular (PWA), opções gratuitas | Pendente |
+| 8. IA + Telegram | Pendente |
+| 9. Contas, LGPD e abertura a outras pessoas | Pendente |
 
 ### O que já existe
 
@@ -43,15 +44,19 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 ### O que falta
 
 - **Fase 4:** telas no navegador.
-  - cadastro em etapas: corpo → triagem → meta → rotina → treinos → plano alimentar → preferências;
-  - check-in do dia e registro de exceções;
+  - cadastro em etapas: corpo → triagem → meta (prévia) → rotina → treinos → plano alimentar →
+    preferências → revisão final (salva a meta; decisão 32);
+  - busca de alimentos na TACO no plano alimentar e nas refeições (decisão 28);
+  - painel com avisos no lugar de lembretes (decisão 31), check-in do dia e registro de exceções;
   - resumos diário, semanal e mensal;
   - telas de escolha de deslize e de saldo, que precisam gravar com `registrarEscolha`;
-  - um atalho para abrir o app.
+  - atalho na área de trabalho que inicia o servidor local e abre o navegador (decisão 33);
+  - telas de dieta e treino com lugar para o botão "montar comigo" (fase 6).
 - **Ainda não implementados:** as funções de resumo (diário, semanal, mensal) e o fluxo que dispara deslize e
   saldo a partir do saldo acumulado. O motor já tem os cálculos (`opcoesDeslize`, `opcoesSaldoPositivo`).
 - **Em aberto no SPEC:** o limiar do aviso de divergência entre o peso real e o previsto (decidir na fase 5,
-  junto com a calibração); a base nutricional (TACO, USDA ou Open Food Facts); a LGPD antes de abrir a outros.
+  junto com a calibração); objetivo por foto ou descrição do corpo desejado (item 9); objetivos além de
+  emagrecer, como ganho de massa (item 10); a LGPD antes de abrir a outros.
 
 ## Onde ficam os arquivos
 
@@ -104,7 +109,9 @@ Notas do ambiente (Windows):
 8. **Peso-alvo com IMC abaixo de 18,5 é bloqueado.**
 9. **Dia presumido nunca gera saldo positivo;** dia com alteração pendente não gera saldo e fica fora da
    calibração e das médias; a calibração usa só dias confirmados ou alterados.
-10. **O app mede e acompanha, não prescreve dieta.** O usuário informa o plano alimentar que já segue.
+10. **O app mede, acompanha e pode montar junto.** O usuário informa a dieta e o treino que já segue ou pede
+    uma proposta. A proposta vem de regras determinísticas com fonte, parte dos números do motor, respeita
+    os pisos e o semáforo e é sempre editável. A IA não monta dieta nem treino.
 11. **Tom neutro:** sem bronca nem prêmio exagerado; nunca sugerir treinar mais para poder comer; sem
     conselho médico.
 12. **Commits pequenos e descritivos**; não publicar nada sem aprovação do usuário.

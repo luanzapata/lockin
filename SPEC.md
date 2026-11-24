@@ -1,6 +1,6 @@
 # Lock IN — Especificação do projeto
 
-Versão 0.5 · 23 de novembro de 2026 · Rascunho para validação
+Versão 0.6 · 23 de novembro de 2026 · Rascunho para validação
 
 Lock IN é um aplicativo de uso pessoal (com potencial de abrir para outras pessoas no futuro) para controlar treinos e dieta com precisão. Ele calcula gasto calórico e déficit, mostra o quanto o usuário está perto ou longe da meta e entrega resumos diários, semanais e mensais.
 
@@ -9,6 +9,8 @@ Este arquivo é a fonte de verdade do projeto. Substitui a versão 0.1 do docume
 **Mudanças da v0.4:** a v1 passa a rodar localmente no computador, sem custo de hospedagem; nuvem, celular e Telegram ficam para depois da validação. Stack definida (seção 11). Novas decisões fechadas sobre treino, intensidade, semana, semáforo e deslizes (seção 11).
 
 **Mudanças da v0.5:** o app deve funcionar sem depender de um profissional. Os parâmetros de segurança usam referências gerais conservadoras; a revisão por nutricionista passa a ser opcional. Detalhes técnicos de cálculo seguem o padrão recomendado (o usuário delegou essas decisões). Novas decisões fechadas 13 a 16.
+
+**Mudanças da v0.6:** além de acompanhar o plano que o usuário já tem, o app passa a oferecer **montar a dieta e o treino junto com o usuário** (fase 6, depois do uso real). A base nutricional é a TACO, já na fase 4. Novas decisões fechadas 27 a 33 e novos itens em aberto 9 e 10.
 
 ---
 
@@ -43,7 +45,7 @@ Este arquivo é a fonte de verdade do projeto. Substitui a versão 0.1 do docume
 4. **Estimativa é tratada como estimativa.** O app calibra o gasto estimado com a tendência real do peso.
 5. **Tom neutro.** Mensagens informam, não culpam nem premiam em excesso.
 6. **Segurança antes de meta.** Uma meta insegura não é aceita, nem como padrão nem por redistribuição automática.
-7. **O app mede e acompanha; não prescreve dieta.** O usuário informa o plano alimentar que já segue.
+7. **O app mede e acompanha, e pode montar junto.** O usuário pode informar a dieta e o treino que já segue ou pedir que o app monte uma proposta com ele. A proposta é gerada por regras determinísticas com fonte, parte dos números do motor, respeita os limites de segurança e é sempre editável pelo usuário. Não é prescrição individual de nutricionista ou educador físico, e o app deixa isso claro.
 
 ---
 
@@ -67,7 +69,9 @@ O peso não é um campo fixo do perfil: é uma **série de registros com data**.
 
 - Peso-alvo.
 - O usuário escolhe **definir por data** (quero chegar a X kg até o dia Y) **ou por ritmo** (quero perder Z% do peso por semana). O semáforo de segurança aparece em tempo real enquanto ele ajusta.
-- **Validação:** se o peso-alvo resultar em IMC abaixo de 18,5, o app bloqueia ou alerta antes de gerar qualquer plano.
+- **Validação:** se o peso-alvo resultar em IMC abaixo de 18,5, o app bloqueia antes de gerar qualquer plano (decisão 17).
+- **No cadastro**, a etapa da meta mostra uma prévia; a meta é salva na revisão final, depois da rotina e dos treinos, quando o semáforo completo está disponível (decisão 32).
+- **Futuro (em aberto, item 9):** ajudar a definir o objetivo a partir de uma foto ou descrição do corpo desejado.
 
 ### 3.3 Rotina fora do treino: orçamento de 24 horas
 
@@ -108,9 +112,11 @@ Para cada treino: atividade (da tabela do Apêndice A), dias da semana, duraçã
 
 Essa rotina forma o **plano**. O que o usuário registra no dia a dia forma o **realizado**.
 
+**Duas formas de preencher (decisão 27):** o usuário insere o treino que já faz ou, a partir da fase 6, pede que o app **monte o treino com ele** (ver 3.8).
+
 ### 3.5 Plano alimentar
 
-O usuário informa o plano alimentar que já segue, por tipo de dia (útil e folga): refeições, alimentos e quantidades. O app **não monta a dieta**. Ele confere se o total calórico do plano bate com a meta diária calculada e avisa se a diferença for grande, para o usuário descobrir cedo se o plano não leva à data escolhida.
+O usuário informa o plano alimentar que já segue, por tipo de dia (útil e folga): refeições, alimentos e quantidades. Os alimentos são buscados na **TACO** (decisão 28); alimento que não está lá entra à mão, marcado como "manual". A partir da fase 6, o usuário pode também pedir que o app **monte a dieta com ele** (ver 3.8). Em qualquer caso, o app confere se o total calórico do plano bate com a meta diária calculada e avisa se a diferença for grande, para o usuário descobrir cedo se o plano não leva à data escolhida.
 
 ### 3.6 Triagem de saúde
 
@@ -126,6 +132,26 @@ A triagem entra já na v1.
 ### 3.7 Preferências
 
 Unidade (kg ou lb), fuso horário (define quando o dia fecha) e idioma.
+
+### 3.8 Montar junto com o usuário (fase 6)
+
+Os montadores são opcionais: a opção "já tenho minha dieta / meu treino" continua sempre disponível. Toda proposta é editável e passa pelas mesmas conferências do plano informado (meta calórica, pisos, treino que cabe na rotina).
+
+**Montador de dieta (decisão 29):**
+
+- O usuário marca alimentos que quer incluir, os que não come (gosto, restrição, alergia) e quantas refeições faz por dia.
+- O app propõe um cardápio por tipo de dia, com alimentos da TACO e quantidades que somam a meta calórica do motor, sem nunca ficar abaixo do piso calórico.
+- Metas de macronutrientes (por exemplo, proteína por kg de peso) só entram com fonte publicada, em `config/`.
+- O usuário troca alimentos e ajusta quantidades; o app recalcula o total na hora.
+
+**Montador de treino (decisão 30):**
+
+- O usuário informa objetivo, nível de experiência, dias por semana na academia, tempo por sessão, equipamento disponível e divisão preferida (ou deixa o app sugerir).
+- O app propõe divisão (por exemplo, corpo inteiro, superior/inferior, ABC), exercícios, séries e repetições a partir de referências publicadas (por exemplo, posicionamentos do ACSM), guardadas em `config/` com a fonte. Nenhuma regra sem fonte.
+- As calorias do treino continuam vindo do MET do catálogo (seção 4.2). O grupo muscular passa a servir para equilibrar a semana.
+- O usuário troca exercícios e ajusta a proposta; o treino montado vira o treino planejado da seção 3.4.
+
+**Assertividade:** as propostas devem seguir o objetivo do usuário o máximo possível. Objetivos além de emagrecer (ganho de massa, recomposição) dependem do item em aberto 10.
 
 ---
 
@@ -316,6 +342,7 @@ Exemplo de mensagem: "Essa semana você queimou 1.000 kcal acima do esperado. Vo
 - Interpretar texto ou foto de refeição e devolver itens estruturados (alimento e quantidade estimada). O usuário **confirma e pode editar** antes de salvar.
 - Buscar o alimento em uma **base nutricional** (TACO, USDA ou Open Food Facts), que fornece os valores. A IA não inventa calorias.
 - Escrever a explicação de recomendações e resumos a partir de números e decisões já produzidos pelo motor.
+- Futuro (em aberto, item 9): ajudar a descrever o objetivo a partir de uma foto ou descrição do corpo desejado, sem gerar o peso-alvo.
 
 **O que a IA não faz:**
 
@@ -323,6 +350,7 @@ Exemplo de mensagem: "Essa semana você queimou 1.000 kcal acima do esperado. Vo
 - Escolher a opção recomendada de deslize ou de saldo.
 - Alterar parâmetros de segurança ou liberar planos bloqueados pela triagem.
 - Dar conselho médico ou nutricional individualizado.
+- Montar a dieta ou o treino: os montadores da seção 3.8 são regras determinísticas.
 
 **Canais:** o canal conversacional é um front-end a mais, que chama as mesmas operações do motor ("registrar alteração", "registrar treino", "confirmar dia", "consultar resumo"), exatamente como o PWA.
 
@@ -393,6 +421,13 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
 24. Se não houver registro de peso na janela da média móvel, o plano da semana usa a tendência do registro mais recente.
 25. Meta vermelha não é salva: o app mostra a primeira data segura (fora do vermelho) e a primeira data verde. Antes de a rotina estar preenchida, a prévia da meta avalia só o ritmo; o semáforo completo vem com a rotina.
 26. Banco de dados: SQLite embutido no Node.js, num único arquivo local (`dados/lockin.sqlite`), fora do histórico do git.
+27. O app passa a montar a dieta e o treino junto com o usuário, além de aceitar os que ele já segue (seção 3.8). Entra na fase 6, depois do uso real, para que os montadores partam de um cálculo já conferido com o peso real. As telas da fase 4 já deixam lugar para o botão "montar comigo".
+28. Base nutricional: **TACO** (Tabela Brasileira de Composição de Alimentos, NEPA/UNICAMP, 4ª edição), gratuita e com alimentos brasileiros. Entra na fase 4, para buscar alimentos no plano alimentar e nas refeições. Alimento fora da TACO entra à mão, com origem "manual". USDA e Open Food Facts ficam como complemento futuro.
+29. Montador de dieta: proposta determinística a partir da meta calórica do motor e dos alimentos escolhidos pelo usuário, nunca abaixo do piso calórico; macronutrientes só com fonte em configuração.
+30. Montador de treino: divisão, exercícios, séries e repetições a partir de referências publicadas, guardadas em configuração com a fonte; calorias continuam pelo MET.
+31. Lembretes na v1 local: avisos no painel ao abrir o app (dia pendente, prazo de detalhamento, dias presumidos seguidos). Lembretes enviados no horário (noite e manhã) chegam com o Telegram.
+32. No cadastro, a etapa da meta mostra uma prévia (só pelo ritmo, decisão 25) e a meta é salva na revisão final, depois da rotina e dos treinos.
+33. A v1 local abre por um atalho na área de trabalho que inicia um servidor local (só no próprio PC, sem internet) e abre o navegador.
 
 **Em aberto**
 
@@ -401,9 +436,11 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
 3. Piso calórico e demais parâmetros de segurança, a validar com um nutricionista.
 4. Janela da média móvel do peso (provisório: 7 dias) e regras de calibração (mínimo de dados, limite de ajuste por ciclo).
 5. Proteção de dados (LGPD): armazenamento, consentimento e exclusão, antes de abrir a outros usuários.
-6. Base nutricional (TACO, USDA ou Open Food Facts) e como lidar com alimentos que ela não cobre.
+6. ~~Base nutricional~~: resolvido pela decisão 28 (TACO; alimento fora dela entra à mão).
 7. Hospedagem na nuvem e formato para celular, depois da validação local (preferência por opções gratuitas).
 8. Divergência entre o ritmo real do peso e o previsto que gera aviso (6.2): definir durante o uso real, junto com a calibração.
+9. Definir o objetivo por foto ou descrição do corpo desejado. A IA só ajudaria a descrever e classificar o objetivo (por exemplo, perder gordura, ganhar massa, definir); o peso-alvo continua escolhido pelo usuário e validado pelo motor, porque a IA não gera números. Cuidar da precisão e do efeito na imagem corporal (seção 12).
+10. Objetivos além de emagrecer (ganho de massa com superávit, recomposição corporal): o motor hoje trata só déficit. Necessário para os montadores serem assertivos com esses objetivos; regras e limites só com fonte.
 
 ## 12. Riscos e limitações
 
@@ -425,9 +462,10 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
 3. **Banco de dados local (SQLite) e registros:** peso, plano alimentar, refeições (entrada manual), treinos, dias.
 4. **Telas no computador (navegador):** cadastro, check-in do dia, registro de alterações, resumos diário, semanal e mensal.
 5. **Uso real por algumas semanas:** ajustar regras e iniciar a calibração.
-6. **Publicação na nuvem e versão para celular (PWA)**, preferindo opções gratuitas.
-7. **Camada de IA e Telegram:** registro de refeições por texto ou foto, lembretes e explicações das recomendações.
-8. **Contas de usuário, proteção de dados e abertura a outras pessoas;** só então avaliar app nativo e WhatsApp.
+6. **Montar junto com o usuário:** montador de dieta (com a TACO) e montador de treino (seção 3.8), e objetivos além de emagrecer (item em aberto 10).
+7. **Publicação na nuvem e versão para celular (PWA)**, preferindo opções gratuitas.
+8. **Camada de IA e Telegram:** registro de refeições por texto ou foto, lembretes, explicações das recomendações e, se aprovado, objetivo por foto ou descrição (item em aberto 9).
+9. **Contas de usuário, proteção de dados e abertura a outras pessoas;** só então avaliar app nativo e WhatsApp.
 
 ---
 
