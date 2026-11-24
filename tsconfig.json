@@ -11,5 +11,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["engine", "config"]
+  "include": ["engine", "config", "db", "servicos"]
 }
