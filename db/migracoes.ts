@@ -204,4 +204,14 @@ export const MIGRACOES: string[] = [
   `
   ALTER TABLE plano_item ADD COLUMN taco_id INTEGER;
   `,
+  // 4: montador de dieta (SPEC 3.8, decisão 45): opções equivalentes por refeição e respostas do questionário
+  `
+  ALTER TABLE plano_item ADD COLUMN opcao INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE plano_item ADD COLUMN opcao_nome TEXT;
+  CREATE TABLE preferencia_dieta (
+    usuario_id INTEGER PRIMARY KEY REFERENCES usuario(id) ON DELETE CASCADE,
+    respostas_json TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL
+  );
+  `,
 ];

@@ -526,160 +526,19 @@ const ETAPAS = {
     );
   },
 
-  // ---------- 6. Plano alimentar (SPEC 3.5) ----------
+  // ---------- 6. Alimentação: montar comigo (SPEC 3.8) ou informar a dieta (SPEC 3.5) ----------
   async alimentacao(cartao, estado, avancar) {
     const comTaco = await tacoInstalada();
     const usados = ["util", "folga"].filter((t) => estado.rotina.dias.includes(t));
-    const vazio = () => ({ alimento: "", quantidade: "", unidade: "g", kcal: "", tacoId: null });
-    const padrao = () => ["Café da manhã", "Almoço", "Lanche", "Jantar"].map((nome) => ({ nome, itens: [vazio()] }));
-    const planos = {};
-    for (const t of usados) {
-      planos[t] = estado.alimentacao[t].length
-        ? estado.alimentacao[t].map((r) => ({ nome: r.nome, itens: r.itens.map((i) => ({ ...i })) }))
-        : padrao();
-    }
-    let aba = usados[0];
-
-    const itemVazio = (i) => !String(i.alimento).trim() && numero(i.quantidade) === null && numero(i.kcal) === null;
-    const totalDia = (t) => planos[t].reduce((s, r) => s + r.itens.reduce((x, i) => x + (numero(i.kcal) || 0), 0), 0);
-
-    const desenhar = () => {
-      cartao.innerHTML = html`
-        <h1>Seu plano alimentar</h1>
-        <p class="suave">Informe o que você já come num dia típico. O app não monta a dieta agora (isso chega numa fase
-        futura); ele confere se o total combina com a sua meta.</p>
-        ${comTaco
-          ? html`<p class="aviso info">Comece a digitar o nome do alimento e escolha na lista: as calorias vêm da
-            <strong>tabela brasileira de alimentos (TACO)</strong>, pela quantidade em gramas. Se não achar o alimento,
-            digite as calorias à mão (do rótulo ou de um app de nutrição).</p>`
-          : html`<p class="aviso info">Informe as calorias de cada alimento (do rótulo ou de um app de nutrição).
-            A busca na tabela TACO aparece quando ela estiver instalada (comando <code>npm run taco</code>).</p>`}
-        ${usados.length > 1 ? html`<div class="abas" role="tablist">
-          ${usados.map((t) => html`<button type="button" role="tab" class="aba" data-aba="${t}" aria-selected="${t === aba}">${cap(NOME_TIPO[t])}</button>`)}
-        </div>` : ""}
-        ${aba === "folga" && usados.includes("util") ? html`<button type="button" class="botao secundario pequeno" id="copiar">Copiar do dia útil</button>` : ""}
-        ${planos[aba].map((r, ri) => html`
-          <div class="refeicao">
-            <div class="refeicao-topo">
-              <input type="text" class="nome-refeicao" data-r="${ri}" value="${r.nome}" aria-label="Nome da refeição" maxlength="40">
-              <button type="button" class="link" data-remover-r="${ri}">Remover refeição</button>
-            </div>
-            <table class="tabela alimentos">
-              <thead><tr><th>Alimento</th><th>Qtd.</th><th>Unidade</th><th>kcal</th><th></th></tr></thead>
-              <tbody>
-                ${r.itens.map((i, ii) => html`
-                  <tr class="${i.tacoId ? "da-taco" : ""}">
-                    <td class="com-busca">
-                      <input type="text" data-r="${ri}" data-i="${ii}" data-c="alimento" value="${i.alimento}" placeholder="ex.: arroz branco"
-                        aria-label="Alimento" autocomplete="off">
-                      ${i.tacoId ? html`<span class="etiqueta ok" title="Calorias da tabela TACO">TACO</span>` : ""}
-                    </td>
-                    <td><input type="number" min="0" step="any" inputmode="decimal" data-r="${ri}" data-i="${ii}" data-c="quantidade" value="${i.quantidade}" aria-label="Quantidade"></td>
-                    <td><input type="text" data-r="${ri}" data-i="${ii}" data-c="unidade" value="${i.unidade}" list="unidades" aria-label="Unidade" ${i.tacoId ? "readonly" : ""}></td>
-                    <td><input type="number" min="0" step="any" inputmode="decimal" data-r="${ri}" data-i="${ii}" data-c="kcal" value="${i.kcal}" aria-label="Calorias" ${i.tacoId ? "readonly" : ""}></td>
-                    <td><button type="button" class="link" data-remover-i="${ri}:${ii}" aria-label="Remover alimento">✕</button></td>
-                  </tr>`)}
-              </tbody>
-            </table>
-            <button type="button" class="link" data-novo-i="${ri}">+ alimento</button>
-          </div>`)}
-        <datalist id="unidades"><option value="g"><option value="ml"><option value="unidade"><option value="colher"><option value="fatia"><option value="xícara"><option value="porção"></datalist>
-        <button type="button" class="botao secundario pequeno" id="novaRefeicao">+ refeição</button>
-        <p class="soma" id="total"></p>
-        ${erroBox}
-        <div class="acoes"><button class="botao" id="continuar" type="button">Continuar</button></div>`;
-      mostrarTotal();
-
-      cartao.querySelectorAll("[data-aba]").forEach((b) => b.addEventListener("click", () => ((aba = b.dataset.aba), desenhar())));
-      cartao.querySelector("#copiar")?.addEventListener("click", () => {
-        planos.folga = structuredClone(planos.util);
-        desenhar();
-      });
-      cartao.querySelectorAll(".nome-refeicao").forEach((inp) => inp.addEventListener("input", () => (planos[aba][inp.dataset.r].nome = inp.value)));
-      cartao.querySelectorAll("input[data-c]").forEach((inp) =>
-        inp.addEventListener("input", () => {
-          const item = planos[aba][inp.dataset.r].itens[inp.dataset.i];
-          item[inp.dataset.c] = inp.value;
-          if (inp.dataset.c === "kcal") mostrarTotal();
-          if (item.tacoId && inp.dataset.c === "quantidade") recalcular(item, inp);
-          if (item.tacoId && inp.dataset.c === "alimento") {
-            // Mudou o nome: deixa de ser o alimento da TACO e vira um item digitado.
-            item.tacoId = null;
-            const linha = inp.closest("tr");
-            linha.classList.remove("da-taco");
-            linha.querySelector(".etiqueta")?.remove();
-            linha.querySelectorAll("[data-c=unidade], [data-c=kcal]").forEach((x) => x.removeAttribute("readonly"));
-          }
-        }),
-      );
-      if (comTaco) cartao.querySelectorAll("input[data-c=alimento]").forEach((inp) => ligarBusca(inp));
-      cartao.querySelectorAll("[data-novo-i]").forEach((b) => b.addEventListener("click", () => (planos[aba][b.dataset.novoI].itens.push(vazio()), desenhar())));
-      cartao.querySelectorAll("[data-remover-i]").forEach((b) =>
-        b.addEventListener("click", () => {
-          const [ri, ii] = b.dataset.removerI.split(":").map(Number);
-          planos[aba][ri].itens.splice(ii, 1);
-          if (planos[aba][ri].itens.length === 0) planos[aba][ri].itens.push(vazio());
-          desenhar();
-        }),
-      );
-      cartao.querySelectorAll("[data-remover-r]").forEach((b) => b.addEventListener("click", () => (planos[aba].splice(Number(b.dataset.removerR), 1), desenhar())));
-      cartao.querySelector("#novaRefeicao").addEventListener("click", () => (planos[aba].push({ nome: "Nova refeição", itens: [vazio()] }), desenhar()));
-
-      const botao = cartao.querySelector("#continuar");
-      botao.addEventListener("click", () =>
-        enviando(cartao, botao, async () => {
-          for (const t of usados) {
-            const refeicoes = planos[t]
-              .map((r) => ({
-                nome: r.nome,
-                itens: r.itens.filter((i) => !itemVazio(i)).map((i) =>
-                  i.tacoId
-                    ? { tacoId: i.tacoId, quantidade: numero(i.quantidade) }
-                    : { alimento: i.alimento, quantidade: numero(i.quantidade), unidade: i.unidade, kcal: numero(i.kcal) },
-                ),
-              }))
-              .filter((r) => r.itens.length > 0);
-            if (refeicoes.length === 0) {
-              aba = t;
-              desenhar();
-              throw new Error(`Informe pelo menos uma refeição do ${NOME_TIPO[t]}.`);
-            }
-            try {
-              await api("cadastro/alimentacao", { body: { tipo: t, refeicoes } });
-            } catch (e) {
-              aba = t;
-              desenhar();
-              throw new Error(`${cap(NOME_TIPO[t])}: ${e.message}`);
-            }
-          }
-          await api("cadastro/etapa", { body: { etapa: "alimentacao" } });
-          avancar();
-        }),
-      );
+    const plano = estado.alimentacao[usados[0]] ?? [];
+    const montado = plano.some((r) => r.opcoes.length > 1);
+    const ir = (modo) => {
+      if (modo === "manual") return planoManual(cartao, estado, avancar, comTaco, () => ir("inicio"));
+      if (modo === "perguntas") return perguntasDieta(cartao, estado, (proposta) => cardapio(cartao, estado, avancar, proposta, ir), () => ir("inicio"));
+      if (modo === "montado") return cardapio(cartao, estado, avancar, cardapioDoPlano(plano), ir);
+      escolherComoMontar(cartao, comTaco, ir);
     };
-
-    const mostrarTotal = () => (cartao.querySelector("#total").textContent = `Total do ${NOME_TIPO[aba]}: ${nf(totalDia(aba))} kcal`);
-
-    /** Calorias de um item da TACO pela quantidade em gramas: quem calcula é o servidor (motor). */
-    const recalcular = aoParar(async (item, inp) => {
-      const campoKcal = inp.closest("tr")?.querySelector("[data-c=kcal]");
-      item.kcal = await kcalDaPorcao(item.tacoId, numero(item.quantidade));
-      if (campoKcal) campoKcal.value = item.kcal;
-      mostrarTotal();
-    }, 250);
-
-    /** Ao escolher um alimento da TACO, o item passa a usar gramas e as calorias da tabela. */
-    const ligarBusca = (inp) =>
-      ligarBuscaTaco(inp, async (a) => {
-        const item = planos[aba][inp.dataset.r].itens[inp.dataset.i];
-        const qtd = numero(item.quantidade) > 0 && item.unidade === "g" ? item.quantidade : 100;
-        Object.assign(item, { tacoId: a.id, alimento: a.nome, unidade: "g", quantidade: qtd });
-        item.kcal = await kcalDaPorcao(a.id, numero(qtd));
-        desenhar();
-        cartao.querySelector(`input[data-r="${inp.dataset.r}"][data-i="${inp.dataset.i}"][data-c=quantidade]`)?.select();
-      });
-
-    desenhar();
+    ir(plano.length === 0 ? "inicio" : montado && comTaco ? "montado" : "manual");
   },
 
   // ---------- 7. Preferências (SPEC 3.7) ----------
@@ -822,4 +681,379 @@ function mensagemMeta(e) {
   }
   if (e.codigo === "DATA_ALVO_PASSADA") return "A data-alvo precisa ser depois de hoje.";
   return e.message;
+}
+
+// ---------- Alimentação: plano informado à mão (SPEC 3.5) ----------
+
+/** Editor do plano que a pessoa já segue. `voltar` leva de volta à escolha entre montar ou informar. */
+async function planoManual(cartao, estado, avancar, comTaco, voltar) {
+  const usados = ["util", "folga"].filter((t) => estado.rotina.dias.includes(t));
+  const vazio = () => ({ alimento: "", quantidade: "", unidade: "g", kcal: "", tacoId: null });
+  const padrao = () => ["Café da manhã", "Almoço", "Lanche", "Jantar"].map((nome) => ({ nome, itens: [vazio()] }));
+  const planos = {};
+  for (const t of usados) {
+    planos[t] = estado.alimentacao[t].length
+      ? estado.alimentacao[t].map((r) => ({ nome: r.nome, itens: r.itens.map((i) => ({ ...i })) }))
+      : padrao();
+  }
+  let aba = usados[0];
+  const temOpcoes = usados.some((t) => estado.alimentacao[t].some((r) => r.opcoes.length > 1));
+
+  const itemVazio = (i) => !String(i.alimento).trim() && numero(i.quantidade) === null && numero(i.kcal) === null;
+  const totalDia = (t) => planos[t].reduce((s, r) => s + r.itens.reduce((x, i) => x + (numero(i.kcal) || 0), 0), 0);
+
+  const desenhar = () => {
+    cartao.innerHTML = html`
+      <button type="button" class="link" id="voltar">← Voltar</button>
+      <h1>Seu plano alimentar</h1>
+      <p class="suave">Informe o que você já come num dia típico. O app confere se o total combina com a sua meta.</p>
+      ${temOpcoes ? html`<p class="aviso atencao">Seu cardápio montado tem várias opções por refeição. Aqui aparece só a
+        primeira opção de cada uma; se salvar por aqui, as outras opções saem do plano.</p>` : ""}
+      ${comTaco
+        ? html`<p class="aviso info">Comece a digitar o nome do alimento e escolha na lista: as calorias vêm da
+          <strong>tabela brasileira de alimentos (TACO)</strong>, pela quantidade em gramas. Se não achar o alimento,
+          digite as calorias à mão (do rótulo ou de um app de nutrição).</p>`
+        : html`<p class="aviso info">Informe as calorias de cada alimento (do rótulo ou de um app de nutrição).
+          A busca na tabela TACO aparece quando ela estiver instalada (comando <code>npm run taco</code>).</p>`}
+      ${usados.length > 1 ? html`<div class="abas" role="tablist">
+        ${usados.map((t) => html`<button type="button" role="tab" class="aba" data-aba="${t}" aria-selected="${t === aba}">${cap(NOME_TIPO[t])}</button>`)}
+      </div>` : ""}
+      ${aba === "folga" && usados.includes("util") ? html`<button type="button" class="botao secundario pequeno" id="copiar">Copiar do dia útil</button>` : ""}
+      ${planos[aba].map((r, ri) => html`
+        <div class="refeicao">
+          <div class="refeicao-topo">
+            <input type="text" class="nome-refeicao" data-r="${ri}" value="${r.nome}" aria-label="Nome da refeição" maxlength="40">
+            <button type="button" class="link" data-remover-r="${ri}">Remover refeição</button>
+          </div>
+          <table class="tabela alimentos">
+            <thead><tr><th>Alimento</th><th>Qtd.</th><th>Unidade</th><th>kcal</th><th></th></tr></thead>
+            <tbody>
+              ${r.itens.map((i, ii) => html`
+                <tr class="${i.tacoId ? "da-taco" : ""}">
+                  <td class="com-busca">
+                    <input type="text" data-r="${ri}" data-i="${ii}" data-c="alimento" value="${i.alimento}" placeholder="ex.: arroz branco"
+                      aria-label="Alimento" autocomplete="off">
+                    ${i.tacoId ? html`<span class="etiqueta ok" title="Calorias da tabela TACO">TACO</span>` : ""}
+                  </td>
+                  <td><input type="number" min="0" step="any" inputmode="decimal" data-r="${ri}" data-i="${ii}" data-c="quantidade" value="${i.quantidade}" aria-label="Quantidade"></td>
+                  <td><input type="text" data-r="${ri}" data-i="${ii}" data-c="unidade" value="${i.unidade}" list="unidades" aria-label="Unidade" ${i.tacoId ? "readonly" : ""}></td>
+                  <td><input type="number" min="0" step="any" inputmode="decimal" data-r="${ri}" data-i="${ii}" data-c="kcal" value="${i.kcal}" aria-label="Calorias" ${i.tacoId ? "readonly" : ""}></td>
+                  <td><button type="button" class="link" data-remover-i="${ri}:${ii}" aria-label="Remover alimento">✕</button></td>
+                </tr>`)}
+            </tbody>
+          </table>
+          <button type="button" class="link" data-novo-i="${ri}">+ alimento</button>
+        </div>`)}
+      <datalist id="unidades"><option value="g"><option value="ml"><option value="unidade"><option value="colher"><option value="fatia"><option value="xícara"><option value="porção"></datalist>
+      <button type="button" class="botao secundario pequeno" id="novaRefeicao">+ refeição</button>
+      <p class="soma" id="total"></p>
+      ${erroBox}
+      <div class="acoes"><button class="botao" id="continuar" type="button">Continuar</button></div>`;
+    mostrarTotal();
+
+    cartao.querySelectorAll("[data-aba]").forEach((b) => b.addEventListener("click", () => ((aba = b.dataset.aba), desenhar())));
+    cartao.querySelector("#voltar").addEventListener("click", voltar);
+    cartao.querySelector("#copiar")?.addEventListener("click", () => {
+      planos.folga = structuredClone(planos.util);
+      desenhar();
+    });
+    cartao.querySelectorAll(".nome-refeicao").forEach((inp) => inp.addEventListener("input", () => (planos[aba][inp.dataset.r].nome = inp.value)));
+    cartao.querySelectorAll("input[data-c]").forEach((inp) =>
+      inp.addEventListener("input", () => {
+        const item = planos[aba][inp.dataset.r].itens[inp.dataset.i];
+        item[inp.dataset.c] = inp.value;
+        if (inp.dataset.c === "kcal") mostrarTotal();
+        if (item.tacoId && inp.dataset.c === "quantidade") recalcular(item, inp);
+        if (item.tacoId && inp.dataset.c === "alimento") {
+          // Mudou o nome: deixa de ser o alimento da TACO e vira um item digitado.
+          item.tacoId = null;
+          const linha = inp.closest("tr");
+          linha.classList.remove("da-taco");
+          linha.querySelector(".etiqueta")?.remove();
+          linha.querySelectorAll("[data-c=unidade], [data-c=kcal]").forEach((x) => x.removeAttribute("readonly"));
+        }
+      }),
+    );
+    if (comTaco) cartao.querySelectorAll("input[data-c=alimento]").forEach((inp) => ligarBusca(inp));
+    cartao.querySelectorAll("[data-novo-i]").forEach((b) => b.addEventListener("click", () => (planos[aba][b.dataset.novoI].itens.push(vazio()), desenhar())));
+    cartao.querySelectorAll("[data-remover-i]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const [ri, ii] = b.dataset.removerI.split(":").map(Number);
+        planos[aba][ri].itens.splice(ii, 1);
+        if (planos[aba][ri].itens.length === 0) planos[aba][ri].itens.push(vazio());
+        desenhar();
+      }),
+    );
+    cartao.querySelectorAll("[data-remover-r]").forEach((b) => b.addEventListener("click", () => (planos[aba].splice(Number(b.dataset.removerR), 1), desenhar())));
+    cartao.querySelector("#novaRefeicao").addEventListener("click", () => (planos[aba].push({ nome: "Nova refeição", itens: [vazio()] }), desenhar()));
+
+    const botao = cartao.querySelector("#continuar");
+    botao.addEventListener("click", () =>
+      enviando(cartao, botao, async () => {
+        for (const t of usados) {
+          const refeicoes = planos[t]
+            .map((r) => ({
+              nome: r.nome,
+              itens: r.itens.filter((i) => !itemVazio(i)).map((i) =>
+                i.tacoId
+                  ? { tacoId: i.tacoId, quantidade: numero(i.quantidade) }
+                  : { alimento: i.alimento, quantidade: numero(i.quantidade), unidade: i.unidade, kcal: numero(i.kcal) },
+              ),
+            }))
+            .filter((r) => r.itens.length > 0);
+          if (refeicoes.length === 0) {
+            aba = t;
+            desenhar();
+            throw new Error(`Informe pelo menos uma refeição do ${NOME_TIPO[t]}.`);
+          }
+          try {
+            await api("cadastro/alimentacao", { body: { tipo: t, refeicoes } });
+          } catch (e) {
+            aba = t;
+            desenhar();
+            throw new Error(`${cap(NOME_TIPO[t])}: ${e.message}`);
+          }
+        }
+        await api("cadastro/etapa", { body: { etapa: "alimentacao" } });
+        avancar();
+      }),
+    );
+  };
+
+  const mostrarTotal = () => (cartao.querySelector("#total").textContent = `Total do ${NOME_TIPO[aba]}: ${nf(totalDia(aba))} kcal`);
+
+  /** Calorias de um item da TACO pela quantidade em gramas: quem calcula é o servidor (motor). */
+  const recalcular = aoParar(async (item, inp) => {
+    const campoKcal = inp.closest("tr")?.querySelector("[data-c=kcal]");
+    item.kcal = await kcalDaPorcao(item.tacoId, numero(item.quantidade));
+    if (campoKcal) campoKcal.value = item.kcal;
+    mostrarTotal();
+  }, 250);
+
+  /** Ao escolher um alimento da TACO, o item passa a usar gramas e as calorias da tabela. */
+  const ligarBusca = (inp) =>
+    ligarBuscaTaco(inp, async (a) => {
+      const item = planos[aba][inp.dataset.r].itens[inp.dataset.i];
+      const qtd = numero(item.quantidade) > 0 && item.unidade === "g" ? item.quantidade : 100;
+      Object.assign(item, { tacoId: a.id, alimento: a.nome, unidade: "g", quantidade: qtd });
+      item.kcal = await kcalDaPorcao(a.id, numero(qtd));
+      desenhar();
+      cartao.querySelector(`input[data-r="${inp.dataset.r}"][data-i="${inp.dataset.i}"][data-c=quantidade]`)?.select();
+    });
+
+  desenhar();
+}
+
+// ---------- Alimentação: montador de dieta (SPEC 3.8, decisão 45) ----------
+
+/** Primeira tela: montar a dieta com o app ou informar a que a pessoa já segue. */
+function escolherComoMontar(cartao, comTaco, ir) {
+  cartao.innerHTML = html`
+    <h1>Sua alimentação</h1>
+    <p class="suave">Como você prefere começar?</p>
+    <div class="escolhas">
+      <button type="button" class="escolha" data-ir="perguntas" ${comTaco ? "" : "disabled"}>
+        <strong>Monte minha dieta</strong>
+        <span>Responda 4 perguntas rápidas e receba opções prontas para cada refeição, já na quantidade certa para a sua meta.</span>
+      </button>
+      <button type="button" class="escolha" data-ir="manual">
+        <strong>Já tenho minha dieta</strong>
+        <span>Informe o que você já come num dia típico. O app confere se combina com a sua meta.</span>
+      </button>
+    </div>
+    ${comTaco ? "" : html`<p class="aviso info">Para o app montar a dieta, a tabela de alimentos (TACO) precisa estar
+      instalada (comando <code>npm run taco</code>).</p>`}`;
+  cartao.querySelectorAll("[data-ir]").forEach((b) => b.addEventListener("click", () => ir(b.dataset.ir)));
+}
+
+const DESCRICAO_REFEICOES = {
+  3: "café da manhã, almoço e jantar",
+  4: "café da manhã, almoço, lanche da tarde e jantar",
+  5: "café da manhã, lanche da manhã, almoço, lanche da tarde e jantar",
+};
+
+/** Perguntas do montador. `aoPropor(proposta)` recebe o cardápio que o servidor montou. */
+function perguntasDieta(cartao, estado, aoPropor, voltar) {
+  const m = estado.montadorDieta;
+  const r = m.respostas ?? { refeicoesPorDia: 4, estilo: "tudo", alergias: [], naoCome: [] };
+  const marcas = (nome, lista) =>
+    m.restricoes.map((x) => html`<label><input type="checkbox" name="${nome}" value="${x.codigo}" ${lista.includes(x.codigo) ? "checked" : ""}> ${x.nome}</label>`);
+  cartao.innerHTML = html`
+    <button type="button" class="link" id="voltar">← Voltar</button>
+    <h1>Vamos montar sua dieta</h1>
+    <p class="suave">Quatro perguntas rápidas. Depois você recebe opções para cada refeição e pode trocar o que quiser.</p>
+    <form id="f" novalidate>
+      <fieldset class="campo"><legend>1. Quantas refeições você quer fazer por dia?</legend>
+        <div class="opcoes coluna">
+          ${m.quantidades.map((n) => html`<label><input type="radio" name="refeicoes" value="${n}" ${r.refeicoesPorDia === n ? "checked" : ""}>
+            <span><strong>${n} refeições</strong> <span class="suave">(${DESCRICAO_REFEICOES[n] ?? ""})</span></span></label>`)}
+        </div>
+      </fieldset>
+      <fieldset class="campo"><legend>2. Como você come?</legend>
+        <div class="opcoes coluna">
+          ${m.estilos.map((e) => html`<label><input type="radio" name="estilo" value="${e.codigo}" ${r.estilo === e.codigo ? "checked" : ""}> ${e.nome}</label>`)}
+        </div>
+      </fieldset>
+      <fieldset class="campo"><legend>3. Tem alergia ou intolerância a algum destes? <small class="suave">(se não tiver, deixe tudo em branco)</small></legend>
+        <div class="opcoes coluna">${marcas("alergias", r.alergias)}</div>
+      </fieldset>
+      <fieldset class="campo"><legend>4. Tem algum que você não come ou não gosta? <small class="suave">(se come de tudo, deixe em branco)</small></legend>
+        <div class="opcoes coluna">${marcas("naoCome", r.naoCome)}</div>
+      </fieldset>
+      ${erroBox}
+      <div class="acoes"><button class="botao" type="submit">Ver minhas opções</button></div>
+    </form>`;
+  window.scrollTo(0, 0);
+  cartao.querySelector("#voltar").addEventListener("click", voltar);
+  const f = cartao.querySelector("#f");
+  f.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    enviando(cartao, f.querySelector("[type=submit]"), async () => {
+      const marcados = (nome) => [...f.querySelectorAll(`[name=${nome}]:checked`)].map((x) => x.value);
+      const escolhida = f.querySelector("[name=refeicoes]:checked");
+      const estilo = f.querySelector("[name=estilo]:checked");
+      if (!escolhida) throw new Error("Escolha quantas refeições por dia.");
+      if (!estilo) throw new Error("Escolha como você come.");
+      const respostas = { refeicoesPorDia: Number(escolhida.value), estilo: estilo.value, alergias: marcados("alergias"), naoCome: marcados("naoCome") };
+      const proposta = await api("cadastro/dieta/propor", { body: respostas });
+      m.respostas = respostas;
+      aoPropor(proposta);
+    });
+  });
+}
+
+/** Cardápio já salvo no plano, no mesmo formato da proposta do servidor. */
+function cardapioDoPlano(plano) {
+  return {
+    metaKcal: null,
+    refeicoes: plano.map((r) => ({
+      nome: r.nome,
+      alvoKcal: null,
+      opcoes: r.opcoes.map((o) => ({
+        nome: o.nome ?? `Opção ${o.numero}`,
+        itens: o.itens.map((i) => ({ tacoId: i.tacoId, nome: i.alimento, gramas: i.quantidade, kcal: i.kcal })),
+      })),
+    })),
+  };
+}
+
+/**
+ * Mostra as opções de cada refeição. A pessoa pode pedir outras opções, tirar uma opção e mudar as gramas
+ * (as calorias são recalculadas pelo servidor). "Usar este cardápio" salva para todos os tipos de dia.
+ */
+function cardapio(cartao, estado, avancar, proposta, ir) {
+  const usados = ["util", "folga"].filter((t) => estado.rotina.dias.includes(t));
+  const refeicoes = structuredClone(proposta.refeicoes);
+  const deslocamentos = refeicoes.map(() => 0);
+  let metaKcal = proposta.metaKcal;
+
+  const kcalOpcao = (o) => o.itens.reduce((s, i) => s + (Number(i.kcal) || 0), 0);
+  const totalDia = () => refeicoes.reduce((s, r) => s + Math.max(...r.opcoes.map(kcalOpcao)), 0);
+
+  const desenhar = () => {
+    cartao.innerHTML = html`
+      <h1>Seu cardápio</h1>
+      <p class="suave">Cada refeição tem opções com praticamente as mesmas calorias. No dia a dia, coma <strong>qualquer uma</strong>
+        delas: o "Segui o plano" vale para todas. Você pode mudar as gramas ou trocar as opções.</p>
+      ${metaKcal ? html`<p><strong>Sua meta:</strong> ${nf(metaKcal)} kcal por dia.</p>` : ""}
+      ${refeicoes.map((r, ri) => html`
+        <section class="refeicao">
+          <div class="refeicao-topo">
+            <h2>${r.nome}</h2>
+            ${r.alvoKcal ? html`<span class="suave">cerca de ${nf(r.alvoKcal)} kcal</span>` : ""}
+          </div>
+          <div class="opcoes-refeicao">
+            ${r.opcoes.map((o, oi) => html`
+              <article class="opcao">
+                <h3>${o.nome}</h3>
+                <ul>
+                  ${o.itens.map((i, ii) => html`
+                    <li>
+                      <span>${i.nome}</span>
+                      <span class="porcao">
+                        <input type="number" min="1" step="5" inputmode="numeric" value="${i.gramas}" aria-label="Gramas de ${i.nome}"
+                          data-r="${ri}" data-o="${oi}" data-i="${ii}"> g
+                        <small class="suave" id="k-${ri}-${oi}-${ii}">${nf(i.kcal)} kcal</small>
+                      </span>
+                    </li>`)}
+                </ul>
+                <p class="total-opcao" id="t-${ri}-${oi}">${nf(kcalOpcao(o))} kcal</p>
+                ${r.opcoes.length > 1 ? html`<button type="button" class="link" data-tirar="${ri}:${oi}">Tirar esta opção</button>` : ""}
+              </article>`)}
+          </div>
+          ${estado.montadorDieta.respostas ? html`<button type="button" class="botao secundario pequeno" data-outras="${ri}">Ver outras opções</button>` : ""}
+        </section>`)}
+      <p class="soma" id="total"></p>
+      ${erroBox}
+      <div class="acoes">
+        <button class="botao" id="usar" type="button">Usar este cardápio</button>
+        <button class="botao secundario" id="refazer" type="button">Refazer as perguntas</button>
+        <button class="link" id="manual" type="button">Prefiro informar minha dieta</button>
+      </div>`;
+    mostrarTotal();
+
+    cartao.querySelectorAll("input[data-r]").forEach((inp) => inp.addEventListener("input", () => recalcular(inp)));
+    cartao.querySelectorAll("[data-tirar]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const [ri, oi] = b.dataset.tirar.split(":").map(Number);
+        refeicoes[ri].opcoes.splice(oi, 1);
+        desenhar();
+      }),
+    );
+    cartao.querySelectorAll("[data-outras]").forEach((b) =>
+      b.addEventListener("click", () =>
+        enviando(cartao, b, async () => {
+          const ri = Number(b.dataset.outras);
+          deslocamentos[ri] += 1;
+          const nova = await api("cadastro/dieta/propor", { body: { ...estado.montadorDieta.respostas, deslocamentos } });
+          metaKcal = nova.metaKcal;
+          // Troca só a refeição pedida; se a quantidade de refeições mudou, troca tudo.
+          if (nova.refeicoes.length === refeicoes.length && nova.refeicoes[ri].nome === refeicoes[ri].nome) refeicoes[ri] = nova.refeicoes[ri];
+          else refeicoes.splice(0, refeicoes.length, ...nova.refeicoes);
+          desenhar();
+        }),
+      ),
+    );
+    cartao.querySelector("#refazer").addEventListener("click", () => ir("perguntas"));
+    cartao.querySelector("#manual").addEventListener("click", () => ir("manual"));
+    const usar = cartao.querySelector("#usar");
+    usar.addEventListener("click", () =>
+      enviando(cartao, usar, async () => {
+        for (const r of refeicoes) for (const o of r.opcoes) for (const i of o.itens) {
+          if (!(numero(i.gramas) > 0)) throw new Error(`Informe as gramas de "${i.nome}" (${r.nome}).`);
+        }
+        const corpo = refeicoes.map((r) => ({
+          nome: r.nome,
+          opcoes: r.opcoes.map((o) => ({
+            nome: o.nome,
+            itens: o.itens.map((i) => ({ tacoId: i.tacoId, quantidade: numero(i.gramas), apelido: i.nome })),
+          })),
+        }));
+        for (const t of usados) await api("cadastro/alimentacao", { body: { tipo: t, refeicoes: corpo } });
+        await api("cadastro/etapa", { body: { etapa: "alimentacao" } });
+        avancar();
+      }),
+    );
+  };
+
+  const mostrarTotal = () => {
+    const total = totalDia();
+    cartao.querySelector("#total").textContent = metaKcal
+      ? `Total do dia: ${nf(total)} kcal (meta: ${nf(metaKcal)} kcal). Conta a opção mais calórica de cada refeição.`
+      : `Total do dia: ${nf(total)} kcal. Conta a opção mais calórica de cada refeição.`;
+  };
+
+  /** Mudou as gramas: o servidor recalcula as calorias do alimento. */
+  const recalcular = aoParar(async (inp) => {
+    const { r, o, i } = inp.dataset;
+    const item = refeicoes[r].opcoes[o].itens[i];
+    item.gramas = inp.value;
+    item.kcal = await kcalDaPorcao(item.tacoId, numero(inp.value));
+    cartao.querySelector(`#k-${r}-${o}-${i}`).textContent = item.kcal === "" ? "—" : `${nf(item.kcal)} kcal`;
+    cartao.querySelector(`#t-${r}-${o}`).textContent = `${nf(kcalOpcao(refeicoes[r].opcoes[o]))} kcal`;
+    mostrarTotal();
+  }, 250);
+
+  desenhar();
+  window.scrollTo(0, 0);
 }

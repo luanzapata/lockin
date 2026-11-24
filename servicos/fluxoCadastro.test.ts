@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { CARDAPIO } from "../engine/config";
 import { ErroMotor } from "../engine/erros";
 import { abrirBanco, type Banco } from "../db/conexao";
 import { historicoDeMetas, obterMetaAtiva } from "../db/metas";
 import { obterPerfil, usuarioPrincipal } from "../db/usuarios";
 import {
   adicionarTreinoDoCadastro, concluirCadastro, concluirEtapa, estadoDoCadastro, guardarRascunhoMeta, hojeNoFuso, obterRascunhoMeta,
-  previaMeta, responderTriagem, revisaoDoCadastro, salvarCorpo, salvarDiasDoCadastro, salvarPlanoDoDia, salvarPreferenciasDoCadastro,
+  previaMeta, proporDieta, responderTriagem, revisaoDoCadastro, salvarCorpo, salvarDiasDoCadastro, salvarPlanoDoDia, salvarPreferenciasDoCadastro,
   salvarRotinaDoCadastro,
 } from "./fluxoCadastro";
 
@@ -244,4 +245,60 @@ describe("plano alimentar com alimentos da TACO (decisão 28)", () => {
     expect(codigo(() => salvarPlanoDoDia(db, u, "util", plano(3), null))).toBe("CADASTRO_INCOMPLETO");
     expect(codigo(() => salvarPlanoDoDia(db, u, "util", plano(999), TACO))).toBe("CODIGO_DESCONHECIDO");
   });
+});
+
+describe("montador de dieta (SPEC 3.8, decisão 45)", () => {
+  // TACO de mentira com todos os alimentos do cardápio base (a tabela real fica fora do git).
+  const TACO_FALSA = [...new Set(CARDAPIO.refeicoes.flatMap((r) => r.itens.map((i) => i.tacoId)))].map((id) => ({
+    id, nome: `Alimento ${id}`, categoria: "teste", kcal: 60 + (id % 9) * 35, proteinaG: null, lipidiosG: null, carboidratoG: null, fibraG: null,
+  }));
+  const RESPOSTAS = { refeicoesPorDia: 4, estilo: "tudo", alergias: ["amendoim"], naoCome: ["ovo"] };
+
+  function ateAlimentacao() {
+    ateRotina();
+    concluirEtapa(db, u, "treinos", HOJE);
+  }
+
+  it("propõe opções que somam a meta do motor, sem o que a pessoa não come, e guarda as respostas", () => {
+    ateAlimentacao();
+    const p = proporDieta(db, u, RESPOSTAS, HOJE, TACO_FALSA);
+    const meta = revisaoParcial().metaCalorica!;
+    expect(p.metaKcal).toBeCloseTo(meta, 6);
+    expect(p.totalKcal).toBeGreaterThanOrEqual(meta);
+    expect(p.verificacao.aviso).toBe(false);
+    expect(p.refeicoes).toHaveLength(4);
+    for (const r of p.refeicoes) for (const o of r.opcoes) {
+      const contem = CARDAPIO.refeicoes.find((m) => m.id === o.id)!.contem;
+      expect(contem).not.toContain("ovo");
+      expect(contem).not.toContain("amendoim");
+    }
+    expect(estadoDoCadastro(db, u, HOJE).montadorDieta.respostas).toEqual(RESPOSTAS);
+  });
+
+  it("sem a TACO instalada ou antes da etapa, não propõe nada", () => {
+    expect(codigo(() => proporDieta(db, u, RESPOSTAS, HOJE, TACO_FALSA))).toBe("CADASTRO_INCOMPLETO");
+    ateAlimentacao();
+    expect(codigo(() => proporDieta(db, u, RESPOSTAS, HOJE, null))).toBe("CADASTRO_INCOMPLETO");
+    expect(codigo(() => proporDieta(db, u, { ...RESPOSTAS, refeicoesPorDia: 8 }, HOJE, TACO_FALSA))).toBe("ENTRADA_INVALIDA");
+    expect(codigo(() => proporDieta(db, u, { ...RESPOSTAS, naoCome: ["chocolate"] }, HOJE, TACO_FALSA))).toBe("ENTRADA_INVALIDA");
+  });
+
+  it("o cardápio aceito vira o plano: cada refeição guarda as opções, e o plano conta a maior", () => {
+    ateAlimentacao();
+    const p = proporDieta(db, u, RESPOSTAS, HOJE, TACO_FALSA);
+    const refeicoes = p.refeicoes.map((r) => ({
+      nome: r.nome,
+      opcoes: r.opcoes.map((o) => ({ nome: o.nome, itens: o.itens.map((i) => ({ tacoId: i.tacoId, quantidade: i.gramas, apelido: i.nome })) })),
+    }));
+    salvarPlanoDoDia(db, u, "util", refeicoes, TACO_FALSA);
+    const plano = estadoDoCadastro(db, u, HOJE).alimentacao.util;
+    expect(plano.map((r) => r.opcoes.length)).toEqual(p.refeicoes.map((r) => r.opcoes.length));
+    expect(plano[0]!.opcoes[0]!.nome).toBe(p.refeicoes[0]!.opcoes[0]!.nome);
+    expect(plano[0]!.opcoes[0]!.itens[0]!.alimento).toBe(p.refeicoes[0]!.opcoes[0]!.itens[0]!.nome);
+    expect(plano.reduce((s, r) => s + r.kcal, 0)).toBe(p.totalKcal);
+  });
+
+  function revisaoParcial() {
+    return previaMeta(db, u, META_VERDE, HOJE);
+  }
 });

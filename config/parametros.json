@@ -1,5 +1,5 @@
 {
-  "versao": "2026-11-23.2",
+  "versao": "2026-11-24.1",
   "parametros": {
     "tef": { "valor": 0.10, "unidade": "fração da ingestão", "fonte": "SPEC v0.4 §4.3; decisão fechada 2", "status": "provisório (referência geral; revisão profissional opcional)" },
     "kcalPorKgGordura": { "valor": 7700, "unidade": "kcal/kg", "fonte": "SPEC v0.4 §4.3 e §5", "status": "provisório (referência geral; revisão profissional opcional)" },
@@ -24,6 +24,10 @@
     "fracaoMaximaMargemConsumo": { "valor": 0.5, "unidade": "fração do saldo positivo", "fonte": "SPEC v0.4 §6.5", "status": "provisório" },
     "plausibilidadeFracaoBasal": { "valor": 0.5, "unidade": "fração do basal", "fonte": "SPEC v0.5 §6.2 (exemplo da própria spec adotado)", "status": "provisório" },
     "avisoPlanoAlimentarFracao": { "valor": 0.10, "unidade": "fração da meta calórica", "fonte": "SPEC v0.4 §3.5; decisão do usuário em 23/11/2026", "status": "provisório" },
-    "metodosGorduraConfiaveis": { "valor": ["dexa", "bioimpedancia_clinica", "dobras_profissional"], "unidade": "métodos", "fonte": "SPEC v0.4 §4.1", "status": "definido" }
+    "metodosGorduraConfiaveis": { "valor": ["dexa", "bioimpedancia_clinica", "dobras_profissional"], "unidade": "métodos", "fonte": "SPEC v0.4 §4.1", "status": "definido" },
+    "pesoRefeicaoGrande": { "valor": 35, "unidade": "% do valor energético do dia (peso relativo)", "fonte": "Portaria Interministerial MTE/MS nº 66/2006 (Programa de Alimentação do Trabalhador): refeições principais com 30% a 40% do valor energético total; adotado o ponto médio. SPEC decisão 45", "status": "provisório (referência geral; revisão profissional opcional)" },
+    "pesoRefeicaoPequena": { "valor": 17.5, "unidade": "% do valor energético do dia (peso relativo)", "fonte": "Portaria Interministerial MTE/MS nº 66/2006 (Programa de Alimentação do Trabalhador): desjejum e lanche com 15% a 20% do valor energético total; adotado o ponto médio. SPEC decisão 45", "status": "provisório (referência geral; revisão profissional opcional)" },
+    "opcoesPorRefeicao": { "valor": 3, "unidade": "opções", "fonte": "Preferência do usuário em 24/11/2026 (SPEC decisão 45)", "status": "definido" },
+    "arredondamentoPorcaoGramas": { "valor": 5, "unidade": "g", "fonte": "Padrão do app para porções fáceis de medir; arredonda sempre para cima, para o cardápio nunca ficar abaixo da meta (SPEC decisão 45)", "status": "definido" }
   }
 }

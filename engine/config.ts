@@ -4,6 +4,7 @@
  */
 import parametrosJson from "../config/parametros.json";
 import catalogoJson from "../config/catalogo.json";
+import cardapioJson from "../config/cardapio.json";
 import { ErroMotor } from "./erros";
 
 export type Sexo = "masculino" | "feminino";
@@ -34,6 +35,10 @@ export interface Parametros {
   fracaoMaximaMargemConsumo: number;
   plausibilidadeFracaoBasal: number;
   avisoPlanoAlimentarFracao: number;
+  pesoRefeicaoGrande: number;
+  pesoRefeicaoPequena: number;
+  arredondamentoPorcaoGramas: number;
+  opcoesPorRefeicao: number;
   metodosGorduraConfiaveis: string[];
 }
 
@@ -56,7 +61,8 @@ const NUMERICOS = [
   "intensidadeModeradaMaximo", "redistribuicaoAumentoMaximoKcal", "deslizesRepetidosQuantidade",
   "deslizesRepetidosJanelaDias", "presumidosSeguidosParaConfirmacao", "prazoDetalhamentoDias",
   "lembretesMaximoPorDiaPendente", "fracaoMaximaMargemConsumo", "plausibilidadeFracaoBasal",
-  "avisoPlanoAlimentarFracao",
+  "avisoPlanoAlimentarFracao", "pesoRefeicaoGrande", "pesoRefeicaoPequena", "arredondamentoPorcaoGramas",
+  "opcoesPorRefeicao",
 ] as const;
 
 function erroParametro(nome: string, motivo: string): never {
@@ -90,6 +96,9 @@ export function carregarParametros(arquivo: ArquivoParametros = parametrosJson a
   }
   if (!(r.intensidadeLeveMaximo < r.intensidadeModeradaMaximo)) {
     erroParametro("intensidadeLeveMaximo", "deve ser menor que o limite da intensidade moderada.");
+  }
+  for (const nome of ["pesoRefeicaoGrande", "pesoRefeicaoPequena", "arredondamentoPorcaoGramas", "opcoesPorRefeicao"] as const) {
+    if (!(r[nome] > 0)) erroParametro(nome, "deve ser maior que zero.");
   }
   return r;
 }
@@ -143,5 +152,80 @@ export function carregarCatalogo(arquivo: Catalogo = catalogoJson as Catalogo): 
   return arquivo;
 }
 
+// ---------- Cardápio base do montador de dieta (SPEC 3.8, decisões 29 e 45) ----------
+
+export type MomentoRefeicao = "cafe" | "lanche" | "principal";
+export type PorteRefeicao = "grande" | "pequena";
+
+export interface ItemModelo {
+  /** Número do alimento na TACO. */
+  tacoId: number;
+  /** Nome curto mostrado ao usuário. */
+  nome: string;
+  /** Porção de partida, ajustada pelo motor (exceto itens fixos). */
+  gramas: number;
+  /** Salada, legumes e azeite: a quantidade não muda. */
+  fixo?: boolean;
+}
+
+export interface RefeicaoModelo {
+  id: string;
+  momento: MomentoRefeicao;
+  nome: string;
+  /** Restrições que esta refeição contém (códigos de `restricoes`). */
+  contem: string[];
+  itens: ItemModelo[];
+}
+
+export interface LugarRefeicao {
+  nome: string;
+  momento: MomentoRefeicao;
+  porte: PorteRefeicao;
+}
+
+export interface Cardapio {
+  fonte: string;
+  restricoes: { codigo: string; nome: string }[];
+  estilos: { codigo: string; nome: string; exclui: string[] }[];
+  /** Refeições do dia por quantidade de refeições ("3", "4", "5"). */
+  estruturas: Record<string, LugarRefeicao[]>;
+  refeicoes: RefeicaoModelo[];
+}
+
+const MOMENTOS: readonly string[] = ["cafe", "lanche", "principal"];
+const PORTES: readonly string[] = ["grande", "pequena"];
+
+export function carregarCardapio(arquivo: Cardapio = cardapioJson as Cardapio): Cardapio {
+  const erro = (m: string): never => {
+    throw new ErroMotor("CATALOGO_INVALIDO", `Cardápio: ${m}`);
+  };
+  if (!arquivo.fonte) erro("sem fonte.");
+  const codigos = new Set(arquivo.restricoes.map((r) => r.codigo));
+  if (codigos.size !== arquivo.restricoes.length) erro("restrição repetida.");
+  for (const e of arquivo.estilos) for (const c of e.exclui) if (!codigos.has(c)) erro(`estilo "${e.codigo}" exclui restrição desconhecida "${c}".`);
+  for (const [qtd, lugares] of Object.entries(arquivo.estruturas)) {
+    if (lugares.length !== Number(qtd)) erro(`a estrutura de ${qtd} refeições tem ${lugares.length}.`);
+    for (const l of lugares) {
+      if (!MOMENTOS.includes(l.momento)) erro(`momento inválido "${l.momento}".`);
+      if (!PORTES.includes(l.porte)) erro(`porte inválido "${l.porte}".`);
+    }
+  }
+  const ids = new Set<string>();
+  for (const r of arquivo.refeicoes) {
+    if (ids.has(r.id)) erro(`refeição repetida "${r.id}".`);
+    ids.add(r.id);
+    if (!MOMENTOS.includes(r.momento)) erro(`momento inválido em "${r.id}".`);
+    for (const c of r.contem) if (!codigos.has(c)) erro(`"${r.id}" usa restrição desconhecida "${c}".`);
+    if (r.itens.length === 0) erro(`"${r.id}" sem alimentos.`);
+    if (!r.itens.some((i) => !i.fixo)) erro(`"${r.id}" precisa de pelo menos um alimento ajustável.`);
+    for (const i of r.itens) {
+      if (!Number.isInteger(i.tacoId) || i.tacoId <= 0) erro(`"${r.id}": número da TACO inválido.`);
+      if (!(i.gramas > 0)) erro(`"${r.id}": gramas inválidas em "${i.nome}".`);
+    }
+  }
+  return arquivo;
+}
+
 export const PARAMETROS: Parametros = carregarParametros();
 export const CATALOGO: Catalogo = carregarCatalogo();
+export const CARDAPIO: Cardapio = carregarCardapio();

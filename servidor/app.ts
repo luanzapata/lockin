@@ -135,6 +135,7 @@ const ROTAS: Record<string, Rota> = {
   "POST /api/cadastro/treinos": (o, c) => ({ id: cadastro.adicionarTreinoDoCadastro(o.db, o.usuarioId, c) }),
   "POST /api/cadastro/treinos/remover": (o, c) => cadastro.removerTreino(o.db, o.usuarioId, c.id),
   "POST /api/cadastro/alimentacao": (o, c) => cadastro.salvarPlanoDoDia(o.db, o.usuarioId, c.tipo, c.refeicoes, o.taco?.alimentos ?? null),
+  "POST /api/cadastro/dieta/propor": (o, c, hoje) => cadastro.proporDieta(o.db, o.usuarioId, c, hoje, o.taco?.alimentos ?? null),
   "POST /api/cadastro/preferencias": (o, c, hoje) => cadastro.salvarPreferenciasDoCadastro(o.db, o.usuarioId, c, hoje),
   "POST /api/cadastro/etapa": (o, c, hoje) => ({ proxima: cadastro.concluirEtapa(o.db, o.usuarioId, c.etapa as never, hoje) }),
   "GET /api/cadastro/revisao": (o, _c, hoje) => cadastro.revisaoDoCadastro(o.db, o.usuarioId, hoje),

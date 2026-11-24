@@ -12,27 +12,46 @@ export interface ItemAlimento {
   tacoId?: number | null;
 }
 
-export interface RefeicaoPlano {
-  id: number;
-  nome: string;
+/** Uma das opções equivalentes de uma refeição (montador de dieta, decisão 45). */
+export interface OpcaoPlano {
+  numero: number;
+  nome: string | null;
   itens: ItemAlimento[];
   kcal: number;
 }
 
+export interface RefeicaoPlano {
+  id: number;
+  nome: string;
+  /** Itens da primeira opção (num plano informado à mão há uma opção só). */
+  itens: ItemAlimento[];
+  opcoes: OpcaoPlano[];
+  /** Calorias que o plano conta: a maior entre as opções (decisão 45). */
+  kcal: number;
+}
+
+export interface RefeicaoParaSalvar {
+  nome: string;
+  /** Plano com uma opção só. */
+  itens?: ItemAlimento[];
+  /** Plano com opções equivalentes (montador de dieta). */
+  opcoes?: { nome?: string | null; itens: ItemAlimento[] }[];
+}
+
 /** Substitui todo o plano de um tipo de dia. Retorna os ids das refeições, na ordem dada. */
-export function salvarPlanoAlimentar(
-  db: Banco,
-  usuarioId: number,
-  tipo: TipoDia,
-  refeicoes: { nome: string; itens: ItemAlimento[] }[],
-): number[] {
+export function salvarPlanoAlimentar(db: Banco, usuarioId: number, tipo: TipoDia, refeicoes: RefeicaoParaSalvar[]): number[] {
   return transacao(db, () => {
     db.prepare("DELETE FROM plano_refeicao WHERE usuario_id = ? AND tipo_dia = ?").run(usuarioId, tipo);
     const insR = db.prepare("INSERT INTO plano_refeicao (usuario_id, tipo_dia, nome, ordem) VALUES (?, ?, ?, ?)");
-    const insI = db.prepare("INSERT INTO plano_item (refeicao_id, alimento, quantidade, unidade, kcal, taco_id) VALUES (?, ?, ?, ?, ?, ?)");
+    const insI = db.prepare(
+      "INSERT INTO plano_item (refeicao_id, alimento, quantidade, unidade, kcal, taco_id, opcao, opcao_nome) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    );
     return refeicoes.map((r, ordem) => {
       const id = Number(insR.run(usuarioId, tipo, r.nome, ordem).lastInsertRowid);
-      for (const i of r.itens) insI.run(id, i.alimento, i.quantidade, i.unidade, i.kcal, i.tacoId ?? null);
+      const opcoes = r.opcoes ?? [{ nome: null, itens: r.itens ?? [] }];
+      opcoes.forEach((o, n) => {
+        for (const i of o.itens) insI.run(id, i.alimento, i.quantidade, i.unidade, i.kcal, i.tacoId ?? null, n + 1, o.nome ?? null);
+      });
       return id;
     });
   });
@@ -42,13 +61,34 @@ export function obterPlanoAlimentar(db: Banco, usuarioId: number, tipo: TipoDia)
   const refeicoes = db
     .prepare("SELECT id, nome FROM plano_refeicao WHERE usuario_id = ? AND tipo_dia = ? ORDER BY ordem, id")
     .all(usuarioId, tipo) as { id: number; nome: string }[];
-  const itens = db.prepare("SELECT alimento, quantidade, unidade, kcal, taco_id FROM plano_item WHERE refeicao_id = ? ORDER BY id");
+  const itens = db.prepare(
+    "SELECT alimento, quantidade, unidade, kcal, taco_id, opcao, opcao_nome FROM plano_item WHERE refeicao_id = ? ORDER BY opcao, id",
+  );
+  type Linha = Omit<ItemAlimento, "tacoId"> & { taco_id: number | null; opcao: number; opcao_nome: string | null };
   return refeicoes.map((r) => {
-    const lista = (itens.all(r.id) as unknown as (Omit<ItemAlimento, "tacoId"> & { taco_id: number | null })[]).map(
-      ({ taco_id, ...i }) => ({ ...i, tacoId: taco_id }),
-    );
-    return { id: r.id, nome: r.nome, itens: lista, kcal: lista.reduce((s, i) => s + i.kcal, 0) };
+    const opcoes: OpcaoPlano[] = [];
+    for (const { taco_id, opcao, opcao_nome, ...i } of itens.all(r.id) as unknown as Linha[]) {
+      let o = opcoes.find((x) => x.numero === opcao);
+      if (!o) opcoes.push((o = { numero: opcao, nome: opcao_nome, itens: [], kcal: 0 }));
+      o.itens.push({ ...i, tacoId: taco_id });
+      o.kcal += i.kcal;
+    }
+    return { id: r.id, nome: r.nome, itens: opcoes[0]?.itens ?? [], opcoes, kcal: opcoes.length ? Math.max(...opcoes.map((o) => o.kcal)) : 0 };
   });
+}
+
+// ---------- Respostas do montador de dieta (decisão 45) ----------
+
+export function salvarPreferenciaDieta(db: Banco, usuarioId: number, respostas: unknown): void {
+  db.prepare(
+    `INSERT INTO preferencia_dieta (usuario_id, respostas_json, atualizado_em) VALUES (?, ?, ?)
+     ON CONFLICT (usuario_id) DO UPDATE SET respostas_json = excluded.respostas_json, atualizado_em = excluded.atualizado_em`,
+  ).run(usuarioId, JSON.stringify(respostas), agoraIso());
+}
+
+export function obterPreferenciaDieta<T>(db: Banco, usuarioId: number): T | null {
+  const l = db.prepare("SELECT respostas_json FROM preferencia_dieta WHERE usuario_id = ?").get(usuarioId) as { respostas_json: string } | undefined;
+  return l ? (JSON.parse(l.respostas_json) as T) : null;
 }
 
 export function totalDoPlano(db: Banco, usuarioId: number, tipo: TipoDia): number {

@@ -1,0 +1,236 @@
+{
+  "fonte": "Combinações de refeições do Lock IN (SPEC §3.8, decisão 45). Alimentos e calorias da TACO, 4ª edição (NEPA/UNICAMP, 2011); o número de cada alimento é o da TACO. As gramas abaixo são só o ponto de partida: o motor ajusta as porções para a meta do usuário. Itens 'fixo' (salada, legumes, azeite) não mudam de quantidade.",
+  "restricoes": [
+    { "codigo": "ovo", "nome": "Ovo" },
+    { "codigo": "leite", "nome": "Leite e derivados (queijo, iogurte, requeijão, manteiga)" },
+    { "codigo": "gluten", "nome": "Glúten (pão, macarrão, biscoito, aveia)" },
+    { "codigo": "carne_vermelha", "nome": "Carne vermelha" },
+    { "codigo": "frango", "nome": "Frango" },
+    { "codigo": "porco", "nome": "Carne de porco" },
+    { "codigo": "peixe", "nome": "Peixe" },
+    { "codigo": "leguminosas", "nome": "Feijão, lentilha e outras leguminosas" },
+    { "codigo": "soja", "nome": "Soja (tofu, bebida de soja)" },
+    { "codigo": "amendoim", "nome": "Amendoim" },
+    { "codigo": "castanhas", "nome": "Castanhas" }
+  ],
+  "estilos": [
+    { "codigo": "tudo", "nome": "Como de tudo", "exclui": [] },
+    { "codigo": "vegetariano", "nome": "Vegetariano (sem carnes nem peixe)", "exclui": ["carne_vermelha", "frango", "porco", "peixe"] },
+    { "codigo": "vegano", "nome": "Vegano (nada de origem animal)", "exclui": ["carne_vermelha", "frango", "porco", "peixe", "ovo", "leite"] }
+  ],
+  "estruturas": {
+    "3": [
+      { "nome": "Café da manhã", "momento": "cafe", "porte": "pequena" },
+      { "nome": "Almoço", "momento": "principal", "porte": "grande" },
+      { "nome": "Jantar", "momento": "principal", "porte": "grande" }
+    ],
+    "4": [
+      { "nome": "Café da manhã", "momento": "cafe", "porte": "pequena" },
+      { "nome": "Almoço", "momento": "principal", "porte": "grande" },
+      { "nome": "Lanche da tarde", "momento": "lanche", "porte": "pequena" },
+      { "nome": "Jantar", "momento": "principal", "porte": "grande" }
+    ],
+    "5": [
+      { "nome": "Café da manhã", "momento": "cafe", "porte": "pequena" },
+      { "nome": "Lanche da manhã", "momento": "lanche", "porte": "pequena" },
+      { "nome": "Almoço", "momento": "principal", "porte": "grande" },
+      { "nome": "Lanche da tarde", "momento": "lanche", "porte": "pequena" },
+      { "nome": "Jantar", "momento": "principal", "porte": "grande" }
+    ]
+  },
+  "refeicoes": [
+    { "id": "cafe-pao-ovo", "momento": "cafe", "nome": "Pão francês com ovo cozido e fruta", "contem": ["gluten", "ovo"], "itens": [
+      { "tacoId": 53, "nome": "Pão francês", "gramas": 50 },
+      { "tacoId": 488, "nome": "Ovo cozido", "gramas": 100 },
+      { "tacoId": 226, "nome": "Mamão papaia", "gramas": 100 }
+    ] },
+    { "id": "cafe-pao-queijo", "momento": "cafe", "nome": "Pão francês com queijo minas e mamão", "contem": ["gluten", "leite"], "itens": [
+      { "tacoId": 53, "nome": "Pão francês", "gramas": 50 },
+      { "tacoId": 461, "nome": "Queijo minas frescal", "gramas": 40 },
+      { "tacoId": 226, "nome": "Mamão papaia", "gramas": 150 }
+    ] },
+    { "id": "cafe-iogurte-aveia", "momento": "cafe", "nome": "Iogurte natural com aveia e banana", "contem": ["leite", "gluten"], "itens": [
+      { "tacoId": 448, "nome": "Iogurte natural", "gramas": 170 },
+      { "tacoId": 7, "nome": "Aveia em flocos", "gramas": 30 },
+      { "tacoId": 182, "nome": "Banana prata", "gramas": 100 }
+    ] },
+    { "id": "cafe-cuscuz-ovo", "momento": "cafe", "nome": "Cuscuz de milho com ovo", "contem": ["ovo"], "itens": [
+      { "tacoId": 533, "nome": "Cuscuz de milho", "gramas": 150 },
+      { "tacoId": 488, "nome": "Ovo cozido", "gramas": 100 }
+    ] },
+    { "id": "cafe-cuscuz-queijo", "momento": "cafe", "nome": "Cuscuz de milho com queijo minas e mamão", "contem": ["leite"], "itens": [
+      { "tacoId": 533, "nome": "Cuscuz de milho", "gramas": 150 },
+      { "tacoId": 461, "nome": "Queijo minas frescal", "gramas": 40 },
+      { "tacoId": 226, "nome": "Mamão papaia", "gramas": 100 }
+    ] },
+    { "id": "cafe-tapioca-ovo", "momento": "cafe", "nome": "Tapioca com manteiga e ovo", "contem": ["leite", "ovo"], "itens": [
+      { "tacoId": 551, "nome": "Tapioca com manteiga", "gramas": 70 },
+      { "tacoId": 488, "nome": "Ovo cozido", "gramas": 50 }
+    ] },
+    { "id": "cafe-integral-requeijao", "momento": "cafe", "nome": "Pão integral com requeijão e banana", "contem": ["gluten", "leite"], "itens": [
+      { "tacoId": 52, "nome": "Pão de forma integral", "gramas": 50 },
+      { "tacoId": 468, "nome": "Requeijão cremoso", "gramas": 20 },
+      { "tacoId": 182, "nome": "Banana prata", "gramas": 100 }
+    ] },
+    { "id": "cafe-mingau-soja", "momento": "cafe", "nome": "Mingau de aveia com bebida de soja e banana", "contem": ["gluten", "soja"], "itens": [
+      { "tacoId": 7, "nome": "Aveia em flocos", "gramas": 40 },
+      { "tacoId": 582, "nome": "Bebida de soja (extrato natural)", "gramas": 200 },
+      { "tacoId": 182, "nome": "Banana prata", "gramas": 100 }
+    ] },
+    { "id": "cafe-cuscuz-tofu", "momento": "cafe", "nome": "Cuscuz de milho com tofu e mamão", "contem": ["soja"], "itens": [
+      { "tacoId": 533, "nome": "Cuscuz de milho", "gramas": 150 },
+      { "tacoId": 584, "nome": "Tofu", "gramas": 100 },
+      { "tacoId": 226, "nome": "Mamão papaia", "gramas": 150 }
+    ] },
+    { "id": "cafe-frutas-castanha", "momento": "cafe", "nome": "Salada de frutas com castanha-do-pará", "contem": ["castanhas"], "itens": [
+      { "tacoId": 226, "nome": "Mamão papaia", "gramas": 150 },
+      { "tacoId": 182, "nome": "Banana prata", "gramas": 100 },
+      { "tacoId": 222, "nome": "Maçã fuji", "gramas": 100 },
+      { "tacoId": 589, "nome": "Castanha-do-pará", "gramas": 15 }
+    ] },
+
+    { "id": "lanche-iogurte-castanha", "momento": "lanche", "nome": "Iogurte natural com banana e castanha-de-caju", "contem": ["leite", "castanhas"], "itens": [
+      { "tacoId": 448, "nome": "Iogurte natural", "gramas": 170 },
+      { "tacoId": 182, "nome": "Banana prata", "gramas": 100 },
+      { "tacoId": 588, "nome": "Castanha-de-caju", "gramas": 15 }
+    ] },
+    { "id": "lanche-pao-mozarela", "momento": "lanche", "nome": "Pão francês com queijo mozarela", "contem": ["gluten", "leite"], "itens": [
+      { "tacoId": 53, "nome": "Pão francês", "gramas": 50 },
+      { "tacoId": 463, "nome": "Queijo mozarela", "gramas": 30 }
+    ] },
+    { "id": "lanche-maca-castanha", "momento": "lanche", "nome": "Maçã com castanha-do-pará", "contem": ["castanhas"], "itens": [
+      { "tacoId": 222, "nome": "Maçã fuji", "gramas": 150 },
+      { "tacoId": 589, "nome": "Castanha-do-pará", "gramas": 20 }
+    ] },
+    { "id": "lanche-cracker-requeijao", "momento": "lanche", "nome": "Biscoito cream cracker com requeijão e maçã", "contem": ["gluten", "leite"], "itens": [
+      { "tacoId": 13, "nome": "Biscoito cream cracker", "gramas": 30 },
+      { "tacoId": 468, "nome": "Requeijão cremoso", "gramas": 20 },
+      { "tacoId": 222, "nome": "Maçã fuji", "gramas": 130 }
+    ] },
+    { "id": "lanche-ovo-banana", "momento": "lanche", "nome": "Ovo cozido com banana", "contem": ["ovo"], "itens": [
+      { "tacoId": 488, "nome": "Ovo cozido", "gramas": 100 },
+      { "tacoId": 182, "nome": "Banana prata", "gramas": 100 }
+    ] },
+    { "id": "lanche-sanduiche-frango", "momento": "lanche", "nome": "Sanduíche integral de frango", "contem": ["gluten", "frango"], "itens": [
+      { "tacoId": 52, "nome": "Pão de forma integral", "gramas": 50 },
+      { "tacoId": 408, "nome": "Peito de frango cozido", "gramas": 50 },
+      { "tacoId": 157, "nome": "Tomate", "gramas": 30, "fixo": true },
+      { "tacoId": 78, "nome": "Alface", "gramas": 10, "fixo": true }
+    ] },
+    { "id": "lanche-sanduiche-atum", "momento": "lanche", "nome": "Sanduíche integral de atum", "contem": ["gluten", "peixe"], "itens": [
+      { "tacoId": 52, "nome": "Pão de forma integral", "gramas": 50 },
+      { "tacoId": 277, "nome": "Atum em conserva", "gramas": 40 },
+      { "tacoId": 157, "nome": "Tomate", "gramas": 30, "fixo": true }
+    ] },
+    { "id": "lanche-batata-doce-ovo", "momento": "lanche", "nome": "Batata-doce com ovo", "contem": ["ovo"], "itens": [
+      { "tacoId": 88, "nome": "Batata-doce cozida", "gramas": 150 },
+      { "tacoId": 488, "nome": "Ovo cozido", "gramas": 100 }
+    ] },
+    { "id": "lanche-banana-amendoim", "momento": "lanche", "nome": "Banana com amendoim", "contem": ["amendoim"], "itens": [
+      { "tacoId": 182, "nome": "Banana prata", "gramas": 100 },
+      { "tacoId": 558, "nome": "Amendoim torrado", "gramas": 20 }
+    ] },
+    { "id": "lanche-uva-caju", "momento": "lanche", "nome": "Uva com castanha-de-caju", "contem": ["castanhas"], "itens": [
+      { "tacoId": 256, "nome": "Uva itália", "gramas": 150 },
+      { "tacoId": 588, "nome": "Castanha-de-caju", "gramas": 20 }
+    ] },
+    { "id": "lanche-tapioca-queijo", "momento": "lanche", "nome": "Tapioca com manteiga e queijo minas", "contem": ["leite"], "itens": [
+      { "tacoId": 551, "nome": "Tapioca com manteiga", "gramas": 50 },
+      { "tacoId": 461, "nome": "Queijo minas frescal", "gramas": 30 }
+    ] },
+    { "id": "lanche-mandioca-tofu", "momento": "lanche", "nome": "Mandioca cozida com tofu", "contem": ["soja"], "itens": [
+      { "tacoId": 129, "nome": "Mandioca cozida", "gramas": 120 },
+      { "tacoId": 584, "nome": "Tofu", "gramas": 100 }
+    ] },
+
+    { "id": "principal-frango-arroz-feijao", "momento": "principal", "nome": "Arroz, feijão, frango grelhado e salada", "contem": ["frango", "leguminosas"], "itens": [
+      { "tacoId": 3, "nome": "Arroz branco cozido", "gramas": 150 },
+      { "tacoId": 561, "nome": "Feijão carioca cozido", "gramas": 100 },
+      { "tacoId": 410, "nome": "Peito de frango grelhado", "gramas": 120 },
+      { "tacoId": 78, "nome": "Alface", "gramas": 30, "fixo": true },
+      { "tacoId": 157, "nome": "Tomate", "gramas": 50, "fixo": true },
+      { "tacoId": 260, "nome": "Azeite de oliva", "gramas": 5, "fixo": true }
+    ] },
+    { "id": "principal-patinho-arroz-feijao", "momento": "principal", "nome": "Arroz, feijão preto, carne (patinho) e salada", "contem": ["carne_vermelha", "leguminosas"], "itens": [
+      { "tacoId": 3, "nome": "Arroz branco cozido", "gramas": 150 },
+      { "tacoId": 567, "nome": "Feijão preto cozido", "gramas": 100 },
+      { "tacoId": 377, "nome": "Patinho grelhado", "gramas": 100 },
+      { "tacoId": 78, "nome": "Alface", "gramas": 30, "fixo": true },
+      { "tacoId": 157, "nome": "Tomate", "gramas": 50, "fixo": true },
+      { "tacoId": 260, "nome": "Azeite de oliva", "gramas": 5, "fixo": true }
+    ] },
+    { "id": "principal-peixe-batata", "momento": "principal", "nome": "Peixe assado com arroz, batata e brócolis", "contem": ["peixe"], "itens": [
+      { "tacoId": 301, "nome": "Filé de merluza assado", "gramas": 150 },
+      { "tacoId": 3, "nome": "Arroz branco cozido", "gramas": 100 },
+      { "tacoId": 91, "nome": "Batata inglesa cozida", "gramas": 150 },
+      { "tacoId": 100, "nome": "Brócolis cozido", "gramas": 80, "fixo": true },
+      { "tacoId": 260, "nome": "Azeite de oliva", "gramas": 5, "fixo": true }
+    ] },
+    { "id": "principal-macarrao-bolonhesa", "momento": "principal", "nome": "Macarrão à bolonhesa com salada", "contem": ["gluten", "carne_vermelha"], "itens": [
+      { "tacoId": 542, "nome": "Macarrão ao molho bolonhesa", "gramas": 300 },
+      { "tacoId": 78, "nome": "Alface", "gramas": 30, "fixo": true },
+      { "tacoId": 157, "nome": "Tomate", "gramas": 50, "fixo": true }
+    ] },
+    { "id": "principal-omelete-arroz-feijao", "momento": "principal", "nome": "Arroz, feijão, omelete de queijo e salada", "contem": ["ovo", "leite", "leguminosas"], "itens": [
+      { "tacoId": 3, "nome": "Arroz branco cozido", "gramas": 150 },
+      { "tacoId": 561, "nome": "Feijão carioca cozido", "gramas": 100 },
+      { "tacoId": 484, "nome": "Omelete de queijo", "gramas": 100 },
+      { "tacoId": 78, "nome": "Alface", "gramas": 30, "fixo": true },
+      { "tacoId": 157, "nome": "Tomate", "gramas": 50, "fixo": true }
+    ] },
+    { "id": "principal-frango-batata-doce", "momento": "principal", "nome": "Coxa de frango com batata-doce e legumes", "contem": ["frango"], "itens": [
+      { "tacoId": 398, "nome": "Coxa de frango sem pele cozida", "gramas": 120 },
+      { "tacoId": 88, "nome": "Batata-doce cozida", "gramas": 200 },
+      { "tacoId": 109, "nome": "Cenoura cozida", "gramas": 60, "fixo": true },
+      { "tacoId": 112, "nome": "Chuchu cozido", "gramas": 60, "fixo": true },
+      { "tacoId": 260, "nome": "Azeite de oliva", "gramas": 5, "fixo": true }
+    ] },
+    { "id": "principal-carne-moida", "momento": "principal", "nome": "Arroz, feijão, carne moída e salada", "contem": ["carne_vermelha", "leguminosas"], "itens": [
+      { "tacoId": 3, "nome": "Arroz branco cozido", "gramas": 150 },
+      { "tacoId": 561, "nome": "Feijão carioca cozido", "gramas": 100 },
+      { "tacoId": 326, "nome": "Carne moída (acém) cozida", "gramas": 100 },
+      { "tacoId": 78, "nome": "Alface", "gramas": 30, "fixo": true },
+      { "tacoId": 157, "nome": "Tomate", "gramas": 50, "fixo": true }
+    ] },
+    { "id": "principal-lombo-mandioca", "momento": "principal", "nome": "Lombo de porco com mandioca e couve", "contem": ["porco"], "itens": [
+      { "tacoId": 432, "nome": "Lombo de porco assado", "gramas": 100 },
+      { "tacoId": 129, "nome": "Mandioca cozida", "gramas": 150 },
+      { "tacoId": 116, "nome": "Couve refogada", "gramas": 50, "fixo": true }
+    ] },
+    { "id": "principal-sardinha-arroz-feijao", "momento": "principal", "nome": "Arroz, feijão, sardinha assada e salada", "contem": ["peixe", "leguminosas"], "itens": [
+      { "tacoId": 3, "nome": "Arroz branco cozido", "gramas": 150 },
+      { "tacoId": 567, "nome": "Feijão preto cozido", "gramas": 100 },
+      { "tacoId": 318, "nome": "Sardinha assada", "gramas": 100 },
+      { "tacoId": 78, "nome": "Alface", "gramas": 30, "fixo": true },
+      { "tacoId": 157, "nome": "Tomate", "gramas": 50, "fixo": true }
+    ] },
+    { "id": "principal-queijo-legumes", "momento": "principal", "nome": "Arroz, feijão, queijo minas e legumes", "contem": ["leite", "leguminosas"], "itens": [
+      { "tacoId": 3, "nome": "Arroz branco cozido", "gramas": 150 },
+      { "tacoId": 561, "nome": "Feijão carioca cozido", "gramas": 150 },
+      { "tacoId": 461, "nome": "Queijo minas frescal", "gramas": 50 },
+      { "tacoId": 109, "nome": "Cenoura cozida", "gramas": 60, "fixo": true },
+      { "tacoId": 100, "nome": "Brócolis cozido", "gramas": 60, "fixo": true }
+    ] },
+    { "id": "principal-lentilha", "momento": "principal", "nome": "Arroz integral com lentilha e legumes", "contem": ["leguminosas"], "itens": [
+      { "tacoId": 1, "nome": "Arroz integral cozido", "gramas": 150 },
+      { "tacoId": 577, "nome": "Lentilha cozida", "gramas": 150 },
+      { "tacoId": 109, "nome": "Cenoura cozida", "gramas": 80, "fixo": true },
+      { "tacoId": 100, "nome": "Brócolis cozido", "gramas": 80, "fixo": true },
+      { "tacoId": 260, "nome": "Azeite de oliva", "gramas": 5, "fixo": true }
+    ] },
+    { "id": "principal-tofu", "momento": "principal", "nome": "Arroz, feijão preto, tofu e abobrinha", "contem": ["soja", "leguminosas"], "itens": [
+      { "tacoId": 3, "nome": "Arroz branco cozido", "gramas": 150 },
+      { "tacoId": 567, "nome": "Feijão preto cozido", "gramas": 100 },
+      { "tacoId": 584, "nome": "Tofu", "gramas": 150 },
+      { "tacoId": 72, "nome": "Abobrinha refogada", "gramas": 100, "fixo": true },
+      { "tacoId": 260, "nome": "Azeite de oliva", "gramas": 5, "fixo": true }
+    ] },
+    { "id": "principal-batata-tofu", "momento": "principal", "nome": "Batata-doce com tofu e legumes", "contem": ["soja"], "itens": [
+      { "tacoId": 88, "nome": "Batata-doce cozida", "gramas": 250 },
+      { "tacoId": 584, "nome": "Tofu", "gramas": 150 },
+      { "tacoId": 109, "nome": "Cenoura cozida", "gramas": 60, "fixo": true },
+      { "tacoId": 100, "nome": "Brócolis cozido", "gramas": 80, "fixo": true },
+      { "tacoId": 260, "nome": "Azeite de oliva", "gramas": 5, "fixo": true }
+    ] }
+  ]
+}

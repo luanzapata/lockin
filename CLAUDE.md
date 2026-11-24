@@ -1,7 +1,7 @@
 # Lock IN: estado do projeto
 
 App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e projeção de chegada à meta.
-**`SPEC.md` é a fonte de verdade** (v0.6, decisões fechadas 1 a 44 na seção 11). Leia-o antes de propor mudanças.
+**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 45 na seção 11). Leia-o antes de propor mudanças.
 
 ## Sobre o usuário
 
@@ -52,13 +52,23 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
   baixa e registro de peso (`servicos/registroDia.ts` + `web/dia.js`). Dias passados fecham sozinhos.
 - **Fase 4, bloco D:** resumos diário, semanal e mensal (`servicos/resumos.ts`, regras em `engine/resumo.ts`,
   tela `web/resumos.js` com gráfico de peso em SVG, dica ao passar o mouse e tabela).
+- **Montador de dieta** (decisão 45, trazido da fase 6 a pedido do usuário): na etapa de alimentação do cadastro, a
+  pessoa escolhe "Monte minha dieta" (4 perguntas) ou "Já tenho minha dieta" (editor antigo). O motor
+  (`engine/cardapio.ts`, `montarCardapio`) divide a meta entre as refeições (pesos do PAT em `parametros.json`) e
+  ajusta as porções do cardápio base (`config/cardapio.json`, alimentos da TACO) em 3 opções por refeição. O plano
+  guarda as opções (`plano_item.opcao`, migração 4) e conta a maior; as respostas ficam em `preferencia_dieta`.
 
 ### O que falta
 
 - **Fase 4:** telas no navegador, em blocos: A (servidor, atalho, casca) ✅ → B cadastro ✅ → C dia a dia ✅ →
   D resumos ✅ → E deslize e saldo → F ajustes.
   - telas de escolha de deslize e de saldo, que precisam gravar com `registrarEscolha`;
-  - telas de dieta e treino com lugar para o botão "montar comigo" (fase 6).
+  - **Montador de treino** (próximo pedido do usuário, mesmo modelo do montador de dieta): primeira pergunta "já tem
+    ficha?"; se sim, só dias e duração, com a musculação comum (02054) sem as 4 variantes confusas; se não, perguntas
+    (dias livres, quantos dias, tempo, local, experiência, divisão ABC/ABCDE/corpo inteiro) e ficha pronta com
+    séries e repetições de fonte publicada (ACSM) em `config/`.
+  - Refazer a dieta depois do cadastro (bloco F), com o cuidado abaixo sobre os ids das refeições.
+  - Montador de dieta, depois: medidas caseiras (colher, concha) além de gramas, e meta de proteína, ambas só com fonte.
   - **Cuidado no bloco F:** `salvarPlanoAlimentar` apaga e recria as refeições do plano (ids novos). Refeições
     registradas que substituem uma refeição do plano perdem a referência (`ON DELETE SET NULL`) e passariam a
     contar como extra. Editar o plano depois do cadastro precisa preservar os ids ou versionar o plano.
@@ -75,6 +85,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `SPEC.md` | Especificação (fonte de verdade) |
 | `config/parametros.json` | Todos os parâmetros numéricos, com fonte e status |
 | `config/catalogo.json` | Rotina (§3.3) e atividades (Apêndice A), Compendium 2024 |
+| `config/cardapio.json` | Cardápio base do montador de dieta: refeições com alimentos da TACO e restrições (decisão 45) |
 | `engine/` | Motor de cálculo: funções puras, sem banco, telas ou IA. `engine/index.ts` exporta tudo |
 | `engine/config.ts` | Carrega e valida parâmetros e catálogo (`PARAMETROS`, `CATALOGO`) |
 | `db/migracoes.ts` | Estrutura do banco. Nunca altere uma migração já usada; acrescente outra |
@@ -92,7 +103,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `servidor/app.ts` | Servidor local (`node:http`, só 127.0.0.1): entrega `web/` e as operações `/api/...` |
 | `servidor/iniciar.ts` | Liga o servidor e abre o navegador (`npm start`) |
 | `servidor/carregador.mjs` | Deixa o Node rodar o TypeScript do projeto sem pacotes extras |
-| `web/` | Telas em JS puro, sem cálculo (pedem tudo à `/api`): `app.js` (rotas), `ui.js` (utilidades), `cadastro.js`, `dia.js` (painel e dia), `resumos.js`, `alimentos.js` (busca TACO) |
+| `web/` | Telas em JS puro, sem cálculo (pedem tudo à `/api`): `app.js` (rotas), `ui.js` (utilidades), `cadastro.js` (inclui o montador de dieta), `dia.js` (painel e dia), `resumos.js`, `alimentos.js` (busca TACO) |
 | `Abrir Lock IN.cmd` | O que o atalho da área de trabalho executa |
 | `scripts/criar-atalho.mjs` | Cria o atalho "Lock IN" na área de trabalho (`npm run atalho`) |
 | `*.test.ts` | Testes, ao lado de cada arquivo |

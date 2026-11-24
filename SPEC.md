@@ -1,6 +1,6 @@
 # Lock IN — Especificação do projeto
 
-Versão 0.6 · 23 de novembro de 2026 · Rascunho para validação
+Versão 0.7 · 24 de novembro de 2026 · Rascunho para validação
 
 Lock IN é um aplicativo de uso pessoal (com potencial de abrir para outras pessoas no futuro) para controlar treinos e dieta com precisão. Ele calcula gasto calórico e déficit, mostra o quanto o usuário está perto ou longe da meta e entrega resumos diários, semanais e mensais.
 
@@ -11,6 +11,8 @@ Este arquivo é a fonte de verdade do projeto. Substitui a versão 0.1 do docume
 **Mudanças da v0.5:** o app deve funcionar sem depender de um profissional. Os parâmetros de segurança usam referências gerais conservadoras; a revisão por nutricionista passa a ser opcional. Detalhes técnicos de cálculo seguem o padrão recomendado (o usuário delegou essas decisões). Novas decisões fechadas 13 a 16.
 
 **Mudanças da v0.6:** além de acompanhar o plano que o usuário já tem, o app passa a oferecer **montar a dieta e o treino junto com o usuário** (fase 6, depois do uso real). A base nutricional é a TACO, já na fase 4. Novas decisões fechadas 27 a 44 e novos itens em aberto 9 a 11.
+
+**Mudanças da v0.7:** a pedido do usuário, o **montador de dieta** entra já na fase 4, no cadastro, antes do uso real: perguntas simples (quantas refeições, estilo, alergias, o que não come) e opções prontas para cada refeição (decisão 45). O montador de treino segue o mesmo modelo e vem em seguida.
 
 ---
 
@@ -116,7 +118,7 @@ Essa rotina forma o **plano**. O que o usuário registra no dia a dia forma o **
 
 ### 3.5 Plano alimentar
 
-O usuário informa o plano alimentar que já segue, por tipo de dia (útil e folga): refeições, alimentos e quantidades. Os alimentos são buscados na **TACO** (decisão 28); alimento que não está lá entra à mão, marcado como "manual". A partir da fase 6, o usuário pode também pedir que o app **monte a dieta com ele** (ver 3.8). Em qualquer caso, o app confere se o total calórico do plano bate com a meta diária calculada e avisa se a diferença for grande, para o usuário descobrir cedo se o plano não leva à data escolhida.
+O usuário informa o plano alimentar que já segue, por tipo de dia (útil e folga): refeições, alimentos e quantidades. Os alimentos são buscados na **TACO** (decisão 28); alimento que não está lá entra à mão, marcado como "manual". O usuário pode também pedir que o app **monte a dieta com ele** (ver 3.8 e decisão 45). Em qualquer caso, o app confere se o total calórico do plano bate com a meta diária calculada e avisa se a diferença for grande, para o usuário descobrir cedo se o plano não leva à data escolhida.
 
 ### 3.6 Triagem de saúde
 
@@ -139,8 +141,8 @@ Os montadores são opcionais: a opção "já tenho minha dieta / meu treino" con
 
 **Montador de dieta (decisão 29):**
 
-- O usuário marca alimentos que quer incluir, os que não come (gosto, restrição, alergia) e quantas refeições faz por dia.
-- O app propõe um cardápio por tipo de dia, com alimentos da TACO e quantidades que somam a meta calórica do motor, sem nunca ficar abaixo do piso calórico.
+- O usuário responde quatro perguntas: quantas refeições faz por dia (3, 4 ou 5), como come (de tudo, vegetariano ou vegano), alergias ou intolerâncias e o que não come ou não gosta (decisão 45).
+- O app propõe **3 opções para cada refeição**, com alimentos da TACO e quantidades que somam a meta calórica do motor, sem nunca ficar abaixo do piso calórico. As opções de uma refeição são equivalentes em calorias: no dia a dia o usuário come qualquer uma, e o plano conta a maior delas.
 - Metas de macronutrientes (por exemplo, proteína por kg de peso) só entram com fonte publicada, em `config/`.
 - O usuário troca alimentos e ajusta quantidades; o app recalcula o total na hora.
 
@@ -439,6 +441,14 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
 42. Resumos (6.6): contam só dias dentro do acompanhamento; hoje entra apenas se já tiver registro. Totais de treino da semana usam só os dias já fechados, como o saldo. O impacto na data é saldo ÷ déficit diário planejado (regra de 6.5), mostrado com uma casa decimal ("cerca de 1,4 dia").
 43. Meta da semana batida: a soma dos saldos dos dias contabilizados da semana não é negativa (o déficit realizado alcançou o planejado). Sem dia contabilizado, ainda não há resposta.
 44. Aderência (resumo mensal): dias registrados (confirmados ou alterados) sobre o total, e dias contabilizados que alcançaram o déficit planejado (saldo ≥ 0). Presumidos e alterações sem detalhes aparecem à parte.
+45. Montador de dieta (complementa as decisões 27 e 29), pedido pelo usuário em 24/11/2026 e trazido para a fase 4, no cadastro, antes do uso real:
+    - **Perguntas:** quantidade de refeições (3, 4 ou 5), estilo (de tudo, vegetariano, vegano), alergias e o que a pessoa não come. Tudo o que for marcado fica de fora; as respostas ficam guardadas para refazer depois.
+    - **Opções:** 3 por refeição (preferência do usuário), tiradas de um cardápio base em `config/cardapio.json` com alimentos da TACO. Almoço e jantar (e os dois lanches) começam em opções diferentes; "ver outras opções" troca só a refeição pedida. Sem opção possível, o app explica e não inventa refeição.
+    - **Divisão da meta entre as refeições:** pesos do Programa de Alimentação do Trabalhador (Portaria Interministerial MTE/MS nº 66/2006): refeição principal 30% a 40% e desjejum ou lanche 15% a 20% do valor energético do dia; adotado o ponto médio (35 e 17,5), normalizado para a quantidade de refeições. Provisório.
+    - **Porções:** os alimentos ajustáveis de cada opção são multiplicados pelo mesmo fator; salada, legumes e azeite ficam fixos. As gramas são arredondadas para múltiplos de 5 g e, se faltar, completadas no alimento menos calórico, então nenhuma opção fica abaixo da sua parte da meta.
+    - **Plano:** cada refeição guarda as opções (migração 4); as calorias da refeição no plano são as da **maior** opção, o lado conservador para o déficit. O usuário pode mudar gramas e tirar opções; o total passa pela mesma conferência do plano informado (decisão 14). Mesmo cardápio para dia útil e folga, porque a meta diária é a mesma.
+    - **Macronutrientes** (por exemplo proteína por kg) ainda não entram: só com fonte publicada em configuração.
+    - O editor "já tenho minha dieta" continua disponível; ao salvar por ele, fica só a primeira opção de cada refeição.
 
 **Em aberto**
 
@@ -474,7 +484,7 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
 3. **Banco de dados local (SQLite) e registros:** peso, plano alimentar, refeições (entrada manual), treinos, dias.
 4. **Telas no computador (navegador):** cadastro, check-in do dia, registro de alterações, resumos diário, semanal e mensal.
 5. **Uso real por algumas semanas:** ajustar regras e iniciar a calibração.
-6. **Montar junto com o usuário:** montador de dieta (com a TACO) e montador de treino (seção 3.8), e objetivos além de emagrecer (item em aberto 10).
+6. **Montar junto com o usuário:** montador de treino (seção 3.8) e objetivos além de emagrecer (item em aberto 10). O montador de dieta já entrou na fase 4 (decisão 45).
 7. **Publicação na nuvem e versão para celular (PWA)**, preferindo opções gratuitas.
 8. **Camada de IA e Telegram:** registro de refeições por texto ou foto, lembretes, explicações das recomendações e, se aprovado, objetivo por foto ou descrição (item em aberto 9).
 9. **Contas de usuário, proteção de dados e abertura a outras pessoas;** só então avaliar app nativo e WhatsApp.

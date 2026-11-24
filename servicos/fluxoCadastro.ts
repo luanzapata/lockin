@@ -4,13 +4,16 @@
  * Cada etapa só é concluída quando o que ela exige está salvo. A meta fica como rascunho até a revisão
  * final, quando o semáforo completo (com rotina e treinos) decide se ela pode ser salva.
  */
-import { CATALOGO, type Catalogo, PARAMETROS, type Parametros, type Sexo } from "../engine/config";
+import { CARDAPIO, type Cardapio, CATALOGO, type Catalogo, PARAMETROS, type Parametros, type Sexo } from "../engine/config";
+import { type CardapioProposto, montarCardapio } from "../engine/cardapio";
 import { type Data, idadeEmAnos, validarData } from "../engine/datas";
 import { ErroMotor } from "../engine/erros";
 import { type BlocoRotina, MINUTOS_DO_DIA, selecionarVariante } from "../engine/gasto";
 import { verificarPlanoAlimentar } from "../engine/metaCalorica";
 import { avaliarTriagem } from "../engine/triagem";
-import { type ItemAlimento, obterPlanoAlimentar, salvarPlanoAlimentar } from "../db/alimentacao";
+import {
+  type ItemAlimento, obterPlanoAlimentar, obterPreferenciaDieta, type RefeicaoParaSalvar, salvarPlanoAlimentar, salvarPreferenciaDieta,
+} from "../db/alimentacao";
 import { type Banco, agoraIso, transacao } from "../db/conexao";
 import { type DefinicaoMeta, obterMetaAtiva } from "../db/metas";
 import { listarPesos, registrarPeso } from "../db/pesos";
@@ -263,31 +266,119 @@ export function removerTreino(db: Banco, usuarioId: number, treinoId: unknown): 
 // ---------- Etapa 6: plano alimentar (SPEC 3.5) ----------
 
 /**
- * Itens com `tacoId` vêm da TACO: o nome e as calorias são os da tabela, calculados pela quantidade em gramas
- * (o valor de kcal enviado pela tela é ignorado). Os demais itens são digitados pelo usuário.
+ * Itens com `tacoId` vêm da TACO: as calorias são as da tabela, calculadas pela quantidade em gramas
+ * (o valor de kcal enviado pela tela é ignorado). O nome é o da TACO, a não ser que venha um `apelido`
+ * (o montador usa "Ovo cozido" em vez de "Ovo, de galinha, inteiro, cozido/10minutos").
+ * Os demais itens são digitados pelo usuário.
+ */
+function lerItensDoPlano(itens: unknown, nome: string, taco: AlimentoTaco[] | null): ItemAlimento[] {
+  if (!Array.isArray(itens) || itens.length === 0) invalido(`Adicione pelo menos um alimento em "${nome}".`, { refeicao: nome });
+  return itens.map((it: Record<string, unknown>) => {
+    if (it?.tacoId !== undefined && it.tacoId !== null) {
+      if (!taco) throw new ErroMotor("CADASTRO_INCOMPLETO", "A tabela TACO não está instalada neste computador.", { item: "taco" });
+      const gramas = numeroPositivo(it.quantidade, "a quantidade em gramas");
+      const { alimento, kcal } = porcaoTaco(taco, it.tacoId, gramas);
+      const apelido = typeof it.apelido === "string" && it.apelido.trim() ? it.apelido.trim().slice(0, 60) : alimento.nome;
+      return { alimento: apelido, quantidade: gramas, unidade: "g", kcal, tacoId: alimento.id };
+    }
+    const alimento = texto(it?.alimento, `o alimento em "${nome}"`);
+    const kcal = it.kcal;
+    if (typeof kcal !== "number" || !Number.isFinite(kcal) || kcal < 0) invalido(`Informe as calorias de "${alimento}".`, { alimento });
+    return { alimento, quantidade: numeroPositivo(it.quantidade, `a quantidade de "${alimento}"`), unidade: texto(it.unidade, `a unidade de "${alimento}"`), kcal };
+  });
+}
+
+/**
+ * Salva o plano de um tipo de dia. Cada refeição traz `itens` (uma opção só) ou `opcoes`
+ * (opções equivalentes do montador de dieta, decisão 45).
  */
 export function salvarPlanoDoDia(db: Banco, usuarioId: number, tipo: unknown, refeicoes: unknown, taco: AlimentoTaco[] | null = null): void {
   exigirEtapaLiberada(db, usuarioId, "alimentacao");
   const t = tipoDia(tipo);
   if (!Array.isArray(refeicoes)) invalido("Plano alimentar inválido.");
-  const lista = refeicoes.map((r: Record<string, unknown>, i: number) => {
+  const lista = refeicoes.map((r: Record<string, unknown>, i: number): RefeicaoParaSalvar => {
     const nome = texto(r?.nome, `o nome da refeição ${i + 1}`);
-    if (!Array.isArray(r.itens) || r.itens.length === 0) invalido(`Adicione pelo menos um alimento em "${nome}".`, { refeicao: nome });
-    const itens: ItemAlimento[] = r.itens.map((it: Record<string, unknown>) => {
-      if (it?.tacoId !== undefined && it.tacoId !== null) {
-        if (!taco) throw new ErroMotor("CADASTRO_INCOMPLETO", "A tabela TACO não está instalada neste computador.", { item: "taco" });
-        const gramas = numeroPositivo(it.quantidade, "a quantidade em gramas");
-        const { alimento, kcal } = porcaoTaco(taco, it.tacoId, gramas);
-        return { alimento: alimento.nome, quantidade: gramas, unidade: "g", kcal, tacoId: alimento.id };
-      }
-      const alimento = texto(it?.alimento, `o alimento em "${nome}"`);
-      const kcal = it.kcal;
-      if (typeof kcal !== "number" || !Number.isFinite(kcal) || kcal < 0) invalido(`Informe as calorias de "${alimento}".`, { alimento });
-      return { alimento, quantidade: numeroPositivo(it.quantidade, `a quantidade de "${alimento}"`), unidade: texto(it.unidade, `a unidade de "${alimento}"`), kcal };
-    });
-    return { nome, itens };
+    if (Array.isArray(r.opcoes)) {
+      if (r.opcoes.length === 0) invalido(`Escolha pelo menos uma opção em "${nome}".`, { refeicao: nome });
+      return {
+        nome,
+        opcoes: r.opcoes.map((o: Record<string, unknown>) => ({
+          nome: typeof o?.nome === "string" && o.nome.trim() ? o.nome.trim().slice(0, 80) : null,
+          itens: lerItensDoPlano(o?.itens, nome, taco),
+        })),
+      };
+    }
+    return { nome, itens: lerItensDoPlano(r.itens, nome, taco) };
   });
   salvarPlanoAlimentar(db, usuarioId, t, lista);
+}
+
+// ---------- Etapa 6: montador de dieta (SPEC 3.8, decisões 29 e 45) ----------
+
+export interface RespostasDieta {
+  refeicoesPorDia: number;
+  estilo: string;
+  alergias: string[];
+  naoCome: string[];
+}
+
+function listaDeCodigos(v: unknown, conhecidos: Set<string>, nome: string): string[] {
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || v.some((x) => typeof x !== "string" || !conhecidos.has(x))) invalido(`Resposta inválida em ${nome}.`, { nome });
+  return [...new Set(v as string[])];
+}
+
+export function lerRespostasDieta(e: Record<string, unknown>, K: Cardapio = CARDAPIO): RespostasDieta {
+  const n = e.refeicoesPorDia;
+  if (typeof n !== "number" || !K.estruturas[String(n)]) invalido("Escolha quantas refeições você quer fazer por dia.", { campo: "refeicoesPorDia" });
+  const estilo = e.estilo;
+  if (typeof estilo !== "string" || !K.estilos.some((x) => x.codigo === estilo)) invalido("Escolha como você come.", { campo: "estilo" });
+  const codigos = new Set(K.restricoes.map((r) => r.codigo));
+  return {
+    refeicoesPorDia: n,
+    estilo,
+    alergias: listaDeCodigos(e.alergias, codigos, "alergias"),
+    naoCome: listaDeCodigos(e.naoCome, codigos, "alimentos que você não come"),
+  };
+}
+
+/** Tudo o que fica de fora: alergias, o que a pessoa não come e o que o estilo (vegetariano, vegano) tira. */
+export function excluidosDaDieta(r: RespostasDieta, K: Cardapio = CARDAPIO): string[] {
+  const estilo = K.estilos.find((x) => x.codigo === r.estilo)!;
+  return [...new Set([...r.alergias, ...r.naoCome, ...estilo.exclui])];
+}
+
+/** Meta calórica do dia usada pelo montador: a do rascunho do cadastro ou, depois dele, a da meta ativa. */
+function metaParaODia(db: Banco, usuarioId: number, hoje: Data, P: Parametros, C: Catalogo): number {
+  const definicao = obterRascunhoMeta(db, usuarioId) ?? obterMetaAtiva(db, usuarioId);
+  if (!definicao) throw new ErroMotor("CADASTRO_INCOMPLETO", "Defina sua meta antes de montar a dieta.", { item: "meta" });
+  const meta = previaDaMeta(db, usuarioId, definicao, hoje, P, C).metaCalorica;
+  if (meta === null) throw new ErroMotor("CADASTRO_INCOMPLETO", "Preencha sua rotina antes de montar a dieta.", { item: "rotina" });
+  return meta;
+}
+
+export type PropostaDieta = CardapioProposto & {
+  respostas: RespostasDieta;
+  verificacao: ReturnType<typeof verificarPlanoAlimentar>;
+};
+
+/**
+ * Propõe o cardápio a partir das respostas e guarda as respostas para a próxima vez.
+ * `deslocamentos[i]` = quantas vezes o usuário pediu "outras opções" na refeição i.
+ */
+export function proporDieta(
+  db: Banco, usuarioId: number, e: Record<string, unknown>, hoje: Data, taco: AlimentoTaco[] | null,
+  P: Parametros = PARAMETROS, C: Catalogo = CATALOGO, K: Cardapio = CARDAPIO,
+): PropostaDieta {
+  exigirEtapaLiberada(db, usuarioId, "alimentacao");
+  if (!taco) throw new ErroMotor("CADASTRO_INCOMPLETO", "A tabela TACO não está instalada neste computador. Rode: npm run taco", { item: "taco" });
+  const respostas = lerRespostasDieta(e, K);
+  const deslocamentos = Array.isArray(e.deslocamentos) ? e.deslocamentos.map((x) => (typeof x === "number" && x >= 0 ? Math.trunc(x) : 0)) : [];
+  const metaKcal = metaParaODia(db, usuarioId, hoje, P, C);
+  const kcal = new Map(taco.map((a) => [a.id, a.kcal]));
+  const proposta = montarCardapio({ metaKcal, refeicoesPorDia: respostas.refeicoesPorDia, excluir: excluidosDaDieta(respostas, K), deslocamentos }, K, kcal, P);
+  salvarPreferenciaDieta(db, usuarioId, respostas);
+  return { ...proposta, respostas, verificacao: verificarPlanoAlimentar(proposta.totalKcal, metaKcal, P) };
 }
 
 // ---------- Etapa 7: preferências (SPEC 3.7) ----------
@@ -348,7 +439,7 @@ export function concluirCadastro(db: Banco, usuarioId: number, hoje: Data, P: Pa
 
 // ---------- Tudo o que a tela do cadastro precisa ----------
 
-export function estadoDoCadastro(db: Banco, usuarioId: number, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO) {
+export function estadoDoCadastro(db: Banco, usuarioId: number, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO, K: Cardapio = CARDAPIO) {
   const perfil = obterPerfil(db, usuarioId);
   const pesos = listarPesos(db, usuarioId, hoje);
   const grupos: { grupo: string; atividades: { codigo: string; nome: string; met: number; intensidade: string | null }[] }[] = [];
@@ -373,6 +464,12 @@ export function estadoDoCadastro(db: Banco, usuarioId: number, hoje: Data, P: Pa
     },
     treinos: listarTreinosPlanejados(db, usuarioId),
     alimentacao: { util: obterPlanoAlimentar(db, usuarioId, "util"), folga: obterPlanoAlimentar(db, usuarioId, "folga") },
+    montadorDieta: {
+      restricoes: K.restricoes,
+      estilos: K.estilos.map(({ codigo, nome }) => ({ codigo, nome })),
+      quantidades: Object.keys(K.estruturas).map(Number),
+      respostas: obterPreferenciaDieta<RespostasDieta>(db, usuarioId),
+    },
     catalogo: {
       fonte: C.fonte,
       rotina: C.rotina,

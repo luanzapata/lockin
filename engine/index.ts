@@ -15,3 +15,4 @@ export * from "./triagem";
 export * from "./sugestao";
 export * from "./alimentos";
 export * from "./resumo";
+export * from "./cardapio";

@@ -280,6 +280,29 @@ details.novo[open] summary { margin-bottom: 12px; }
 .tabela.alimentos td:nth-child(3) { width: 110px; }
 .tabela.alimentos td:last-child { width: 32px; }
 
+/* ---------- Montador de dieta (SPEC 3.8) ---------- */
+.escolhas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 16px 0; }
+.escolha {
+  display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 16px;
+  border: 1px solid var(--borda); border-radius: var(--raio); background: var(--fundo); color: var(--texto);
+  font: inherit; cursor: pointer;
+}
+.escolha strong { font-size: 1.05rem; color: var(--destaque); }
+.escolha span { color: var(--texto-suave); font-size: 0.92rem; }
+.escolha:hover:not(:disabled) { border-color: var(--destaque); }
+.escolha:disabled { opacity: 0.5; cursor: not-allowed; }
+.refeicao-topo h2 { margin: 0; font-size: 1.1rem; }
+.opcoes-refeicao { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin: 10px 0; }
+.opcao { border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px; background: var(--fundo); display: flex; flex-direction: column; }
+.opcao h3 { margin: 0 0 6px; font-size: 0.95rem; }
+.opcao ul { list-style: none; padding: 0; margin: 0; flex: 1; }
+.opcao li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; font-size: 0.9rem; }
+.opcao .porcao { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.opcao .porcao input { width: 64px; padding: 4px 6px; }
+.opcao .porcao small { min-width: 58px; text-align: right; }
+.total-opcao { font-weight: 600; text-align: right; margin: 6px 0 0; }
+.opcao .link { align-self: flex-start; font-size: 0.85rem; }
+
 /* ---------- Revisão ---------- */
 .numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 16px 0; }
 .numeros div { background: var(--fundo); border-radius: 10px; padding: 12px; }

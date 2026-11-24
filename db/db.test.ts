@@ -105,6 +105,24 @@ describe("banco: rotina, treinos, alimentação e dias", () => {
     expect(cafe).toBeTypeOf("number");
   });
 
+  it("refeição com opções equivalentes (decisão 45): o plano conta a maior delas", () => {
+    salvarPlanoAlimentar(db, u, "folga", [
+      {
+        nome: "Café",
+        opcoes: [
+          { nome: "Pão com ovo", itens: [{ alimento: "Pão", quantidade: 50, unidade: "g", kcal: 150 }, { alimento: "Ovo", quantidade: 100, unidade: "g", kcal: 146 }] },
+          { nome: "Iogurte", itens: [{ alimento: "Iogurte", quantidade: 170, unidade: "g", kcal: 300, tacoId: 448 }] },
+        ],
+      },
+    ]);
+    const [cafe] = obterPlanoAlimentar(db, u, "folga");
+    expect(cafe!.opcoes.map((o) => [o.numero, o.nome, o.kcal])).toEqual([[1, "Pão com ovo", 296], [2, "Iogurte", 300]]);
+    expect(cafe!.kcal).toBe(300);
+    expect(cafe!.itens.map((i) => i.alimento)).toEqual(["Pão", "Ovo"]);
+    expect(cafe!.opcoes[1]!.itens[0]!.tacoId).toBe(448);
+    expect(totalDoPlano(db, u, "folga")).toBe(300);
+  });
+
   it("status do dia, ajustes de treino e escolhas", () => {
     expect(obterDia(db, u, "2026-01-05")).toBeNull();
     salvarStatusDia(db, u, "2026-01-05", { status: "pendente", oQueMudou: "comida" });
