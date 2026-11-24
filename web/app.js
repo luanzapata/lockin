@@ -1,6 +1,7 @@
 // Lock IN: casca das telas. Cada tela é uma "rota" depois do # no endereço (ex.: #/cadastro/meta).
 // As telas não calculam nada: pedem os números ao servidor (/api/...), que usa o motor.
 import { telaCadastro } from "./cadastro.js";
+import { telaDia, telaPainel } from "./dia.js";
 import { api, html } from "./ui.js";
 
 const conteudo = document.getElementById("conteudo");
@@ -27,13 +28,9 @@ const telas = {
         </section>`;
       return;
     }
-    conteudo.innerHTML = html`
-      <section class="cartao">
-        <h1>Painel</h1>
-        <p>Cadastro concluído e meta salva.</p>
-        <p class="suave">O painel do dia a dia (segui o plano, algo mudou, registrar peso) é o próximo passo da construção.</p>
-      </section>`;
+    return telaPainel(conteudo, irPara);
   },
+  "/dia": (data) => telaDia(conteudo, data, irPara),
   "/cadastro": (resto) => telaCadastro(conteudo, resto, irPara),
   "/resumos": () => (conteudo.innerHTML = html`<section class="cartao"><h1>Resumos</h1><p class="suave">Em construção.</p></section>`),
   "/ajustes": () => (conteudo.innerHTML = html`<section class="cartao"><h1>Ajustes</h1><p class="suave">Em construção.</p></section>`),
@@ -61,8 +58,9 @@ async function mostrar() {
     estado = await api("estado");
     let { rota, resto } = rotaAtual();
     if (!estado.cadastroConcluido && rota !== "/" && rota !== "/cadastro") rota = "/";
+    if (rota === "/dia" && !resto) rota = "/";
     if (estado.cadastroConcluido && rota === "/cadastro") rota = "/";
-    marcarMenu(rota === "/cadastro" ? "/" : rota);
+    marcarMenu(rota === "/cadastro" || rota === "/dia" ? "/" : rota);
     await telas[rota](resto);
     window.scrollTo({ top: 0 });
   } catch (e) {

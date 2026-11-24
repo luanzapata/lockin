@@ -306,3 +306,25 @@ details.novo[open] summary { margin-bottom: 12px; }
 .sugestoes-busca li small { color: var(--texto-suave); white-space: nowrap; }
 .sugestoes-busca li:hover, .sugestoes-busca li[aria-selected="true"] { background: var(--fundo); }
 .sugestoes-busca li.vazia { cursor: default; color: var(--texto-suave); }
+
+/* ---------- Painel e dia ---------- */
+.topo-cartao { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.topo-cartao h1 { margin-bottom: 8px; }
+.topo-cartao h1 .suave { font-weight: 400; font-size: 1rem; }
+.acoes.esquerda { justify-content: flex-start; flex-wrap: wrap; }
+.numeros.compacto { margin: 12px 0; }
+.numeros dd.texto { font-size: 1rem; font-weight: 600; }
+.segundo-toque { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--fundo); }
+.segundo-toque p { margin: 0 0 8px; }
+.avisos { border-color: var(--amarelo); }
+.avisos h2 { margin-bottom: 4px; }
+.dias-lista li { display: grid; grid-template-columns: 1fr auto 140px; }
+.dias-lista .saldo { text-align: right; color: var(--texto-suave); font-size: 0.92rem; }
+.dias-lista a { color: var(--texto); }
+.voltar { display: inline-block; margin-bottom: 8px; padding-left: 0; text-decoration: none; }
+form.linha { flex-direction: row; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.refeicao-topo select { width: auto; margin-left: auto; }
+.atividade { margin-top: 10px; }
+.atividade .variante { grid-column: 1 / -1; }
+#resultado:empty, #resultadoHoje:empty { display: none; }
+#resultado, #resultadoHoje { margin-top: 12px; }

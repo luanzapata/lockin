@@ -156,3 +156,11 @@ describe("busca de alimentos na TACO pela API", () => {
     }
   });
 });
+
+describe("dia a dia pela API", () => {
+  it("antes de concluir o cadastro, o painel pede o cadastro", async () => {
+    const r = await fetch(`http://127.0.0.1:${porta}/api/painel`);
+    expect(r.status).toBe(400);
+    expect((await r.json()).codigo).toBe("CADASTRO_INCOMPLETO");
+  });
+});

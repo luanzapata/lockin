@@ -3,6 +3,7 @@
 import {
   api, aoParar, cap, dataBr, DIAS_CURTOS, DIAS_SEMANA, html, MOTIVOS_SEMAFORO, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO,
 } from "./ui.js";
+import { kcalDaPorcao, ligarBuscaTaco, tacoInstalada } from "./alimentos.js";
 
 const ROTULOS = {
   corpo: "Corpo", triagem: "Saúde", meta: "Meta", rotina: "Rotina", treinos: "Treinos",
@@ -527,7 +528,7 @@ const ETAPAS = {
 
   // ---------- 6. Plano alimentar (SPEC 3.5) ----------
   async alimentacao(cartao, estado, avancar) {
-    const tacoInstalada = await api("alimentos?q=").then((r) => r.instalada).catch(() => false);
+    const comTaco = await tacoInstalada();
     const usados = ["util", "folga"].filter((t) => estado.rotina.dias.includes(t));
     const vazio = () => ({ alimento: "", quantidade: "", unidade: "g", kcal: "", tacoId: null });
     const padrao = () => ["Café da manhã", "Almoço", "Lanche", "Jantar"].map((nome) => ({ nome, itens: [vazio()] }));
@@ -547,7 +548,7 @@ const ETAPAS = {
         <h1>Seu plano alimentar</h1>
         <p class="suave">Informe o que você já come num dia típico. O app não monta a dieta agora (isso chega numa fase
         futura); ele confere se o total combina com a sua meta.</p>
-        ${tacoInstalada
+        ${comTaco
           ? html`<p class="aviso info">Comece a digitar o nome do alimento e escolha na lista: as calorias vêm da
             <strong>tabela brasileira de alimentos (TACO)</strong>, pela quantidade em gramas. Se não achar o alimento,
             digite as calorias à mão (do rótulo ou de um app de nutrição).</p>`
@@ -570,7 +571,7 @@ const ETAPAS = {
                   <tr class="${i.tacoId ? "da-taco" : ""}">
                     <td class="com-busca">
                       <input type="text" data-r="${ri}" data-i="${ii}" data-c="alimento" value="${i.alimento}" placeholder="ex.: arroz branco"
-                        aria-label="Alimento" autocomplete="off" ${tacoInstalada ? html`role="combobox" aria-autocomplete="list" aria-expanded="false"` : ""}>
+                        aria-label="Alimento" autocomplete="off">
                       ${i.tacoId ? html`<span class="etiqueta ok" title="Calorias da tabela TACO">TACO</span>` : ""}
                     </td>
                     <td><input type="number" min="0" step="any" inputmode="decimal" data-r="${ri}" data-i="${ii}" data-c="quantidade" value="${i.quantidade}" aria-label="Quantidade"></td>
@@ -611,7 +612,7 @@ const ETAPAS = {
           }
         }),
       );
-      if (tacoInstalada) cartao.querySelectorAll("input[data-c=alimento]").forEach((inp) => ligarBusca(inp));
+      if (comTaco) cartao.querySelectorAll("input[data-c=alimento]").forEach((inp) => ligarBusca(inp));
       cartao.querySelectorAll("[data-novo-i]").forEach((b) => b.addEventListener("click", () => (planos[aba][b.dataset.novoI].itens.push(vazio()), desenhar())));
       cartao.querySelectorAll("[data-remover-i]").forEach((b) =>
         b.addEventListener("click", () => {
@@ -662,93 +663,21 @@ const ETAPAS = {
     /** Calorias de um item da TACO pela quantidade em gramas: quem calcula é o servidor (motor). */
     const recalcular = aoParar(async (item, inp) => {
       const campoKcal = inp.closest("tr")?.querySelector("[data-c=kcal]");
-      const g = numero(item.quantidade);
-      if (!g || g <= 0) {
-        item.kcal = "";
-      } else {
-        try {
-          item.kcal = (await api("alimentos/porcao", { body: { id: item.tacoId, quantidade: g } })).kcal;
-        } catch {
-          item.kcal = "";
-        }
-      }
+      item.kcal = await kcalDaPorcao(item.tacoId, numero(item.quantidade));
       if (campoKcal) campoKcal.value = item.kcal;
       mostrarTotal();
     }, 250);
 
-    /** Lista de sugestões da TACO embaixo do campo do alimento (setas, Enter e Esc funcionam). */
-    const ligarBusca = (inp) => {
-      const celula = inp.closest(".com-busca");
-      const lista = document.createElement("ul");
-      lista.className = "sugestoes-busca";
-      lista.setAttribute("role", "listbox");
-      lista.id = `busca-${inp.dataset.r}-${inp.dataset.i}`;
-      lista.hidden = true;
-      celula.append(lista);
-      inp.setAttribute("aria-controls", lista.id);
-      let opcoes = [];
-      let ativa = -1;
-
-      const fechar = () => {
-        lista.hidden = true;
-        inp.setAttribute("aria-expanded", "false");
-        inp.removeAttribute("aria-activedescendant");
-        ativa = -1;
-      };
-      const marcar = (i) => {
-        ativa = i;
-        lista.querySelectorAll("li").forEach((li, j) => li.setAttribute("aria-selected", String(j === i)));
-      };
-      const escolher = async (a) => {
+    /** Ao escolher um alimento da TACO, o item passa a usar gramas e as calorias da tabela. */
+    const ligarBusca = (inp) =>
+      ligarBuscaTaco(inp, async (a) => {
         const item = planos[aba][inp.dataset.r].itens[inp.dataset.i];
         const qtd = numero(item.quantidade) > 0 && item.unidade === "g" ? item.quantidade : 100;
         Object.assign(item, { tacoId: a.id, alimento: a.nome, unidade: "g", quantidade: qtd });
-        fechar();
-        try {
-          item.kcal = (await api("alimentos/porcao", { body: { id: a.id, quantidade: numero(qtd) } })).kcal;
-        } catch {
-          item.kcal = "";
-        }
+        item.kcal = await kcalDaPorcao(a.id, numero(qtd));
         desenhar();
         cartao.querySelector(`input[data-r="${inp.dataset.r}"][data-i="${inp.dataset.i}"][data-c=quantidade]`)?.select();
-      };
-      const buscar = aoParar(async () => {
-        const termo = inp.value.trim();
-        if (termo.length < 2) return fechar();
-        const r = await api(`alimentos?q=${encodeURIComponent(termo)}`).catch(() => ({ alimentos: [] }));
-        if (inp.value.trim() !== termo) return; // o usuário continuou digitando
-        opcoes = r.alimentos;
-        lista.innerHTML = opcoes.length
-          ? html`${opcoes.map((a, i) => html`<li role="option" id="${lista.id}-${i}" data-i="${i}">
-              <span>${a.nome}</span><small>${nf(a.kcal)} kcal / 100 g</small></li>`)}`
-          : html`<li class="vazia">Nada na TACO com esse nome. Digite as calorias à mão.</li>`;
-        lista.querySelectorAll("li[data-i]").forEach((li) =>
-          li.addEventListener("mousedown", (ev) => {
-            ev.preventDefault(); // não deixa o campo perder o foco antes de escolher
-            escolher(opcoes[Number(li.dataset.i)]);
-          }),
-        );
-        lista.hidden = false;
-        inp.setAttribute("aria-expanded", "true");
-        marcar(-1);
-      }, 200);
-
-      inp.addEventListener("input", buscar);
-      inp.addEventListener("blur", () => setTimeout(fechar, 100));
-      inp.addEventListener("keydown", (ev) => {
-        if (lista.hidden || opcoes.length === 0) return;
-        if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
-          ev.preventDefault();
-          marcar((ativa + (ev.key === "ArrowDown" ? 1 : -1) + opcoes.length) % opcoes.length);
-          inp.setAttribute("aria-activedescendant", `${lista.id}-${ativa}`);
-        } else if (ev.key === "Enter" && ativa >= 0) {
-          ev.preventDefault();
-          escolher(opcoes[ativa]);
-        } else if (ev.key === "Escape") {
-          fechar();
-        }
       });
-    };
 
     desenhar();
   },

@@ -4,8 +4,16 @@
     {
       "name": "lockin-teste",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["--import", "./servidor/carregador.mjs", "servidor/iniciar.ts", "--sem-navegador"],
-      "env": { "LOCKIN_PORTA": "4399", "LOCKIN_BANCO": ":memory:" },
+      "runtimeArgs": [
+        "--import",
+        "./servidor/carregador.mjs",
+        "servidor/iniciar.ts",
+        "--sem-navegador"
+      ],
+      "env": {
+        "LOCKIN_PORTA": "4399",
+        "LOCKIN_BANCO": ":memory:"
+      },
       "port": 4399
     }
   ]

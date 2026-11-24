@@ -11,6 +11,7 @@ import { ErroMotor } from "../engine/erros";
 import type { Banco } from "../db/conexao";
 import { obterPerfil } from "../db/usuarios";
 import * as cadastro from "../servicos/fluxoCadastro";
+import * as dia from "../servicos/registroDia";
 import { type BaseTaco, buscarAlimentos, porcaoTaco } from "../servicos/taco";
 
 export const PASTA_WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..", "web");
@@ -137,6 +138,17 @@ const ROTAS: Record<string, Rota> = {
   "POST /api/cadastro/etapa": (o, c, hoje) => ({ proxima: cadastro.concluirEtapa(o.db, o.usuarioId, c.etapa as never, hoje) }),
   "GET /api/cadastro/revisao": (o, _c, hoje) => cadastro.revisaoDoCadastro(o.db, o.usuarioId, hoje),
   "POST /api/cadastro/concluir": (o, _c, hoje) => cadastro.concluirCadastro(o.db, o.usuarioId, hoje),
+
+  // Dia a dia (SPEC 6)
+  "GET /api/painel": (o, _c, hoje) => dia.painel(o.db, o.usuarioId, hoje),
+  "GET /api/dia": (o, _c, hoje, url) => dia.detalhesDoDia(o.db, o.usuarioId, url.searchParams.get("data") ?? hoje, hoje),
+  "POST /api/dia/segui": (o, c, hoje) => dia.registrarSeguiOPlano(o.db, o.usuarioId, c.data ?? hoje, hoje),
+  "POST /api/dia/algo-mudou": (o, c, hoje) => dia.registrarAlgoMudou(o.db, o.usuarioId, c.data ?? hoje, c.oQueMudou, hoje),
+  "POST /api/dia/detalhes": (o, c, hoje) => dia.salvarDetalhesDoDia(o.db, o.usuarioId, c.data, c, hoje, o.taco?.alimentos ?? null),
+  "POST /api/dia/confirmar-ingestao": (o, c, hoje) => dia.confirmarIngestaoBaixa(o.db, o.usuarioId, c.data, hoje),
+  "POST /api/peso": (o, c, hoje) => dia.registrarPesoDoDia(o.db, o.usuarioId, c.kg, c.data, hoje),
+  "POST /api/variante": (_o, c) => cadastro.varianteDoTreino(c.grupo, c.esforco),
+  "GET /api/catalogo": (o, _c, hoje) => cadastro.estadoDoCadastro(o.db, o.usuarioId, hoje).catalogo,
 
   // Base nutricional TACO (decisão 28)
   "GET /api/alimentos": (o, _c, _h, url) => ({

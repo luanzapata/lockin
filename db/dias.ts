@@ -87,6 +87,14 @@ export function salvarFechamentoDia(
   ).run(usuarioId, data, f.status, f.gastoReal, f.ingestao, f.deficitPlanejado, f.saldo, deBool(f.ingestaoBaixaConfirmada), agora, agora);
 }
 
+/** Desfaz o fechamento (números e data), por exemplo quando o dia passa a pedir confirmação de ingestão baixa. */
+export function limparFechamentoDia(db: Banco, usuarioId: number, data: string): void {
+  db.prepare(
+    `UPDATE dia SET gasto_real = NULL, ingestao = NULL, deficit_planejado = NULL, saldo = NULL, fechado_em = NULL,
+       ingestao_baixa_confirmada = 0, atualizado_em = ? WHERE usuario_id = ? AND data = ?`,
+  ).run(agoraIso(), usuarioId, data);
+}
+
 // ---------- Ajustes de treino (SPEC 6.3) ----------
 
 export type AjusteSalvo =

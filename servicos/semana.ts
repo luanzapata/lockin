@@ -93,7 +93,13 @@ export function gastoDaSemana(
   const corpo = exigirCorpo(perfil);
   exigirTriagemLiberada(perfil, corpo.nascimento, ref, P);
 
-  const pt = tendenciaAte(listarPesos(db, usuarioId, ref), ref, P);
+  // Decisão 38: na primeira semana de uso (começou depois da segunda-feira), ainda não há peso
+  // antes da referência; usa o primeiro registro.
+  let pt = tendenciaAte(listarPesos(db, usuarioId, ref), ref, P);
+  if (!pt) {
+    const todos = listarPesos(db, usuarioId);
+    if (todos.length > 0) pt = tendenciaAte(todos, todos[0]!.data, P);
+  }
   if (!pt) incompleto("peso", "Registre seu peso para gerar o plano.");
 
   const tiposOuNulos = obterDiasDaSemana(db, usuarioId);
