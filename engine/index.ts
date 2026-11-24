@@ -12,3 +12,4 @@ export * from "./dia";
 export * from "./deslize";
 export * from "./saldoPositivo";
 export * from "./triagem";
+export * from "./sugestao";

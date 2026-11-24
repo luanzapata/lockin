@@ -10,7 +10,10 @@ export type CodigoErro =
   | "ORCAMENTO_NAO_FECHA"
   | "TREINO_NAO_CABE"
   | "DATA_ALVO_PASSADA"
-  | "CONSUMO_ACIMA_DO_LIMITE";
+  | "CONSUMO_ACIMA_DO_LIMITE"
+  | "CADASTRO_INCOMPLETO"
+  | "TRIAGEM_BLOQUEIA"
+  | "META_INSEGURA";
 
 export class ErroMotor extends Error {
   readonly codigo: CodigoErro;

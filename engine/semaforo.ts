@@ -31,23 +31,26 @@ export function corMaisGrave(a: Cor, b: Cor): Cor {
   return ORDEM[a] >= ORDEM[b] ? a : b;
 }
 
+/**
+ * Só o critério de ritmo. Usado enquanto o gasto (G) ainda não é conhecido, por exemplo
+ * no cadastro da meta antes da rotina: o semáforo completo vem depois.
+ */
+export function corPorRitmo(ritmoPercentualSemana: number, P: Parametros): { cor: Cor; motivos: MotivoSemaforo[] } {
+  exigirNumeroFinito(ritmoPercentualSemana, "ritmo");
+  if (ritmoPercentualSemana > P.semaforoLimiteAmareloVermelho) return { cor: "vermelho", motivos: ["ritmo_acima_do_limite"] };
+  if (ritmoPercentualSemana > P.semaforoLimiteVerdeAmarelo) return { cor: "amarelo", motivos: ["ritmo_agressivo"] };
+  return { cor: "verde", motivos: [] };
+}
+
 export function avaliarSemaforo(
   e: { ritmoPercentualSemana: number; G: number; D: number; sexo: Sexo },
   P: Parametros,
 ): ResultadoSemaforo {
-  exigirNumeroFinito(e.ritmoPercentualSemana, "ritmo");
   exigirPositivo(e.G, "G");
   exigirNumeroFinito(e.D, "D");
-  const motivos: MotivoSemaforo[] = [];
-  let cor: Cor = "verde";
-
-  if (e.ritmoPercentualSemana > P.semaforoLimiteAmareloVermelho) {
-    cor = "vermelho";
-    motivos.push("ritmo_acima_do_limite");
-  } else if (e.ritmoPercentualSemana > P.semaforoLimiteVerdeAmarelo) {
-    cor = "amarelo";
-    motivos.push("ritmo_agressivo");
-  }
+  const porRitmo = corPorRitmo(e.ritmoPercentualSemana, P);
+  const motivos: MotivoSemaforo[] = [...porRitmo.motivos];
+  let cor: Cor = porRitmo.cor;
 
   const meta = metaCalorica(e.G, e.D, P.tef);
   const piso = e.sexo === "masculino" ? P.pisoCaloricoMasculino : P.pisoCaloricoFeminino;
