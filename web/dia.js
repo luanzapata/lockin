@@ -47,6 +47,8 @@ const erroBox = html`<p class="aviso erro" role="alert" hidden></p>`;
 
 /** Mensagem de confirmação mostrada uma vez no próximo desenho do painel (ex.: cardápio ajustado). */
 let avisoPainel = null;
+/** Confirmação da escolha da semana passada (bloco E), mostrada uma vez no lugar do cartão. */
+let avisoSemana = null;
 
 export async function telaPainel(alvo, irPara) {
   const p = await api("painel");
@@ -87,6 +89,9 @@ export async function telaPainel(alvo, irPara) {
     </header>
 
     ${avisos.length ? html`<section class="cartao avisos"><h2>Pendências</h2><ul class="itens">${avisos}</ul></section>` : ""}
+    ${avisoSemana ? html`<p class="aviso info" role="status">${avisoSemana}</p>` : ""}
+    ${p.semanaPassada ? cartaoSemanaPassada(p.semanaPassada) : ""}
+    ${p.margemDaSemana > 0 ? html`<p class="aviso info">Margem liberada nesta semana: até ${nf(p.margemDaSemana)} kcal a mais, sem contar como deslize.</p>` : ""}
 
     <div class="tiles">
       <div class="tile"><span>Calorias comidas</span><strong id="tileCalorias">${pr ? nf(pr.kcalMarcada) : "—"}</strong><small>de ${nf(p.metaCalorica)} kcal (meta de hoje)</small></div>
@@ -208,6 +213,14 @@ export async function telaPainel(alvo, irPara) {
         <p class="suave dica">Dia presumido é o dia sem nenhum registro: o app considera que você seguiu o plano, mas ele nunca conta como adiantado.</p>
       </section>
     </div>`;
+
+  // ----- escolha da semana passada (bloco E, decisão 81) -----
+  avisoSemana = null;
+  const cartaoSemana = alvo.querySelector("#semanaPassada");
+  if (cartaoSemana) ligarSemanaPassada(cartaoSemana, p.semanaPassada, (texto) => {
+    avisoSemana = texto;
+    irPara("/");
+  });
 
   // ----- ações de hoje -----
   const cartaoHoje = alvo.querySelector("#hoje");
@@ -612,6 +625,115 @@ export async function telaDia(alvo, data, irPara) {
   };
 
   desenhar();
+}
+
+const MOTIVOS_DESLIZE = {
+  redistribuir_pequeno_e_verde: () => "O ajuste por dia é pequeno e o plano continua no verde.",
+  ja_no_amarelo: () => "O plano já está no amarelo; apertar mais não é indicado.",
+  redistribuir_levaria_ao_amarelo: () => "Manter a data levaria o plano ao amarelo.",
+  redistribuir_bloqueado: () => "Manter a data levaria o plano ao vermelho.",
+  deslizes_repetidos: () => "Já é a segunda semana perto disso; mudar a data deixa o plano mais leve.",
+  aumento_acima_do_limite: (sp) => `Manter a data pediria mais de ${nf(sp.limiteRedistribuicaoKcal)} kcal de déficit por dia.`,
+  meta_atual_no_vermelho: () => "",
+};
+
+/**
+ * Cartão da semana passada (SPEC 6.4 e 6.5, decisão 81): deslize (estender ou manter a data) ou saldo positivo
+ * (manter o plano ou usar parte da margem). Os números vêm do motor; a tela só mostra e envia a escolha.
+ */
+function cartaoSemanaPassada(sp) {
+  const periodo = `${dataBr(sp.semana.segunda).slice(0, 5)} a ${dataBr(sp.semana.domingo).slice(0, 5)}`;
+  const margem = sp.margemUsavel > 0 ? html`<p class="suave">Já foi descontada a margem de ${nf(sp.margemUsavel)} kcal que você liberou.</p>` : "";
+  if (sp.tipo === "deslize") {
+    const o = sp.deslize;
+    const rec = (t) => (o.recomendada === t ? html`<span class="etiqueta ok">Recomendado</span>` : "");
+    if (o.recomendada === null) {
+      return html`<section class="cartao semana-passada" id="semanaPassada">
+        <h2>Semana passada (${periodo})</h2>
+        <p>Faltaram <strong>${nf(o.divida)} kcal</strong> de déficit para o planejado. A meta atual já está no vermelho, então o app não
+          sugere um ajuste automático: refaça a meta com uma data mais distante.</p>
+        <div class="acoes esquerda"><a class="botao" href="#/perfil">Refazer a meta no Perfil</a></div>
+      </section>`;
+    }
+    const manterData = sp.modo === "ritmo"
+      ? `A chegada fica fixa em ${dataBr(o.redistribuir.dataAlvo)} e a meta passa a ser por data.`
+      : `A chegada continua em ${dataBr(o.redistribuir.dataAlvo)}.`;
+    return html`<section class="cartao semana-passada" id="semanaPassada">
+      <h2>Semana passada (${periodo})</h2>
+      <p>Faltaram <strong>${nf(o.divida)} kcal</strong> de déficit para o planejado, somando os ${sp.diasContados} dias contados. Como você quer seguir?</p>
+      ${margem}
+      <div class="escolhas">
+        <button type="button" class="escolha" data-semana="estender">
+          <strong>Mudar a data de chegada ${rec("estender")}</strong>
+          <span>${sp.modo === "ritmo"
+            ? `Seguir no mesmo ritmo: a chegada fica cerca de ${o.estender.diasExtras} dia${o.estender.diasExtras > 1 ? "s" : ""} mais longe.`
+            : `A chegada passa para ${dataBr(o.estender.dataAlvo)} (+${o.estender.diasExtras} dia${o.estender.diasExtras > 1 ? "s" : ""}).`}
+            O plano de cada dia continua igual.</span>
+        </button>
+        <button type="button" class="escolha" data-semana="redistribuir" ${o.redistribuir.bloqueada ? "disabled" : ""}>
+          <strong>Manter a data ${rec("redistribuir")}</strong>
+          <span>${o.redistribuir.bloqueada
+            ? "Bloqueado: levaria o plano ao vermelho."
+            : `${manterData} Os dias que faltam ganham cerca de ${nf(o.redistribuir.aumentoDiarioKcal)} kcal a mais de déficit por dia
+               (meta de cerca de ${nf(o.redistribuir.semaforo.metaCalorica)} kcal). O app ajusta isso sozinho toda segunda, pelo seu peso.`}</span>
+        </button>
+      </div>
+      ${MOTIVOS_DESLIZE[o.motivo]?.(sp) ? html`<p class="suave dica">Por que a recomendação: ${MOTIVOS_DESLIZE[o.motivo](sp)}</p>` : ""}
+      <p class="aviso erro" role="alert" hidden></p>
+    </section>`;
+  }
+  const s = sp.saldoPositivo;
+  const dias = (v) => `${nf(v, 1)} dia${v >= 2 ? "s" : ""}`;
+  return html`<section class="cartao semana-passada" id="semanaPassada">
+    <h2>Semana passada (${periodo})</h2>
+    <p>Você fez <strong>${nf(sp.saldo)} kcal</strong> de déficit a mais que o planejado, somando os ${sp.diasContados} dias contados.
+      A estimativa de gasto tem erro, por isso a decisão é por semana.</p>
+    <div class="escolhas">
+      <button type="button" class="escolha" data-semana="manter">
+        <strong>Manter o plano <span class="etiqueta ok">Padrão</span></strong>
+        <span>O adiantamento fica: a chegada pode vir cerca de ${dias(s.manter.diasMaisPerto)} antes.</span>
+      </button>
+      <div class="escolha usar-margem">
+        <strong>Usar parte da margem nesta semana</strong>
+        <span>Até ${nf(s.usarMargem.maximoConsumoKcal)} kcal a mais ao longo da semana, sem contar como deslize. O resto continua adiantando a chegada.</span>
+        <label class="campo linha">Quanto usar (kcal)
+          <input type="number" min="50" step="50" max="${Math.floor(s.usarMargem.maximoConsumoKcal)}" value="${Math.floor(s.usarMargem.maximoConsumoKcal / 50) * 50 || Math.floor(s.usarMargem.maximoConsumoKcal)}" inputmode="numeric" id="consumoMargem">
+        </label>
+        <button type="button" class="botao secundario pequeno" data-semana="usar_margem">Usar essa margem</button>
+      </div>
+    </div>
+    <p class="aviso erro" role="alert" hidden></p>
+  </section>`;
+}
+
+/** Envia a escolha da semana passada e mostra a confirmação em palavras neutras. */
+function ligarSemanaPassada(cartao, sp, depois) {
+  const erro = cartao.querySelector(".aviso.erro");
+  cartao.querySelectorAll("[data-semana]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const escolhida = b.dataset.semana;
+      const corpo = { escolhida };
+      if (escolhida === "usar_margem") corpo.consumoKcal = numero(cartao.querySelector("#consumoMargem").value);
+      b.disabled = true;
+      try {
+        const r = await api("semana/escolha", { body: corpo });
+        if (r.tipo === "deslize") {
+          depois(r.escolhida === "estender"
+            ? sp.modo === "ritmo"
+              ? `Anotado: o ritmo continua o mesmo e a chegada fica cerca de ${r.diasExtras} dia${r.diasExtras > 1 ? "s" : ""} mais longe.`
+              : `Anotado: a chegada passou para ${dataBr(r.dataAlvo)}. O plano de cada dia continua igual.`
+            : `Anotado: a chegada continua em ${dataBr(r.dataAlvo)}. O déficit dos próximos dias se ajusta toda segunda, pelo seu peso.`);
+        } else {
+          depois(r.escolhida === "manter"
+            ? `Anotado: o plano continua. Você está cerca de ${nf(r.diasMaisPerto, 1)} dia${r.diasMaisPerto >= 2 ? "s" : ""} adiantado.`
+            : `Anotado: até ${nf(r.consumoKcal)} kcal a mais nesta semana não contam como deslize. Ainda fica cerca de ${nf(r.diasMaisPerto, 1)} dia${r.diasMaisPerto >= 2 ? "s" : ""} adiantado.`);
+        }
+      } catch (e) {
+        mostrarErro(erro, e);
+        b.disabled = false;
+      }
+    }),
+  );
 }
 
 /**

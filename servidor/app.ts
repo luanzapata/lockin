@@ -16,6 +16,7 @@ import * as dia from "../servicos/registroDia";
 import * as resumos from "../servicos/resumos";
 import * as cargas from "../servicos/cargas";
 import * as fotos from "../servicos/fotos";
+import * as semanaPassada from "../servicos/semanaPassada";
 import { type BaseTaco, buscarAlimentos, porcaoTaco } from "../servicos/taco";
 
 export const PASTA_WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..", "web");
@@ -167,7 +168,16 @@ const ROTAS: Record<string, Rota> = {
   "POST /api/cadastro/concluir": (o, _c, hoje) => cadastro.concluirCadastro(o.db, o.usuarioId, hoje),
 
   // Dia a dia (SPEC 6)
-  "GET /api/painel": (o, _c, hoje) => dia.painel(o.db, o.usuarioId, hoje, undefined, undefined, o.taco?.alimentos ?? null),
+  // O painel fecha os dias passados primeiro; depois vêm a decisão da semana passada e a margem desta (bloco E).
+  "GET /api/painel": (o, _c, hoje) => {
+    const p = dia.painel(o.db, o.usuarioId, hoje, undefined, undefined, o.taco?.alimentos ?? null);
+    return {
+      ...p,
+      semanaPassada: semanaPassada.decisaoDaSemanaPassada(o.db, o.usuarioId, hoje),
+      margemDaSemana: semanaPassada.margemDaSemana(o.db, o.usuarioId, hoje),
+    };
+  },
+  "POST /api/semana/escolha": (o, c, hoje) => semanaPassada.escolherDaSemanaPassada(o.db, o.usuarioId, c, hoje),
   "POST /api/dia/refeicao": (o, c, hoje) => dia.ajustarRefeicaoDoDia(o.db, o.usuarioId, c.data, c.refeicaoId, c.itens ?? null, hoje, o.taco?.alimentos ?? null),
   "POST /api/dia/refeicao/previa": (o, c, hoje) => dia.previaRefeicaoDoDia(o.db, o.usuarioId, c.data, c.refeicaoId, c.itens, hoje, o.taco?.alimentos ?? null),
   "POST /api/dia/comi": (o, c, hoje) => dia.marcarComida(o.db, o.usuarioId, c.data, c.refeicaoId, c.opcao ?? null, hoje, o.taco?.alimentos ?? null),

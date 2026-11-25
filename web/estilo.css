@@ -659,3 +659,10 @@ form.linha .campo { flex: 1; }
 .explica summary { cursor: pointer; color: var(--destaque); }
 .explica p, .explica ul { margin: 8px 0; }
 .explica ul { padding-left: 1.2rem; }
+
+/* Semana passada: deslize ou saldo positivo (bloco E, decisão 81) */
+.semana-passada .escolha strong { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.semana-passada .escolha[disabled] { opacity: .55; cursor: not-allowed; }
+.semana-passada .usar-margem { cursor: default; display: flex; flex-direction: column; gap: 8px; }
+.semana-passada .usar-margem .campo.linha { display: flex; align-items: center; gap: 10px; margin: 0; }
+.semana-passada .usar-margem input { width: 110px; }

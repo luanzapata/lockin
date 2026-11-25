@@ -3,6 +3,7 @@
  * Uso: `npm start` (ou o atalho "Lock IN" na área de trabalho).
  * Opções: `--sem-navegador` não abre o navegador; LOCKIN_PORTA troca a porta (padrão 4321);
  * LOCKIN_BANCO usa outro arquivo de banco (útil para testar sem mexer nos dados reais).
+ * LOCKIN_DATA (AAAA-MM-DD) fixa o dia de hoje, só junto com LOCKIN_BANCO: serve para testar a virada da semana.
  */
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
@@ -43,7 +44,9 @@ const usuarioId = usuarioPrincipal(db);
 const taco = juntarBases(carregarBaseTaco(), carregarBasePof());
 // Fotos ao lado do banco (dados/fotos). No banco de teste em memória, numa pasta temporária.
 const pastaFotos = CAMINHO_BANCO === ":memory:" ? mkdtempSync(join(tmpdir(), "lockin-fotos-")) : join(dirname(CAMINHO_BANCO), "fotos");
-const servidor = criarServidor({ db, usuarioId, taco, pastaFotos });
+// Data fixa só para testes (nunca no banco real): meio-dia em Brasília do dia informado.
+const dataFixa = process.env.LOCKIN_BANCO && /^\d{4}-\d{2}-\d{2}$/.test(process.env.LOCKIN_DATA ?? "") ? process.env.LOCKIN_DATA : null;
+const servidor = criarServidor({ db, usuarioId, taco, pastaFotos, ...(dataFixa ? { agora: () => new Date(`${dataFixa}T15:00:00Z`) } : {}) });
 
 servidor.on("error", async (e: NodeJS.ErrnoException) => {
   if (e.code === "EADDRINUSE" && (await jaEstaAberto())) {

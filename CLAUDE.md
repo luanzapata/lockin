@@ -1,7 +1,7 @@
 # lockin: estado do projeto
 
 App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e projeção de chegada à meta.
-**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 80 na seção 11). Leia-o antes de propor mudanças.
+**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 81 na seção 11). Leia-o antes de propor mudanças.
 
 ## Sobre o usuário
 
@@ -21,7 +21,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | 1. Validação por profissional | Opcional; não bloqueia nada |
 | 2. Motor de cálculo + testes | ✅ Pronta |
 | 3. Banco de dados local + registros | ✅ Pronta |
-| 4. Telas no computador (navegador) | ⏳ **Em andamento** (blocos A a D prontos: servidor, cadastro, dia a dia, resumos) |
+| 4. Telas no computador (navegador) | ⏳ **Em andamento** (blocos A a E prontos: servidor, cadastro, dia a dia, resumos, deslize e saldo) |
 | 5. Uso real por algumas semanas + calibração | Pendente |
 | 6. Montar dieta e treino junto com o usuário (SPEC §3.8) | Pendente |
 | 7. Nuvem e versão para celular (PWA), opções gratuitas | Pendente |
@@ -89,14 +89,18 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
   planejado ao lado (`deficitFeito`, `deficitDoPeriodo` em `engine/resumo.ts`). Pratos prontos (pizza, sushi, pudim,
   sanduíche...) vêm da tabela do IBGE, POF 2008-2009 (`servicos/pof.ts`, `npm run pof`, `dados/pof.json`), buscada junto
   com a TACO (ids = código × 100 + preparação); medidas caseiras do IBGE para os mais comuns.
+- **Fase 4, bloco E** (decisão 81): no começo da semana, o painel mostra a decisão da semana passada: deslize (mudar ou
+  manter a data) ou saldo positivo (manter o plano ou usar parte da margem). `servicos/semanaPassada.ts`
+  (`decisaoDaSemanaPassada`, `escolherDaSemanaPassada`, `margemDaSemana`), rota `/api/semana/escolha`, margem descontada
+  da dívida por `saldoParaDecisao`. Teste da virada da semana: configurações `lockin-teste-semana-1` e `-2` (`LOCKIN_DATA`).
 - **Identidade** (decisão 48): nome "lockin" minúsculo desenhado em SVG no cabeçalho (`web/marca.svg`), logo de
   fechadura-pessoa (`web/icone.svg`), destaque vermelho em `web/estilo.css`.
 
 ### O que falta
 
 - **Fase 4:** telas no navegador, em blocos: A (servidor, atalho, casca) ✅ → B cadastro ✅ → C dia a dia ✅ →
-  D resumos ✅ → E deslize e saldo → F ajustes.
-  - telas de escolha de deslize e de saldo, que precisam gravar com `registrarEscolha`;
+  D resumos ✅ → E deslize e saldo ✅ → F ajustes.
+  - um jeito simples de zerar os dados antes do uso real (os dados atuais são de teste);
   - Registrar a cintura e novas fotos no dia a dia (hoje só no cadastro), para acompanhar a recomposição.
   - Ganhar massa (superávit), item em aberto 10. Análise da foto por IA, item 9 (API paga; o usuário adiou).
   - O atalho da área de trabalho ainda se chama "Lock IN"; renomear junto com `Abrir Lock IN.cmd` exige refazer o atalho.
@@ -129,6 +133,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `servicos/diaADia.ts` | `algoMudou()`, `seguiOPlano()`, `alteracaoDetalhada()`, `fecharDia()` |
 | `servicos/registroDia.ts` | Painel, check-in, "algo mudou", detalhes do dia, peso e fechamento automático |
 | `servicos/resumos.ts` | `resumoDiario()`, `resumoSemanal()`, `resumoMensal()` |
+| `servicos/semanaPassada.ts` | Bloco E: decisão da semana passada (deslize ou saldo positivo) e margem liberada |
 | `servicos/apoioTestes.ts` | `cadastroCompleto()`: usuário pronto para testes de serviço |
 | `servicos/pof.ts`, `scripts/importar-pof.ts` | Pratos prontos do IBGE (POF 2008-2009): `npm run pof` lê `dados/pof-original/tabela1.txt` (texto do PDF) e gera `dados/pof.json` |
 | `servicos/taco.ts` | Base TACO: conversão da planilha, carga de `dados/taco.json`, busca e porção |

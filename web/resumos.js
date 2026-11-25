@@ -29,6 +29,9 @@ function textoDeficit(v) {
   return r > 0 ? `déficit de ${nf(r)} kcal` : `superávit de ${nf(-r)} kcal`;
 }
 
+/** Nomes das escolhas da semana (bloco E, decisão 81). */
+const NOME_ESCOLHA = { estender: "mudar a data", redistribuir: "manter a data", manter: "manter o plano", usar_margem: "usar parte da margem" };
+
 /** Explicação do déficit e do superávit, mostrada nos resumos (decisões 78 e 79). */
 const EXPLICA_SALDO = html`<details class="explica">
   <summary>O que é déficit e superávit?</summary>
@@ -196,9 +199,10 @@ async function telaMensal(alvo, abas, mes) {
       </dl>
 
       <h2>Escolhas do mês</h2>
-      ${r.escolhas.length ? html`<ul class="itens">${r.escolhas.map((e) => html`<li><span>${dataBr(e.data)} · ${e.tipo === "deslize" ? "Deslize" : "Saldo positivo"}:
-        escolheu <strong>${e.escolhida}</strong>${e.recomendada ? ` (recomendado: ${e.recomendada})` : ""}</span></li>`)}</ul>`
-        : html`<p class="suave">Nenhuma escolha de deslize ou de saldo neste mês.</p>`}
+      ${r.escolhas.length ? html`<ul class="itens">${r.escolhas.map((e) => html`<li><span>Semana até ${dataBr(e.data).slice(0, 5)} ·
+        ${e.tipo === "deslize" ? "déficit abaixo do planejado" : "déficit acima do planejado"}: <strong>${NOME_ESCOLHA[e.escolhida] ?? e.escolhida}</strong>
+        ${e.recomendada && e.recomendada !== e.escolhida ? html`<small class="suave">(o app recomendava: ${NOME_ESCOLHA[e.recomendada] ?? e.recomendada})</small>` : ""}</span></li>`)}</ul>`
+        : html`<p class="suave">Nenhuma escolha de semana neste mês.</p>`}
     </section>`;
   ligarGrafico(alvo, r);
 }
