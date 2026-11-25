@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 44" fill="none" stroke="currentColor" stroke-width="7">
+  <title>lockin</title>
+  <path d="M3.5 4v36"/>
+  <circle cx="25" cy="28" r="8.5"/>
+  <path d="M60.5 22.5a8.5 8.5 0 1 0 0 11"/>
+  <path d="M73.5 4v36M74 30l12.5-14M79.5 25.5 88 40"/>
+  <path d="M97 16v24"/>
+  <circle cx="97" cy="6.5" r="3.8" fill="currentColor" stroke="none"/>
+  <path d="M108.5 40V25.5a8 8 0 0 1 16 0V40"/>
+</svg>

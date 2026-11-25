@@ -1,7 +1,7 @@
 // Dia a dia (SPEC 6): painel, check-in, "algo mudou", detalhar o dia e registrar peso.
 // A tela só mostra e envia: o servidor (motor) calcula gasto, ingestão, saldo e projeção.
 import { kcalDaPorcao, ligarBuscaTaco, tacoInstalada } from "./alimentos.js";
-import { aoParar, api, dataBr, DIAS_SEMANA, html, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO } from "./ui.js";
+import { aoParar, api, cap, dataBr, DIAS_SEMANA, html, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO } from "./ui.js";
 
 const STATUS = {
   confirmado: { rotulo: "Confirmado", classe: "ok" },
@@ -13,12 +13,15 @@ const STATUS = {
 const diaSemana = (iso) => DIAS_SEMANA[(new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7];
 const nomeDoDia = (iso, hoje) => (iso === hoje ? "Hoje" : `${diaSemana(iso)}, ${dataBr(iso).slice(0, 5)}`);
 
-/** Saldo em palavras neutras (SPEC 6.7): positivo adianta, negativo atrasa. */
-function textoSaldo(saldo) {
-  if (saldo === null || saldo === undefined) return "—";
-  const v = Math.round(saldo);
-  if (v === 0) return "no plano";
-  return v > 0 ? `adiantou ${nf(v)} kcal` : `atrasou ${nf(-v)} kcal`;
+/**
+ * Resultado do dia em palavras (decisão 79): "déficit de 402 kcal" quando comeu menos do que gastou,
+ * "superávit de 120 kcal" quando comeu mais. O número vem do servidor.
+ */
+function textoDeficit(v) {
+  if (v === null || v === undefined) return "—";
+  const r = Math.round(v);
+  if (r === 0) return "nem déficit nem superávit";
+  return r > 0 ? `déficit de ${nf(r)} kcal` : `superávit de ${nf(-r)} kcal`;
 }
 
 async function enviando(alvo, botao, fn) {
@@ -42,6 +45,9 @@ const erroBox = html`<p class="aviso erro" role="alert" hidden></p>`;
 // Painel
 // =====================================================================
 
+/** Mensagem de confirmação mostrada uma vez no próximo desenho do painel (ex.: cardápio ajustado). */
+let avisoPainel = null;
+
 export async function telaPainel(alvo, irPara) {
   const p = await api("painel");
   const h = p.hojeDia;
@@ -55,7 +61,7 @@ export async function telaPainel(alvo, irPara) {
         return html`<li><span>${nomeDoDia(a.data, p.hoje)}: algo mudou e ainda falta detalhar (prazo até o fim de ${dataBr(a.prazo).slice(0, 5)}).</span>
           <a class="botao pequeno" href="#/dia/${a.data}">Detalhar</a></li>`;
       case "sem_detalhes":
-        return html`<li><span>${nomeDoDia(a.data, p.hoje)}: alteração sem detalhes. Esse dia fica fora do saldo até ser detalhado.</span>
+        return html`<li><span>${nomeDoDia(a.data, p.hoje)}: alteração sem detalhes. Esse dia fica fora da conta até ser detalhado.</span>
           <a class="botao secundario pequeno" href="#/dia/${a.data}">Detalhar</a></li>`;
       case "confirmar_ingestao":
         return html`<li><span>${nomeDoDia(a.data, p.hoje)}: a ingestão registrada ficou muito baixa. Foi isso mesmo?</span>
@@ -67,82 +73,141 @@ export async function telaPainel(alvo, irPara) {
     }
   });
 
+  // Objetivos de manter o peso (decisão 47): sem data de chegada nem projeção.
+  const manter = p.meta.modo === "manter";
+  const pr = p.proteina;
+  // Decisão 60: painel com menu lateral; números do dia no topo, a linha do dia e, ao lado, progresso, semana e peso.
   alvo.innerHTML = html`
+    <header class="cabeca-dia">
+      <div>
+        <p class="sobre">${cap(NOME_TIPO[h.tipo])}${h.treinos.length ? " · dia de treino" : ""}</p>
+        <h1>${diaSemana(p.hoje)}, ${dataExtenso(p.hoje)}</h1>
+      </div>
+      <span class="etiqueta ${STATUS[h.status].classe}">${h.status === "presumido" ? "Ainda não registrado" : STATUS[h.status].rotulo}</span>
+    </header>
+
     ${avisos.length ? html`<section class="cartao avisos"><h2>Pendências</h2><ul class="itens">${avisos}</ul></section>` : ""}
 
-    <section class="cartao" id="hoje">
-      <div class="topo-cartao">
-        <h1>Hoje <span class="suave">· ${diaSemana(p.hoje)}, ${dataBr(p.hoje)} · ${NOME_TIPO[h.tipo]}</span></h1>
-        <span class="etiqueta ${STATUS[h.status].classe}">${h.status === "presumido" ? "Ainda não registrado" : STATUS[h.status].rotulo}</span>
-      </div>
-      <dl class="numeros compacto">
-        <div><dt>Meta de calorias</dt><dd>${nf(p.metaCalorica)} kcal</dd></div>
-        <div><dt>Seu plano alimentar</dt><dd>${nf(h.planoKcal)} kcal</dd></div>
-        <div><dt>Treino planejado</dt><dd class="texto">${h.treinos.length ? h.treinos.map((t) => `${t.nome} (${t.minutos} min)`).join("; ") : "Nenhum"}</dd></div>
-        ${h.fechamento ? html`<div><dt>Saldo de hoje</dt><dd>${textoSaldo(h.fechamento.saldo)}</dd></div>` : ""}
-      </dl>
-      <div class="acoes esquerda" id="acoesHoje">
-        <button class="botao" id="segui" type="button">${h.status === "confirmado" ? "Segui o plano ✓" : "Segui o plano"}</button>
-        <button class="botao secundario" id="mudou" type="button" aria-expanded="false">Algo mudou</button>
-        ${h.status === "alterado" || h.status === "pendente" ? html`<a class="botao secundario" href="#/dia/${p.hoje}">Ver o que mudou</a>` : ""}
-      </div>
-      <div id="segundoToque" class="segundo-toque" hidden>
-        <p>O que mudou? <span class="suave">(opcional)</span></p>
-        <div class="acoes esquerda">
-          <button class="botao secundario pequeno" data-mudou="comida" type="button">Comida</button>
-          <button class="botao secundario pequeno" data-mudou="treino" type="button">Treino</button>
-          <button class="botao secundario pequeno" data-mudou="ambos" type="button">Os dois</button>
-          <button class="botao secundario pequeno" data-mudou="" type="button">Não sei agora</button>
+    <div class="tiles">
+      <div class="tile"><span>Calorias comidas</span><strong id="tileCalorias">${pr ? nf(pr.kcalMarcada) : "—"}</strong><small>de ${nf(p.metaCalorica)} kcal (meta de hoje)</small></div>
+      <div class="tile"><span>Proteína comida</span><strong id="tileProteina">${pr ? `${nf(pr.consumidaG)} g` : "—"}</strong><small>de ${pr ? nf(pr.metaG) : "—"} g (meta de hoje)</small></div>
+      ${p.progresso
+        ? html`<div class="tile destaque"><span>Faltam</span><strong>${nf(p.progresso.faltaKg, 1)} kg</strong><small>até ${nf(p.meta.pesoAlvoKg, 1)} kg</small></div>`
+        : manter && p.peso.tendencia
+          ? html`<div class="tile destaque"><span>Referência</span><strong>${sinalKg(p.peso.tendencia.kg - p.meta.pesoAlvoKg)} kg</strong><small>de ${nf(p.meta.pesoAlvoKg, 1)} kg</small></div>`
+          : html`<div class="tile"><span>Peso</span><strong>—</strong><small>registre o peso</small></div>`}
+      <div class="tile"><span>Semana</span><strong class="menor">${textoDeficit(p.deficitSemana?.feito)}</strong><small>${p.deficitSemana ? `desde segunda · planejado: ${nf(p.deficitSemana.planejado)} kcal` : "nenhum dia fechado ainda"}</small></div>
+    </div>
+
+    <div class="grade-painel">
+      <section class="cartao linha-dia" id="hoje">
+        <div class="topo-cartao">
+          <h2>Linha do dia</h2>
+          ${h.fechamento ? html`<span class="suave">previsão de hoje (plano + o que registrou): ${textoDeficit(h.fechamento.deficitFeito)}</span>` : ""}
         </div>
+        <div class="acoes esquerda" id="acoesHoje">
+          <button class="botao" id="segui" type="button">${h.status === "confirmado" ? "Segui o plano ✓" : "Segui o plano"}</button>
+          <button class="botao secundario" id="mudou" type="button" aria-expanded="false">Algo mudou</button>
+          ${h.status === "alterado" || h.status === "pendente" ? html`<a class="botao secundario" href="#/dia/${p.hoje}">Ver o que mudou</a>` : ""}
+        </div>
+        <div id="segundoToque" class="segundo-toque" hidden>
+          <p>O que mudou? <span class="suave">(opcional)</span></p>
+          <div class="acoes esquerda">
+            <button class="botao secundario pequeno" data-mudou="comida" type="button">Comida</button>
+            <button class="botao secundario pequeno" data-mudou="treino" type="button">Treino</button>
+            <button class="botao secundario pequeno" data-mudou="ambos" type="button">Os dois</button>
+            <button class="botao secundario pequeno" data-mudou="" type="button">Não sei agora</button>
+          </div>
+        </div>
+        <div id="resultadoHoje"></div>
+        ${erroBox}
+        ${avisoPainel ? html`<p class="aviso info" role="status">${avisoPainel}</p>` : ""}
+        <div id="proteina"></div>
+        <ol class="linha-treinos">
+          ${h.treinos.map((t) => html`
+            <li class="linha-item treino">
+              <span class="marcador" aria-hidden="true"></span>
+              <div>
+                <strong>${t.titulo ?? t.nome}</strong> <span class="suave">· ${t.minutos} min</span>
+                ${t.exercicios.length ? html` <a class="link" href="#/treino">Registrar cargas</a>` : ""}
+                ${t.exercicios.length ? html`<details><summary>${t.exercicios.length} exercícios</summary>
+                  <ul class="ficha-mini">${t.exercicios.map((x) => html`<li><span>${x.nome}</span><span class="suave">${x.series} × ${x.repeticoes}</span></li>`)}</ul>
+                </details>` : ""}
+              </div>
+            </li>`)}
+          ${h.treinos.length === 0 ? html`<li class="linha-item treino descanso"><span class="marcador" aria-hidden="true"></span><div><strong>Sem treino hoje</strong> <span class="suave">· descanso</span></div></li>` : ""}
+        </ol>
+      </section>
+
+      <div class="coluna-painel">
+        <section class="cartao progresso-card">
+          ${anelHtml(p)}
+          <div>
+            ${p.progresso ? html`
+              <p class="rumo">Rumo aos ${nf(p.meta.pesoAlvoKg, 1)} kg</p>
+              <p class="grande">${sinalKg(-p.progresso.feitoKg)} kg <small>de ${nf(p.progresso.totalKg, 1)}</small></p>
+              <div class="barra" role="img" aria-label="${nf(p.progresso.fracao * 100)}% do caminho"><span style="width:${(p.progresso.fracao * 100).toFixed(1)}%"></span></div>`
+            : manter ? html`<p class="rumo">Definir o corpo</p><p class="suave dica">Peso de referência: ${nf(p.meta.pesoAlvoKg, 1)} kg. A mudança aparece na cintura e nas fotos.</p>`
+            : html`<p class="rumo">Registre o peso para ver o progresso.</p>`}
+          </div>
+        </section>
+
+        <section class="cartao">
+          <h2>Semana</h2>
+          <div class="semana-bolinhas">
+            ${[...p.dias].reverse().map((d) => html`
+              <a href="#/dia/${d.data}" class="bolinha ${d.data === p.hoje ? "hoje" : ""} ${d.status}" title="${nomeDoDia(d.data, p.hoje)}: ${STATUS[d.status].rotulo}">
+                <span aria-hidden="true"></span><small>${diaSemana(d.data).slice(0, 3)}</small>
+              </a>`)}
+          </div>
+        </section>
+
+        <section class="cartao">
+          <div class="topo-cartao"><h2>Peso</h2>${p.peso.tendencia ? html`<span class="peso-atual">${nf(p.peso.tendencia.kg, 1)} kg</span>` : ""}</div>
+          ${graficoPeso(p.pesosRecentes)}
+          <form id="formPeso" class="linha" novalidate>
+            <label class="campo">Peso de hoje (kg)
+              <input type="number" name="kg" inputmode="decimal" min="1" step="0.1" value="${p.peso.registradoHoje ? p.peso.ultimoRegistro.kg : ""}" required>
+            </label>
+            <button class="botao secundario" type="submit">${p.peso.registradoHoje ? "Atualizar" : "Registrar"}</button>
+          </form>
+          <p class="aviso erro" role="alert" hidden id="erroPeso"></p>
+        </section>
       </div>
-      <div id="resultadoHoje"></div>
-      ${erroBox}
-    </section>
+    </div>
 
-    <section class="cartao">
-      <h2>Sua meta</h2>
-      <div class="semaforo ${p.semaforo.cor}">
-        <div class="semaforo-topo"><span class="luz" aria-hidden="true"></span><strong>${s.titulo}</strong>: ${s.texto}</div>
-      </div>
-      <dl class="numeros">
-        <div><dt>Meta</dt><dd>${nf(p.meta.pesoAlvoKg, 1)} kg</dd>
-          <small>${p.meta.metaAtingida ? "meta atingida" : `até ${dataBr(p.meta.dataAlvo)} · déficit de ${nf(p.meta.deficitDiario)} kcal/dia`}</small></div>
-        <div><dt>Ritmo real</dt>
-          <dd>${ritmo ? `${ritmo.kgPorSemana <= 0 ? "−" : "+"}${nf(Math.abs(ritmo.kgPorSemana), 2)} kg/sem` : "—"}</dd>
-          <small>${ritmo ? `${nf(Math.abs(ritmo.percentualPorSemana), 2)}% do peso por semana` : "precisa de mais registros de peso"}</small></div>
-        <div><dt>Projeção de chegada</dt>
-          <dd>${proj.tipo === "data" ? dataBr(proj.data) : proj.tipo === "atingida" ? "Atingida" : "—"}</dd>
-          <small>${proj.tipo === "data" ? `em ${nf(proj.dias)} dias, no ritmo real` : proj.tipo === "sem_queda" ? "o peso não está caindo no ritmo atual" : proj.tipo === "atingida" ? "o peso tendência chegou ao alvo" : "dados insuficientes por enquanto"}</small></div>
-        <div><dt>Saldo da semana</dt><dd>${textoSaldo(p.saldoSemana)}</dd><small>dias fechados desde segunda</small></div>
-      </dl>
-    </section>
+    <div class="grade-painel baixo">
+      <section class="cartao">
+        <h2>Sua meta</h2>
+        <div class="semaforo ${p.semaforo.cor}">
+          <div class="semaforo-topo"><span class="luz" aria-hidden="true"></span><strong>${s.titulo}</strong>: ${s.texto}</div>
+        </div>
+        <dl class="numeros">
+          ${manter ? html`<div><dt>Definir o corpo</dt><dd>${nf(p.meta.pesoAlvoKg, 1)} kg</dd>
+            <small>peso de referência · comer no gasto do dia</small></div>` : html`<div><dt>Meta</dt><dd>${nf(p.meta.pesoAlvoKg, 1)} kg</dd>
+            <small>${p.meta.metaAtingida ? "meta atingida" : `até ${dataBr(p.meta.dataAlvo)} · déficit de ${nf(p.meta.deficitDiario)} kcal/dia`}</small></div>`}
+          <div><dt>Ritmo real</dt>
+            <dd>${ritmo ? `${ritmo.kgPorSemana <= 0 ? "−" : "+"}${nf(Math.abs(ritmo.kgPorSemana), 2)} kg/sem` : "—"}</dd>
+            <small>${ritmo ? `${nf(Math.abs(ritmo.percentualPorSemana), 2)}% do peso por semana` : "precisa de mais registros de peso"}</small></div>
+          ${manter ? "" : html`<div><dt>Projeção de chegada</dt>
+            <dd>${proj.tipo === "data" ? dataBr(proj.data) : proj.tipo === "atingida" ? "Atingida" : "—"}</dd>
+            <small>${proj.tipo === "data" ? `em ${nf(proj.dias)} dias, no ritmo real` : proj.tipo === "sem_queda" ? "o peso não está caindo no ritmo atual" : proj.tipo === "atingida" ? "o peso tendência chegou ao alvo" : "dados insuficientes por enquanto"}</small></div>`}
+        </dl>
+      </section>
 
-    <section class="cartao">
-      <h2>Peso</h2>
-      <form id="formPeso" class="linha" novalidate>
-        <label class="campo curto">Peso de hoje (kg)
-          <input type="number" name="kg" inputmode="decimal" min="1" step="0.1" value="${p.peso.registradoHoje ? p.peso.ultimoRegistro.kg : ""}" required>
-        </label>
-        <button class="botao secundario" type="submit">${p.peso.registradoHoje ? "Atualizar" : "Registrar"}</button>
-      </form>
-      <p class="suave dica">${p.peso.tendencia ? `Peso tendência (média dos últimos dias): ${nf(p.peso.tendencia.kg, 1)} kg.` : ""}
-        ${p.peso.ultimoRegistro ? `Último registro: ${nf(p.peso.ultimoRegistro.kg, 1)} kg em ${dataBr(p.peso.ultimoRegistro.data)}.` : ""}
-        O peso do dia oscila; o app usa a média para não se assustar com um dia isolado.</p>
-      <p class="aviso erro" role="alert" hidden id="erroPeso"></p>
-    </section>
-
-    <section class="cartao">
-      <h2>Últimos dias</h2>
-      <ul class="itens dias-lista">
-        ${p.dias.map((d) => html`
-          <li>
-            <a href="#/dia/${d.data}"><strong>${nomeDoDia(d.data, p.hoje)}</strong></a>
-            <span class="etiqueta ${STATUS[d.status].classe}">${d.semDetalhes ? "Sem detalhes" : d.data === p.hoje && d.status === "presumido" ? "Em andamento" : STATUS[d.status].rotulo}</span>
-            <span class="saldo">${d.status === "pendente" ? "fora do saldo" : textoSaldo(d.saldo)}</span>
-          </li>`)}
-      </ul>
-      <p class="suave dica">Dia presumido é o dia sem nenhum registro: o app considera que você seguiu o plano, mas ele nunca conta como adiantado.</p>
-    </section>`;
+      <section class="cartao">
+        <h2>Últimos dias</h2>
+        <ul class="itens dias-lista">
+          ${p.dias.map((d) => html`
+            <li>
+              <a href="#/dia/${d.data}"><strong>${nomeDoDia(d.data, p.hoje)}</strong></a>
+              <span class="etiqueta ${STATUS[d.status].classe}">${d.semDetalhes ? "Sem detalhes" : d.data === p.hoje && d.status === "presumido" ? "Em andamento" : STATUS[d.status].rotulo}</span>
+              <span class="saldo">${d.status === "pendente" ? "fora da conta" : textoDeficit(d.deficitFeito)}</span>
+            </li>`)}
+        </ul>
+        <p class="suave dica">Dia presumido é o dia sem nenhum registro: o app considera que você seguiu o plano, mas ele nunca conta como adiantado.</p>
+      </section>
+    </div>`;
 
   // ----- ações de hoje -----
   const cartaoHoje = alvo.querySelector("#hoje");
@@ -151,6 +216,17 @@ export async function telaPainel(alvo, irPara) {
     caixa.innerHTML = resultadoHtml(r, data);
     ligarConfirmacao(caixa, data, () => irPara("/"));
   };
+  avisoPainel = null;
+  desenharProteina(
+    alvo.querySelector("#proteina"), p.proteina,
+    (novo) => {
+      // Decisão 72: os quadrados do topo mostram o que foi comido (marcado) até agora contra a meta.
+      alvo.querySelector("#tileProteina").textContent = `${nf(novo.consumidaG)} g`;
+      alvo.querySelector("#tileCalorias").textContent = nf(novo.kcalMarcada);
+    },
+    { metaKcal: p.metaCalorica, medidas: p.medidas, recarregar: () => irPara("/"), foraDaMeta: h.cardapioForaDaMeta, planoKcal: h.planoKcal },
+  );
+
   alvo.querySelector("#segui").addEventListener("click", (ev) =>
     enviando(cartaoHoje, ev.currentTarget, async () => {
       const r = await api("dia/segui", { body: { data: p.hoje } });
@@ -169,7 +245,7 @@ export async function telaPainel(alvo, irPara) {
       enviando(cartaoHoje, b, async () => {
         await api("dia/algo-mudou", { body: { data: p.hoje, oQueMudou: b.dataset.mudou || null } });
         alvo.querySelector("#segundoToque").innerHTML = html`
-          <p>Anotado. Você pode detalhar agora ou até o fim de amanhã; enquanto isso, hoje fica fora do saldo.</p>
+          <p>Anotado. Você pode detalhar agora ou até o fim de amanhã; enquanto isso, hoje fica fora da conta.</p>
           <div class="acoes esquerda"><a class="botao" href="#/dia/${p.hoje}">Detalhar agora</a>
           <a class="botao secundario" href="#/">Depois</a></div>`;
       }),
@@ -203,8 +279,8 @@ function resultadoHtml(r, data) {
   if (r.tipo === "pendente") return html`<p class="aviso info">Anotado. Falta detalhar o que mudou.</p>`;
   return html`<div class="aviso info">
     <strong>Dia salvo.</strong>
-    <p>Comeu ${nf(r.ingestao)} kcal; gasto estimado de ${nf(r.gastoReal)} kcal antes da digestão. Saldo do dia: ${textoSaldo(r.saldo)}.
-    ${r.limitadoAZero ? "Como o dia foi presumido, o saldo positivo não conta." : ""}</p></div>`;
+    <p>Comeu ${nf(r.ingestao)} kcal; gasto estimado de ${nf(r.gastoReal)} kcal antes da digestão. Resultado: ${textoDeficit(r.deficitFeito)} (planejado: déficit de ${nf(r.deficitPlanejado)} kcal).
+    ${r.limitadoAZero ? "Como o dia foi presumido (sem registro), o déficit acima do planejado não conta." : ""}</p></div>`;
 }
 
 function ligarConfirmacao(caixa, data, depois) {
@@ -223,10 +299,14 @@ function ligarConfirmacao(caixa, data, depois) {
 
 export async function telaDia(alvo, data, irPara) {
   const [d, catalogo, comTaco] = await Promise.all([api(`dia?data=${encodeURIComponent(data)}`), api("catalogo"), tacoInstalada()]);
-  const vazio = () => ({ alimento: "", quantidade: "", unidade: "g", kcal: "", tacoId: null });
+  const vazio = () => ({ alimento: "", quantidade: "", unidade: "g", kcal: "", tacoId: null, medida: null, fonte: null });
+  const medidas = d.medidas ?? {};
+  // Decisão 80: com medida caseira (fatia, peça, unidade), a quantidade é em medidas e as gramas saem dela.
+  const gramasDe = (it) => (it.medida ? numero(it.quantidade) * it.medida.gramas : numero(it.quantidade));
+  const unidadeDe = (it) => (it.medida ? (numero(it.quantidade) > 1 ? it.medida.plural : it.medida.singular) : "g");
   const deRegistro = (i) => ({
     alimento: i.alimento, quantidade: i.quantidade ?? "", unidade: i.unidade ?? "", kcal: i.kcal,
-    tacoId: null, // itens já salvos voltam como texto; as calorias gravadas são mantidas
+    tacoId: null, medida: null, fonte: null, // itens já salvos voltam como texto; as calorias gravadas são mantidas
   });
 
   // ----- estado da comida -----
@@ -256,9 +336,9 @@ export async function telaDia(alvo, data, irPara) {
       <thead><tr><th>Alimento</th><th>Qtd.</th><th>Unidade</th><th>kcal</th><th></th></tr></thead>
       <tbody>${itens.map((i, ii) => html`
         <tr class="${i.tacoId ? "da-taco" : ""}">
-          <td><input type="text" data-k="${chave}" data-i="${ii}" data-c="alimento" value="${i.alimento}" placeholder="ex.: arroz branco" aria-label="Alimento">
-            ${i.tacoId ? html`<span class="etiqueta ok" title="Calorias da tabela TACO">TACO</span>` : ""}</td>
-          <td><input type="number" min="0" step="any" inputmode="decimal" data-k="${chave}" data-i="${ii}" data-c="quantidade" value="${i.quantidade}" aria-label="Quantidade"></td>
+          <td><input type="text" data-k="${chave}" data-i="${ii}" data-c="alimento" value="${i.alimento}" placeholder="ex.: pizza, sushi, arroz" aria-label="Alimento">
+            ${i.tacoId ? html`<span class="etiqueta ok" title="Calorias da tabela ${i.fonte ?? "TACO"}">${i.fonte ?? "TACO"}</span>` : ""}</td>
+          <td><input type="number" min="0" step="${i.medida ? i.medida.passo : "any"}" inputmode="decimal" data-k="${chave}" data-i="${ii}" data-c="quantidade" value="${i.quantidade}" aria-label="Quantidade"></td>
           <td><input type="text" data-k="${chave}" data-i="${ii}" data-c="unidade" value="${i.unidade}" aria-label="Unidade" ${i.tacoId ? "readonly" : ""}></td>
           <td><input type="number" min="0" step="any" inputmode="decimal" data-k="${chave}" data-i="${ii}" data-c="kcal" value="${i.kcal}" aria-label="Calorias" ${i.tacoId ? "readonly" : ""}></td>
           <td><button type="button" class="link" data-remover-item="${chave}:${ii}" aria-label="Remover alimento">✕</button></td>
@@ -295,10 +375,10 @@ export async function telaDia(alvo, data, irPara) {
         </div>
         <p class="suave">Registre só o que fugiu do plano. O resto continua valendo como planejado.</p>
         ${d.status === "pendente" && !d.semDetalhes ? html`<p class="aviso atencao">Falta detalhar o que mudou (prazo até o fim de ${dataBr(d.prazoDetalhamento)}).</p>` : ""}
-        ${d.fechamento ? html`<p class="suave">Situação atual: comeu ${nf(d.fechamento.ingestao)} kcal · saldo ${textoSaldo(d.fechamento.saldo)}.</p>` : ""}
+        ${d.fechamento ? html`<p class="suave">Situação atual: comeu ${nf(d.fechamento.ingestao)} kcal · ${textoDeficit(d.fechamento.deficitFeito)} (planejado: ${nf(d.fechamento.deficitPlanejado)} kcal).</p>` : ""}
 
         <h2>Comida</h2>
-        ${comTaco ? html`<p class="suave dica">Ao trocar uma refeição, digite o alimento e escolha na lista da TACO, ou informe as calorias à mão.</p>` : ""}
+        ${comTaco ? html`<p class="suave dica">Ao trocar uma refeição, digite o alimento e escolha na lista (TACO e pratos prontos do IBGE, como pizza e sushi), ou informe as calorias à mão.</p>` : ""}
         ${refeicoes.map((r, ri) => html`
           <div class="refeicao">
             <div class="refeicao-topo">
@@ -382,9 +462,15 @@ export async function telaDia(alvo, data, irPara) {
       inp.addEventListener("input", () => {
         const it = item();
         it[inp.dataset.c] = inp.value;
-        if (it.tacoId && inp.dataset.c === "quantidade") recalcular(it, inp);
+        if (it.tacoId && inp.dataset.c === "quantidade") {
+          const campoUnidade = inp.closest("tr")?.querySelector("[data-c=unidade]");
+          if (campoUnidade) campoUnidade.value = it.unidade = unidadeDe(it);
+          recalcular(it, inp);
+        }
         if (it.tacoId && inp.dataset.c === "alimento") {
           it.tacoId = null;
+          it.medida = null;
+          it.fonte = null;
           const linha = inp.closest("tr");
           linha.classList.remove("da-taco");
           linha.querySelector(".etiqueta")?.remove();
@@ -394,9 +480,11 @@ export async function telaDia(alvo, data, irPara) {
       if (comTaco && inp.dataset.c === "alimento") {
         ligarBuscaTaco(inp, async (a) => {
           const it = item();
-          const qtd = numero(it.quantidade) > 0 && it.unidade === "g" ? it.quantidade : 100;
-          Object.assign(it, { tacoId: a.id, alimento: a.nome, unidade: "g", quantidade: qtd });
-          it.kcal = await kcalDaPorcao(a.id, numero(qtd));
+          const m = medidas[String(a.id)] ?? null;
+          const qtd = m ? 1 : numero(it.quantidade) > 0 && it.unidade === "g" ? it.quantidade : 100;
+          Object.assign(it, { tacoId: a.id, alimento: a.nome, medida: m, quantidade: qtd, fonte: /^IBGE/.test(a.categoria ?? "") ? "IBGE" : "TACO" });
+          it.unidade = unidadeDe(it);
+          it.kcal = await kcalDaPorcao(a.id, gramasDe(it));
           desenhar();
           alvo.querySelector(`input[data-k="${inp.dataset.k}"][data-i="${inp.dataset.i}"][data-c=quantidade]`)?.select();
         });
@@ -482,7 +570,7 @@ export async function telaDia(alvo, data, irPara) {
   };
 
   const recalcular = aoParar(async (item, inp) => {
-    item.kcal = await kcalDaPorcao(item.tacoId, numero(item.quantidade));
+    item.kcal = await kcalDaPorcao(item.tacoId, gramasDe(item));
     const campo = inp.closest("tr")?.querySelector("[data-c=kcal]");
     if (campo) campo.value = item.kcal;
   }, 250);
@@ -490,7 +578,7 @@ export async function telaDia(alvo, data, irPara) {
   const itemVazio = (i) => !String(i.alimento).trim() && numero(i.quantidade) === null && numero(i.kcal) === null;
   const envioItem = (i) =>
     i.tacoId
-      ? { tacoId: i.tacoId, quantidade: numero(i.quantidade) }
+      ? { tacoId: i.tacoId, quantidade: gramasDe(i) }
       : { alimento: i.alimento, quantidade: numero(i.quantidade), unidade: i.unidade, kcal: numero(i.kcal) };
 
   const montarEnvio = () => {
@@ -526,3 +614,349 @@ export async function telaDia(alvo, data, irPara) {
   desenhar();
 }
 
+/**
+ * Anel do painel (decisão 53): no centro, a meta de calorias de hoje; em volta, o caminho até o peso-alvo
+ * (emagrecer) ou os dias da semana registrados (definir o corpo).
+ */
+function anelHtml(p) {
+  const fracao = p.progresso
+    ? p.progresso.fracao
+    : p.dias.filter((d) => d.status === "confirmado" || d.status === "alterado").length / Math.max(p.dias.length, 1);
+  const volta = 2 * Math.PI * 50;
+  const legenda = p.progresso ? `${Math.round(fracao * 100)}% do caminho` : "dias registrados";
+  return html`
+    <svg class="anel" viewBox="0 0 120 120" role="img" aria-label="Meta de hoje: ${nf(p.metaCalorica)} kcal; ${legenda}">
+      <circle class="trilho" cx="60" cy="60" r="50"></circle>
+      <circle class="progresso" cx="60" cy="60" r="50" stroke-dasharray="${volta.toFixed(2)}" stroke-dashoffset="${(volta * (1 - fracao)).toFixed(2)}"></circle>
+      <text class="valor" x="60" y="60">${nf(p.metaCalorica)}</text>
+      <text class="legenda" x="60" y="75">kcal hoje</text>
+      <text class="legenda" x="60" y="88">${legenda}</text>
+    </svg>`;
+}
+
+/** "−3,2", "+0,4" ou "0,0" (sem sinal quando arredonda para zero). */
+function sinalKg(v) {
+  const texto = nf(Math.abs(v), 1);
+  if (texto === nf(0, 1)) return texto;
+  return `${v < 0 ? "−" : "+"}${texto}`;
+}
+
+/**
+ * Refeições de hoje na linha do dia (decisões 57, 63 e 64): a pessoa toca na opção que comeu, vê a proteína e as
+ * calorias do que marcou contra a meta, e pode ajustar as quantidades ("comi 3 ovos em vez de 1"). Ajustar registra
+ * a refeição com o que foi comido de verdade, e o dia passa a contar o real.
+ */
+function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
+  if (!caixa || !pr) return;
+  const { metaKcal = null, medidas = {}, recarregar = () => {} } = ctx;
+  const fracao = pr.metaG > 0 ? Math.min(pr.consumidaG / pr.metaG, 1) : 0;
+  const fracaoKcal = metaKcal ? Math.min(pr.kcalMarcada / metaKcal, 1) : 0;
+  const registroDe = (id) => pr.fora.find((f) => f.substituiPlanoRefeicaoId === id);
+  const resumoItens = (itens) => itens.map((i) => `${i.alimento} ${quantidadeTexto(i, medidas)}`).join(" · ");
+  caixa.innerHTML = html`
+    <div class="proteina-linha">
+      <span><strong>Proteína:</strong> ${nf(pr.consumidaG)} de ${nf(pr.metaG)} g · ${pr.faltaG > 0 ? `faltam ${nf(pr.faltaG)} g` : "meta batida"}</span>
+      <div class="barra fina" role="img" aria-label="${nf(fracao * 100)}% da meta de proteína"><span style="width:${(fracao * 100).toFixed(1)}%"></span></div>
+      ${metaKcal ? html`
+        <span><strong>Calorias:</strong> ${nf(pr.kcalMarcada)} de ${nf(metaKcal)} kcal · ${pr.kcalMarcada < metaKcal ? `faltam ${nf(metaKcal - pr.kcalMarcada)} kcal` : pr.kcalMarcada > metaKcal ? `${nf(pr.kcalMarcada - metaKcal)} kcal acima da meta` : "na meta"}</span>
+        <div class="barra fina kcal" role="img" aria-label="${nf(fracaoKcal * 100)}% da meta de calorias"><span style="width:${(fracaoKcal * 100).toFixed(1)}%"></span></div>` : ""}
+    </div>
+    ${ctx.foraDaMeta && metaKcal ? html`
+      <div class="aviso atencao aviso-acao">
+        <span>Seu cardápio tem ${nf(ctx.planoKcal)} kcal e a meta de hoje é ${nf(metaKcal)} kcal (a meta muda com o peso e os treinos).</span>
+        <button type="button" class="botao pequeno" id="ajustarCardapio">Ajustar o cardápio à meta</button>
+      </div>` : ""}
+    ${pr.restoDoDia?.ajustado ? html`<p class="aviso info">O resto do dia foi ajustado ao que você já comeu: as refeições que faltam
+      somam cerca de ${nf(pr.restoDoDia.restoKcal)} kcal para fechar a meta. O cardápio salvo não muda.</p>` : ""}
+    ${pr.restoDoDia?.metaAlcancada ? html`<p class="aviso info">Você já chegou à meta de calorias de hoje.</p>` : ""}
+    <p class="suave dica">Toque no que você comeu em cada refeição. Comeu diferente? Toque no lápis (✎) para editar.</p>
+    <ol class="comidas">
+      ${pr.refeicoes.map((r) => {
+        const reg = registroDe(r.id);
+        const marcada = r.opcoes.find((o) => o.numero === r.marcada);
+        return html`
+        <li class="linha-item ${r.marcada !== null || r.substituida ? "feito" : ""}" data-refeicao="${r.id}">
+          <span class="marcador" aria-hidden="true"></span>
+          <span class="comida-refeicao">${r.nome}</span>
+          ${r.substituida && reg
+            ? html`<div class="comido-real">
+                <span>${resumoItens(reg.itens)}</span>
+                <small class="suave">${nf(reg.kcal)} kcal · ${nf(reg.proteinaG)} g de proteína</small>
+                ${reg.comparacao?.avisos.length ? html`<p class="aviso atencao pequeno">${textoAvisosRefeicao(reg.comparacao)}</p>` : ""}
+                <span class="acoes-mini">
+                  <button type="button" class="lapis" data-ajustar="${r.id}" aria-label="Editar o que comi em ${r.nome}" title="Editar">✎</button>
+                  <button type="button" class="link" data-voltar="${r.id}">Voltar ao plano</button>
+                </span>
+              </div>`
+            : html`<span class="chips">${r.opcoes.map((o) => {
+                // Decisão 74: refeição que falta, ajustada ao resto do dia (só hoje).
+                const aj = r.ajuste?.opcoes.find((x) => x.numero === o.numero);
+                const prot = aj ? aj.proteinaG : o.proteinaG;
+                return html`
+                <span class="chip-grupo">
+                  <button type="button" class="chip" aria-pressed="${r.marcada === o.numero}" data-comi="${r.id}:${o.numero}" ${aj ? html`data-ajustada="1"` : ""}>
+                    ${o.nome}${prot !== null ? html` <small>${nf(prot)} g</small>` : ""}
+                  </button>
+                  ${r.marcada === o.numero ? html`<button type="button" class="lapis" data-ajustar="${r.id}" aria-label="Editar o que comi em ${r.nome}" title="Editar">✎</button>` : ""}
+                </span>`;
+              })}</span>
+              ${r.ajuste ? html`<details class="ajuste-dia"><summary>Ajustada para fechar o dia: cerca de ${nf(r.ajuste.alvoKcal)} kcal (no plano, ${nf(r.ajuste.planoKcal)})</summary>
+                <ul>${r.ajuste.opcoes.map((a) => html`<li><strong>${r.opcoes.find((o) => o.numero === a.numero)?.nome}</strong>:
+                  ${resumoItens(a.itens)} · ${nf(a.kcal)} kcal</li>`)}</ul></details>` : ""}
+              ${marcada ? html`<div class="comido-real"><span class="suave">${resumoItens(marcada.itens)} · ${nf(marcada.kcal)} kcal</span></div>` : ""}`}
+          <div class="editor-refeicao" hidden></div>
+        </li>`;
+      })}
+      ${pr.fora.filter((r) => r.substituiPlanoRefeicaoId === null).map((r) => html`
+        <li class="linha-item feito extra"><span class="marcador" aria-hidden="true"></span><span class="comida-refeicao">${r.nome}</span>
+          <span class="suave">${nf(r.kcal)} kcal · ${nf(r.proteinaG)} g de proteína${r.semInformacao ? ` · ${r.semInformacao} alimento(s) sem informação de proteína` : ""}</span></li>`)}
+    </ol>
+    <div class="acoes esquerda"><a class="link" href="#/dia/${pr.data}">+ Refeição fora do plano ou atividade extra</a></div>
+    <p class="aviso erro" role="alert" hidden id="erroProteina"></p>`;
+
+  const erro = () => caixa.querySelector("#erroProteina");
+  caixa.querySelector("#ajustarCardapio")?.addEventListener("click", async (ev) => {
+    const botao = ev.currentTarget;
+    botao.disabled = true;
+    botao.textContent = "Ajustando…";
+    try {
+      const r = await api("dieta/ajustar-a-meta", { body: {} });
+      avisoPainel = `Cardápio ajustado: ${r.planos.map((x) => `${nf(x.antes)} → ${nf(x.depois)} kcal`).join("; ")}, para a meta de ${nf(r.metaKcal)} kcal. As porções mudaram; os alimentos e as opções continuam.`;
+      recarregar();
+    } catch (e) {
+      mostrarErro(erro(), e);
+      botao.disabled = false;
+      botao.textContent = "Ajustar o cardápio à meta";
+    }
+  });
+  caixa.querySelectorAll("[data-comi]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const [refeicaoId, opcao] = b.dataset.comi.split(":").map(Number);
+      const jaMarcada = b.getAttribute("aria-pressed") === "true";
+      const ajuste = pr.refeicoes.find((x) => x.id === refeicaoId)?.ajuste?.opcoes.find((x) => x.numero === opcao);
+      if (ajuste && !jaMarcada) {
+        try {
+          const itens = ajuste.itens.map((i) =>
+            i.tacoId ? { tacoId: i.tacoId, quantidade: i.quantidade, apelido: i.alimento } : { alimento: i.alimento, quantidade: i.quantidade, unidade: "porção", kcal: i.kcal },
+          );
+          await api("dia/refeicao", { body: { data: pr.data, refeicaoId, itens } });
+          recarregar();
+        } catch (e) {
+          mostrarErro(erro(), e);
+        }
+        return;
+      }
+      try {
+        const novo = await api("dia/comi", { body: { data: pr.data, refeicaoId, opcao: jaMarcada ? null : opcao } });
+        desenharProteina(caixa, novo, aoMudar, ctx);
+        aoMudar(novo);
+      } catch (e) {
+        mostrarErro(erro(), e);
+      }
+    }),
+  );
+  caixa.querySelectorAll("[data-voltar]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      try {
+        await api("dia/refeicao", { body: { data: pr.data, refeicaoId: Number(b.dataset.voltar), itens: null } });
+        recarregar();
+      } catch (e) {
+        mostrarErro(erro(), e);
+      }
+    }),
+  );
+  caixa.querySelectorAll("[data-ajustar]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const id = Number(b.dataset.ajustar);
+      const r = pr.refeicoes.find((x) => x.id === id);
+      const reg = registroDe(id);
+      const base = reg ? reg.itens : (r.opcoes.find((o) => o.numero === r.marcada) ?? r.opcoes[0]).itens;
+      const li = caixa.querySelector(`[data-refeicao="${id}"]`);
+      editorRefeicao(li.querySelector(".editor-refeicao"), base, medidas, async (itens) => {
+        await api("dia/refeicao", { body: { data: pr.data, refeicaoId: id, itens } });
+        recarregar();
+      }, (itens) => api("dia/refeicao/previa", { body: { data: pr.data, refeicaoId: id, itens } }));
+    }),
+  );
+}
+
+/**
+ * Quantidade sempre na medida caseira quando o alimento tem uma (decisão 67): "2 unidades", "1½ concha média",
+ * ou "1,3 unidade (65 g)" quando a porção não cai numa meia medida. Sem medida, em gramas.
+ */
+function quantidadeTexto(i, medidas) {
+  const m = i.tacoId ? medidas[String(i.tacoId)] : null;
+  if (m && i.quantidade) {
+    const q = i.quantidade / m.gramas;
+    const nome = q > 1 ? m.plural : m.singular;
+    if (Math.abs(q * 2 - Math.round(q * 2)) < 1e-9) {
+      const inteiro = Math.floor(q);
+      const meio = q - inteiro >= 0.5;
+      return `${inteiro === 0 ? "½" : `${inteiro}${meio ? "½" : ""}`} ${nome}`;
+    }
+    return `${nf(q, 1)} ${nome} (${nf(i.quantidade)} g)`;
+  }
+  return i.quantidade ? `${nf(i.quantidade)} ${i.unidade ?? "g"}` : "";
+}
+
+/** Texto neutro dos avisos de uma refeição que ficou longe das opções da dieta (decisão 77). Os números vêm do servidor. */
+function textoAvisosRefeicao(c) {
+  const partes = [];
+  if (c.avisos.includes("muito_acima")) partes.push(`Esta refeição ficou bem acima das opções da sua dieta (que vão até ${nf(c.maiorKcal)} kcal). As próximas refeições diminuem para compensar.`);
+  if (c.avisos.includes("muito_abaixo")) partes.push(`Esta refeição ficou bem abaixo das opções da sua dieta (a partir de ${nf(c.menorKcal)} kcal). As próximas refeições aumentam para compensar.`);
+  if (c.avisos.includes("pouca_proteina")) partes.push(`Tem pouca proteína perto das opções da dieta (a de menos proteína tem ${nf(c.menorProteinaG)} g).`);
+  return partes.join(" ");
+}
+
+/** Converte gramas para a medida caseira do alimento (no passo dela, mínimo um passo), ou mantém em gramas. */
+function valorNaMedida(gramas, m) {
+  if (!m) return Math.round(gramas);
+  return Math.max(Math.round(gramas / m.gramas / m.passo) * m.passo, m.passo);
+}
+
+/**
+ * Editor de uma refeição comida (decisões 63 e 77): quantidades em medidas caseiras (ou gramas), trocar um alimento
+ * por outro da TACO (ovo cozido por ovo frito), tirar e acrescentar. A prévia (calorias, proteína e aviso quando fica
+ * longe das opções da dieta) é calculada no servidor.
+ */
+function editorRefeicao(caixa, base, medidas, salvar, previa = null) {
+  const itens = base
+    .filter((i) => i.tacoId)
+    .map((i) => {
+      // Decisão 67: sempre na medida caseira, mesmo quando a porção salva não cai numa meia medida.
+      const m = medidas[String(i.tacoId)];
+      return { tacoId: i.tacoId, nome: i.alimento, medida: m ?? null, valor: m ? Math.round((i.quantidade / m.gramas) * 100) / 100 : i.quantidade };
+    });
+  const lista = () =>
+    itens
+      .map((i) => ({ i, v: numero(i.valor) }))
+      .filter(({ v }) => v > 0)
+      .map(({ i, v }) => ({ tacoId: i.tacoId, quantidade: i.medida ? v * i.medida.gramas : v, apelido: i.nome }));
+  let trocando = null;
+  const atualizarPrevia = aoParar(async () => {
+    const alvo = caixa.querySelector(".previa-refeicao");
+    if (!previa || !alvo) return;
+    const l = lista();
+    if (l.length === 0) {
+      alvo.innerHTML = "";
+      return;
+    }
+    try {
+      const r = await previa(l);
+      const c = r.comparacao;
+      alvo.innerHTML = html`
+        <p class="suave">Esta refeição: <strong>${nf(r.kcal)} kcal</strong> · ${nf(r.proteinaG)} g de proteína
+          <small>(opções da dieta: ${c.menorKcal === c.maiorKcal ? `${nf(c.maiorKcal)} kcal` : `${nf(c.menorKcal)} a ${nf(c.maiorKcal)} kcal`})</small></p>
+        ${c.avisos.length ? html`<p class="aviso atencao pequeno" role="status">${textoAvisosRefeicao(c)}</p>` : ""}`;
+    } catch {
+      alvo.innerHTML = "";
+    }
+  });
+  const desenhar = () => {
+    caixa.hidden = false;
+    caixa.innerHTML = html`
+      <ul class="editor-itens">
+        ${itens.map((i, n) => html`
+          <li>
+            ${trocando === n
+              ? html`<span class="com-busca-linha troca"><input type="text" value="${i.nome.split(/[ ,]/)[0]}" aria-label="Trocar ${i.nome} por" data-trocar-busca="${n}"></span>`
+              : html`<span class="nome-item">${i.nome}
+                  <button type="button" class="link pequeno" data-trocar="${n}" aria-label="Trocar ${i.nome} por outro alimento">Trocar</button></span>`}
+            <span class="porcao">
+              <input type="number" min="0" step="${i.medida ? i.medida.passo : 5}" inputmode="decimal" value="${i.valor}" data-n="${n}" aria-label="Quantidade de ${i.nome}">
+              <span class="medida">${i.medida ? `${Number(i.valor) > 1 ? i.medida.plural : i.medida.singular} (≈ ${nf((numero(i.valor) || 0) * i.medida.gramas)} g)` : "g"}</span>
+              <button type="button" class="tirar" data-tirar="${n}" aria-label="Tirar ${i.nome}" title="Tirar">✕</button>
+            </span>
+          </li>`)}
+      </ul>
+      <div class="com-busca-linha"><input type="text" placeholder="+ adicionar alimento (ex.: ovo cozido)" aria-label="Adicionar alimento" id="buscaNovo"></div>
+      <div class="previa-refeicao" aria-live="polite"></div>
+      <p class="aviso erro" role="alert" hidden></p>
+      <div class="acoes esquerda">
+        <button type="button" class="botao pequeno" id="salvarRefeicao">Salvar o que comi</button>
+        <button type="button" class="botao secundario pequeno" id="cancelarRefeicao">Cancelar</button>
+      </div>`;
+    caixa.querySelectorAll("input[data-n]").forEach((inp) =>
+      inp.addEventListener("input", () => {
+        itens[Number(inp.dataset.n)].valor = inp.value;
+        atualizarPrevia();
+      }),
+    );
+    caixa.querySelectorAll("[data-tirar]").forEach((b) =>
+      b.addEventListener("click", () => {
+        itens.splice(Number(b.dataset.tirar), 1);
+        trocando = null;
+        desenhar();
+      }),
+    );
+    caixa.querySelectorAll("[data-trocar]").forEach((b) =>
+      b.addEventListener("click", () => {
+        trocando = Number(b.dataset.trocar);
+        desenhar();
+      }),
+    );
+    const busca = caixa.querySelector("[data-trocar-busca]");
+    if (busca) {
+      const n = Number(busca.dataset.trocarBusca);
+      // Troca o alimento mantendo mais ou menos os mesmos gramas, convertidos para a medida do novo alimento.
+      ligarBuscaTaco(busca, (a) => {
+        const velho = itens[n];
+        const gramas = velho.medida ? (numero(velho.valor) || 0) * velho.medida.gramas : numero(velho.valor);
+        const m = medidas[String(a.id)] ?? null;
+        itens[n] = { tacoId: a.id, nome: a.nome, medida: m, valor: valorNaMedida(gramas > 0 ? gramas : 100, m) };
+        trocando = null;
+        desenhar();
+      });
+      busca.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          trocando = null;
+          desenhar();
+        }
+      });
+      busca.focus();
+      busca.select();
+      busca.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    ligarBuscaTaco(caixa.querySelector("#buscaNovo"), (a) => {
+      const m = medidas[String(a.id)];
+      itens.push({ tacoId: a.id, nome: a.nome, medida: m ?? null, valor: m ? 1 : 100 });
+      desenhar();
+    });
+    caixa.querySelector("#cancelarRefeicao").addEventListener("click", () => {
+      caixa.hidden = true;
+      caixa.innerHTML = "";
+    });
+    const botao = caixa.querySelector("#salvarRefeicao");
+    botao.addEventListener("click", async () => {
+      const l = lista();
+      const caixaErro = caixa.querySelector(".aviso.erro");
+      if (l.length === 0) return mostrarErro(caixaErro, new Error("Informe pelo menos um alimento com quantidade."));
+      botao.disabled = true;
+      try {
+        await salvar(l);
+      } catch (e) {
+        mostrarErro(caixaErro, e);
+        botao.disabled = false;
+      }
+    });
+    atualizarPrevia();
+  };
+  desenhar();
+}
+
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+/** "2026-11-24" → "24 de novembro" */
+const dataExtenso = (iso) => `${Number(iso.slice(8, 10))} de ${MESES[Number(iso.slice(5, 7)) - 1]}`;
+
+/** Mini gráfico do peso dos últimos 30 dias (decisão 60). Só desenha; os pontos vêm do servidor. */
+function graficoPeso(pesos) {
+  if (!pesos || pesos.length < 2) return html`<p class="suave dica">Registre o peso por alguns dias para ver a linha.</p>`;
+  const kgs = pesos.map((x) => x.kg);
+  const min = Math.min(...kgs) - 0.5;
+  const max = Math.max(...kgs) + 0.5;
+  const pontos = pesos
+    .map((x, i) => `${((i / (pesos.length - 1)) * 200).toFixed(1)},${(56 - ((x.kg - min) / (max - min)) * 52).toFixed(1)}`)
+    .join(" ");
+  return html`<svg class="mini-grafico" viewBox="0 0 200 60" preserveAspectRatio="none" role="img"
+    aria-label="Peso de ${nf(kgs[0], 1)} a ${nf(kgs.at(-1), 1)} kg nos últimos dias"><polyline points="${pontos}"></polyline></svg>`;
+}

@@ -46,7 +46,7 @@ describe("servidor local (decisão 33)", () => {
     const r = await pedir("/");
     expect(r.status).toBe(200);
     expect(r.tipo).toContain("text/html");
-    expect(r.corpo).toContain("Lock IN");
+    expect(r.corpo).toContain("<title>lockin</title>");
     expect(r.corpo).toContain("não substitui a orientação");
   });
 
@@ -150,7 +150,8 @@ describe("busca de alimentos na TACO pela API", () => {
       const porcao = await (await fetch(`http://127.0.0.1:${p2}/api/alimentos/porcao`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: 3, quantidade: 150 }),
       })).json();
-      expect(porcao).toEqual({ id: 3, nome: "Arroz, tipo 1, cozido", quantidade: 150, unidade: "g", kcal: 192 });
+      expect(porcao).toMatchObject({ id: 3, nome: "Arroz, tipo 1, cozido", quantidade: 150, unidade: "g", kcal: 192 });
+      expect(porcao.macros.proteinaG).toBeCloseTo(2.5 * 1.5, 6); // decisão 56: macros da porção
     } finally {
       s.close();
     }

@@ -1,7 +1,8 @@
-// Lock IN: casca das telas. Cada tela é uma "rota" depois do # no endereço (ex.: #/cadastro/meta).
+// lockin: casca das telas. Cada tela é uma "rota" depois do # no endereço (ex.: #/cadastro/meta).
 // As telas não calculam nada: pedem os números ao servidor (/api/...), que usa o motor.
-import { telaCadastro } from "./cadastro.js";
+import { telaCadastro, telaPlano } from "./cadastro.js";
 import { telaDia, telaPainel } from "./dia.js";
+import { telaPerfil } from "./perfil.js";
 import { telaResumos } from "./resumos.js";
 import { api, html } from "./ui.js";
 
@@ -20,11 +21,11 @@ const telas = {
       const comecou = estado.etapaCadastro !== "corpo";
       conteudo.innerHTML = html`
         <section class="cartao">
-          <h1>Bem-vindo ao Lock IN</h1>
-          <p>O Lock IN calcula quanto você gasta por dia, quanto precisa comer para chegar à sua meta
+          <h1>Bem-vindo ao lockin</h1>
+          <p>O lockin calcula quanto você gasta por dia, quanto precisa comer para chegar à sua meta
           e se o ritmo é seguro. Para isso, primeiro ele precisa conhecer você.</p>
-          <p class="suave">O cadastro tem etapas curtas: corpo, saúde, meta, rotina, treinos, alimentação
-          e preferências. O progresso fica salvo, então dá para parar e continuar depois.</p>
+          <p class="suave">O cadastro tem etapas curtas: corpo, saúde, objetivo, rotina, treinos, alimentação
+          e revisão. O progresso fica salvo, então dá para parar e continuar depois.</p>
           <a class="botao" href="#/cadastro">${comecou ? "Continuar o cadastro" : "Começar o cadastro"}</a>
         </section>`;
       return;
@@ -34,7 +35,11 @@ const telas = {
   "/dia": (data) => telaDia(conteudo, data, irPara),
   "/cadastro": (resto) => telaCadastro(conteudo, resto, irPara),
   "/resumos": (resto) => telaResumos(conteudo, resto),
-  "/ajustes": () => (conteudo.innerHTML = html`<section class="cartao"><h1>Ajustes</h1><p class="suave">Em construção.</p></section>`),
+  // Decisão 61: depois do cadastro, a dieta e o treino ficam nas suas próprias páginas, para ver e mudar.
+  "/dieta": () => telaPlano(conteudo, "alimentacao"),
+  "/treino": () => telaPlano(conteudo, "treinos"),
+  // Decisões 68 e 69: dados da pessoa e mudar a meta depois do cadastro.
+  "/perfil": () => telaPerfil(conteudo),
 };
 
 /** "#/cadastro/meta" → { rota: "/cadastro", resto: "meta" } */

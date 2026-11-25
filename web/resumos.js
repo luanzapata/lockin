@@ -18,12 +18,28 @@ const mesMais = (mes, n) => {
 const diaSemana = (iso) => DIAS_SEMANA[(new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7];
 const nomeMes = (mes) => `${MESES[Number(mes.slice(5)) - 1]} de ${mes.slice(0, 4)}`;
 
-function textoSaldo(saldo) {
-  if (saldo === null || saldo === undefined) return "—";
-  const v = Math.round(saldo);
-  if (v === 0) return "no plano";
-  return v > 0 ? `adiantou ${nf(v)} kcal` : `atrasou ${nf(-v)} kcal`;
+/**
+ * Resultado do dia em palavras (decisão 79): "déficit de 402 kcal" quando comeu menos do que gastou,
+ * "superávit de 120 kcal" quando comeu mais. O número vem do servidor.
+ */
+function textoDeficit(v) {
+  if (v === null || v === undefined) return "—";
+  const r = Math.round(v);
+  if (r === 0) return "nem déficit nem superávit";
+  return r > 0 ? `déficit de ${nf(r)} kcal` : `superávit de ${nf(-r)} kcal`;
 }
+
+/** Explicação do déficit e do superávit, mostrada nos resumos (decisões 78 e 79). */
+const EXPLICA_SALDO = html`<details class="explica">
+  <summary>O que é déficit e superávit?</summary>
+  <ul>
+    <li><strong>Déficit</strong>: você comeu menos do que o corpo gastou. É o que faz o peso descer.</li>
+    <li><strong>Superávit</strong>: você comeu mais do que o corpo gastou.</li>
+  </ul>
+  <p>O <strong>planejado</strong> é o déficit por dia que leva ao peso-alvo na data escolhida. Quando o déficit fica
+    abaixo do planejado, a chegada fica um pouco mais longe; acima, um pouco mais perto. Embaixo aparece quantos dias
+    isso muda na data. O gasto é uma estimativa.</p>
+</details>`;
 
 /** Impacto na data em palavras neutras (SPEC 6.5 e 6.7). */
 function textoImpacto(dias) {
@@ -36,7 +52,9 @@ function textoImpacto(dias) {
 const pct = (a, b) => (b ? `${nf((a / b) * 100)}%` : "—");
 
 export async function telaResumos(alvo, resto) {
-  const [tipo = "semana", ref = ""] = resto.split("/");
+  const [tipoBruto, ref = ""] = resto.split("/");
+  // "#/resumos" (pelo menu) vem sem o tipo: mostra a semana e marca a aba dela.
+  const tipo = tipoBruto || "semana";
   const abas = html`
     <div class="abas" role="tablist">
       <a role="tab" class="aba" href="#/resumos/dia" aria-selected="${tipo === "dia"}">Dia</a>
@@ -76,15 +94,15 @@ async function telaDiario(alvo, abas, data) {
         · semáforo da semana: <span class="ponto ${r.semaforo}" aria-hidden="true"></span> ${s.titulo}</p>
 
       ${r.emAndamento ? html`<p class="aviso info">O dia ainda está em andamento. Os números aparecem quando você registrar algo ou quando o dia acabar.</p>` : ""}
-      ${r.status === "pendente" ? html`<p class="aviso atencao">Algo mudou e falta detalhar. Até lá, o dia fica fora do saldo. <a href="#/dia/${r.data}">Detalhar</a></p>` : ""}
+      ${r.status === "pendente" ? html`<p class="aviso atencao">Algo mudou e falta detalhar. Até lá, o dia fica fora da conta. <a href="#/dia/${r.data}">Detalhar</a></p>` : ""}
 
       ${n ? html`
         <dl class="numeros">
           <div><dt>Comeu</dt><dd>${nf(n.ingestao)} kcal</dd><small>meta do dia: ${nf(r.metaCalorica)} kcal</small></div>
           <div><dt>Gastou (estimado)</dt><dd>${nf(n.gastoTotal)} kcal</dd><small>${nf(n.gastoSemDigestao)} kcal + digestão</small></div>
-          <div><dt>Déficit realizado</dt><dd>${nf(n.deficitRealizado)} kcal</dd><small>planejado: ${nf(n.deficitPlanejado)} kcal</small></div>
-          <div><dt>Saldo do dia</dt><dd>${textoSaldo(n.saldo)}</dd><small>${textoImpacto(n.impactoDias)}</small></div>
-        </dl>` : ""}
+          <div><dt>Resultado do dia</dt><dd>${textoDeficit(n.deficitFeito)}</dd><small>planejado: déficit de ${nf(n.deficitPlanejado)} kcal · ${textoImpacto(n.impactoDias)}</small></div>
+        </dl>
+        ${EXPLICA_SALDO}` : ""}
 
       <h2>Treino</h2>
       <dl class="numeros compacto">
@@ -113,10 +131,11 @@ async function telaSemanal(alvo, abas, data) {
       <dl class="numeros">
         <div><dt>Meta da semana</dt><dd>${r.metaBatida === null ? "—" : r.metaBatida ? "Batida" : "Não batida"}</dd>
           <small>${r.metaBatida === null ? "nenhum dia fechado ainda" : "déficit realizado vs planejado"}</small></div>
-        <div><dt>Saldo da semana</dt><dd>${textoSaldo(r.saldo)}</dd><small>${textoImpacto(r.impactoDias)}</small></div>
+        <div><dt>Resultado da semana</dt><dd>${textoDeficit(r.deficitDoPeriodo?.feito)}</dd><small>${r.deficitDoPeriodo ? `planejado: déficit de ${nf(r.deficitDoPeriodo.planejado)} kcal · ${textoImpacto(r.impactoDias)}` : "nenhum dia fechado ainda"}</small></div>
         <div><dt>Comeu em média</dt><dd>${r.medias.ingestao === null ? "—" : `${nf(r.medias.ingestao)} kcal`}</dd><small>meta: ${nf(r.metaCalorica)} kcal/dia</small></div>
         <div><dt>Gasto médio</dt><dd>${r.medias.gastoSemDigestao === null ? "—" : `${nf(r.medias.gastoSemDigestao)} kcal`}</dd><small>sem a digestão</small></div>
       </dl>
+      ${EXPLICA_SALDO}
 
       <h2>Treinos</h2>
       <dl class="numeros compacto">
@@ -133,7 +152,7 @@ async function telaSemanal(alvo, abas, data) {
         ${r.dias.map((d) => html`<li>
           <a href="#/resumos/dia/${d.data}"><strong>${diaSemana(d.data)}, ${dataBr(d.data).slice(0, 5)}</strong></a>
           <span class="etiqueta ${d.status === "pendente" ? "atencao" : d.status === "presumido" ? "" : "ok"}">${d.semDetalhes ? "Sem detalhes" : STATUS[d.status]}</span>
-          <span class="saldo">${d.status === "pendente" ? "fora do saldo" : textoSaldo(d.saldo)}</span>
+          <span class="saldo">${d.status === "pendente" ? "fora da conta" : textoDeficit(d.deficitFeito)}</span>
         </li>`)}
       </ul>` : html`<p class="suave">Nenhum dia fechado nesta semana ainda.</p>`}
       <p class="suave">Registrados: ${a.registrados} de ${a.dias} dias (${pct(a.registrados, a.dias)}) · presumidos: ${a.presumidos}${a.pendentes ? ` · sem detalhes ou pendentes: ${a.pendentes}` : ""}</p>
@@ -164,15 +183,16 @@ async function telaMensal(alvo, abas, mes) {
           <small>${ritmo ? `${nf(Math.abs(ritmo.percentualPorSemana), 2)}% do peso por semana` : "precisa de mais registros de peso"}</small></div>
         <div><dt>Projeção de chegada</dt><dd>${proj.tipo === "data" ? dataBr(proj.data) : proj.tipo === "atingida" ? "Atingida" : "—"}</dd>
           <small>${proj.tipo === "sem_queda" ? "o peso não está caindo no ritmo atual" : proj.tipo === "dados_insuficientes" ? "dados insuficientes" : `meta: ${nf(r.pesoAlvoKg, 1)} kg`}</small></div>
-        <div><dt>Saldo do mês</dt><dd>${textoSaldo(r.saldo)}</dd><small>${textoImpacto(r.impactoDias)}</small></div>
+        <div><dt>Resultado do mês</dt><dd>${textoDeficit(r.deficitDoPeriodo?.feito)}</dd><small>${r.deficitDoPeriodo ? `planejado: déficit de ${nf(r.deficitDoPeriodo.planejado)} kcal · ${textoImpacto(r.impactoDias)}` : "nenhum dia fechado ainda"}</small></div>
       </dl>
+      ${EXPLICA_SALDO}
 
       <h2>Aderência</h2>
       <dl class="numeros compacto">
         <div><dt>Dias registrados</dt><dd>${a.registrados} de ${a.dias}</dd><small>${pct(a.registrados, a.dias)} com check-in ou detalhes</small></div>
         <div><dt>No plano ou melhor</dt><dd>${a.noPlanoOuMelhor} de ${a.contabilizados}</dd><small>dias que alcançaram o déficit planejado</small></div>
         <div><dt>Presumidos</dt><dd>${a.presumidos}</dd><small>sem nenhum registro</small></div>
-        <div><dt>Sem detalhes</dt><dd>${a.pendentes}</dd><small>fora do saldo</small></div>
+        <div><dt>Sem detalhes</dt><dd>${a.pendentes}</dd><small>fora da conta</small></div>
       </dl>
 
       <h2>Escolhas do mês</h2>

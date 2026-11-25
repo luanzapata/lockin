@@ -11,7 +11,7 @@ export async function api(caminho, opcoes = {}) {
       body: opcoes.body === undefined ? undefined : JSON.stringify(opcoes.body),
     });
   } catch {
-    throw new Error("Não foi possível falar com o app. A janela do Lock IN está aberta?");
+    throw new Error("Não foi possível falar com o app. A janela do lockin está aberta?");
   }
   const corpo = await r.json().catch(() => ({}));
   if (!r.ok) {

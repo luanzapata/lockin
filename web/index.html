@@ -3,30 +3,52 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lock IN</title>
+  <title>lockin</title>
   <link rel="icon" href="icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="estilo.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <header class="topo">
+  <aside class="lateral">
     <a class="marca" href="#/">
-      <img src="icone.svg" alt="" width="28" height="28">
-      <span>Lock IN</span>
+      <img src="icone.svg" alt="" width="34" height="34">
+      <svg class="marca-nome" role="img" aria-label="lockin" viewBox="0 0 130 44" fill="none" stroke="currentColor" stroke-width="7">
+        <path d="M3.5 4v36"/>
+        <circle cx="25" cy="28" r="8.5"/>
+        <path d="M60.5 22.5a8.5 8.5 0 1 0 0 11"/>
+        <path d="M73.5 4v36M74 30l12.5-14M79.5 25.5 88 40"/>
+        <path d="M97 16v24"/>
+        <circle cx="97" cy="6.5" r="3.8" fill="currentColor" stroke="none"/>
+        <path d="M108.5 40V25.5a8 8 0 0 1 16 0V40"/>
+      </svg>
     </a>
     <nav class="menu" aria-label="Seções">
-      <a href="#/" data-rota="/">Painel</a>
-      <a href="#/resumos" data-rota="/resumos">Resumos</a>
-      <a href="#/ajustes" data-rota="/ajustes">Ajustes</a>
+      <a href="#/" data-rota="/">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span>Hoje</span>
+      </a>
+      <a href="#/dieta" data-rota="/dieta">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14" cy="12" r="7"/><circle cx="14" cy="12" r="3"/><path d="M3 3v5a2 2 0 0 0 2 2M5 3v18M7 3v5a2 2 0 0 1-2 2"/></svg>
+        <span>Dieta</span>
+      </a>
+      <a href="#/treino" data-rota="/treino">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg>
+        <span>Treino</span>
+      </a>
+      <a href="#/resumos" data-rota="/resumos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V5M19 20v-5M3 20h18"/></svg>
+        <span>Resumos</span>
+      </a>
+      <a href="#/perfil" data-rota="/perfil">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <span>Perfil</span>
+      </a>
     </nav>
-  </header>
+    <p class="lateral-nota">O lockin faz estimativas e não substitui a orientação de um nutricionista, médico ou educador físico.</p>
+  </aside>
 
   <main id="conteudo" class="conteudo" aria-live="polite">
     <p class="carregando">Carregando…</p>
   </main>
-
-  <footer class="rodape">
-    O Lock IN faz estimativas e não substitui a orientação de um nutricionista, médico ou educador físico.
-  </footer>
 </body>
 </html>

@@ -3,11 +3,11 @@
 import {
   api, aoParar, cap, dataBr, DIAS_CURTOS, DIAS_SEMANA, html, MOTIVOS_SEMAFORO, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO,
 } from "./ui.js";
-import { kcalDaPorcao, ligarBuscaTaco, tacoInstalada } from "./alimentos.js";
+import { kcalDaPorcao, ligarBuscaTaco, porcaoDaTaco, tacoInstalada } from "./alimentos.js";
 
 const ROTULOS = {
   corpo: "Corpo", triagem: "Saúde", meta: "Meta", rotina: "Rotina", treinos: "Treinos",
-  alimentacao: "Alimentação", preferencias: "Preferências", revisao: "Revisão",
+  alimentacao: "Alimentação", revisao: "Revisão",
 };
 const ORDEM = Object.keys(ROTULOS);
 
@@ -172,7 +172,7 @@ const ETAPAS = {
         const caixa = cartao.querySelector("#bloqueio");
         caixa.hidden = false;
         caixa.innerHTML = html`
-          <strong>O Lock IN não vai gerar um plano de perda de peso neste caso.</strong>
+          <strong>O lockin não vai gerar um plano de perda de peso neste caso.</strong>
           <p>Motivo: ${r.motivos.map((m) => motivos[m] ?? m).join("; ")}.</p>
           <p>Nessa situação, perder peso precisa de acompanhamento de um médico ou nutricionista.
           Se alguma resposta estiver errada, é só corrigir e continuar.</p>`;
@@ -180,160 +180,100 @@ const ETAPAS = {
     });
   },
 
-  // ---------- 3. Meta (SPEC 3.2; prévia pelas decisões 25 e 32) ----------
+  // ---------- 3. Objetivo e meta (SPEC 3.2, decisões 25, 32 e 47) ----------
   meta(cartao, estado, avancar) {
-    const m = estado.rascunhoMeta ?? estado.metaAtiva;
-    const pesoAtual = estado.pesoTendencia?.kg;
-    cartao.innerHTML = html`
-      <h1>Sua meta</h1>
-      <p class="suave">Peso atual considerado: <strong>${nf(pesoAtual, 1)} kg</strong>.
-      O semáforo mostra se a meta é segura enquanto você ajusta.</p>
-      <form id="f" novalidate>
-        <label class="campo curto">Peso-alvo (kg)
-          <input type="number" name="alvo" inputmode="decimal" min="1" step="0.1" value="${m?.pesoAlvoKg ?? ""}" required>
-        </label>
-        <fieldset class="campo">
-          <legend>Como você quer definir a meta?</legend>
-          <div class="opcoes">
-            <label><input type="radio" name="modo" value="data" ${m?.modo !== "ritmo" ? "checked" : ""}> Chegar até uma data</label>
-            <label><input type="radio" name="modo" value="ritmo" ${m?.modo === "ritmo" ? "checked" : ""}> Perder num ritmo por semana</label>
-          </div>
-        </fieldset>
-        <label class="campo curto" id="campoData">Data-alvo
-          <input type="date" name="data" min="${estado.hoje}" value="${m?.modo === "data" ? m.dataAlvo : ""}">
-        </label>
-        <div class="grade" id="campoRitmo">
-          <label class="campo">Ritmo por semana
-            <input type="number" name="ritmo" inputmode="decimal" min="0" step="0.05" value="${m?.modo === "ritmo" ? m.ritmo.valor : ""}">
-          </label>
-          <label class="campo">Unidade
-            <select name="unidade">
-              <option value="percentual" ${m?.modo === "ritmo" && m.ritmo.unidade === "percentual" ? "selected" : ""}>% do peso</option>
-              <option value="kg" ${m?.modo === "ritmo" && m.ritmo.unidade === "kg" ? "selected" : ""}>kg</option>
-            </select>
-          </label>
-        </div>
-        <div id="previa" class="previa" aria-live="polite"></div>
-        ${erroBox}
-        <div class="acoes"><button class="botao" type="submit">Continuar</button></div>
-      </form>`;
-    const f = cartao.querySelector("#f");
-    const caixa = cartao.querySelector("#previa");
-
-    const ler = () => {
-      const alvo = numero(f.alvo.value);
-      if (!alvo) return null;
-      if (f.modo.value === "data") return f.data.value ? { pesoAlvoKg: alvo, modo: "data", dataAlvo: f.data.value } : null;
-      const valor = numero(f.ritmo.value);
-      return valor ? { pesoAlvoKg: alvo, modo: "ritmo", ritmo: { unidade: f.unidade.value, valor } } : null;
+    const atual = estado.rascunhoMeta ?? estado.metaAtiva;
+    const ir = (tela, objetivo) => {
+      if (tela === "ajuda") return ajudaObjetivo(cartao, estado, ir);
+      if (tela === "detalhes") return detalhesObjetivo(cartao, estado, avancar, objetivo, ir);
+      escolherObjetivo(cartao, estado, ir);
     };
-
-    const mostrarCampos = () => {
-      cartao.querySelector("#campoData").hidden = f.modo.value !== "data";
-      cartao.querySelector("#campoRitmo").hidden = f.modo.value !== "ritmo";
-    };
-
-    const usarData = (data) => {
-      f.modo.value = "data";
-      f.data.value = data;
-      mostrarCampos();
-      atualizar();
-    };
-
-    const desenharPrevia = (p) => {
-      caixa.innerHTML = previaHtml(p, estado.hoje);
-      caixa.querySelectorAll("[data-usar]").forEach((b) => b.addEventListener("click", () => usarData(b.dataset.usar)));
-    };
-
-    const atualizar = aoParar(async () => {
-      const def = ler();
-      if (!def) {
-        caixa.innerHTML = html`<p class="suave">Preencha o peso-alvo e a ${f.modo.value === "data" ? "data" : "velocidade"} para ver o semáforo.</p>`;
-        return;
-      }
-      try {
-        desenharPrevia(await api("cadastro/meta/previa", { body: def }));
-      } catch (e) {
-        caixa.innerHTML = html`<div class="aviso erro">${mensagemMeta(e)}</div>`;
-      }
-    });
-
-    f.addEventListener("input", atualizar);
-    f.addEventListener("change", () => {
-      mostrarCampos();
-      atualizar();
-    });
-    mostrarCampos();
-    atualizar();
-
-    f.addEventListener("submit", (ev) => {
-      ev.preventDefault();
-      enviando(cartao, f.querySelector("[type=submit]"), async () => {
-        const def = ler();
-        if (!def) throw new Error("Preencha o peso-alvo e a data ou o ritmo.");
-        try {
-          await api("cadastro/meta", { body: def });
-        } catch (e) {
-          if (e.codigo === "META_INSEGURA" && e.detalhes?.sugestao) {
-            desenharPrevia({ ...(await api("cadastro/meta/previa", { body: def })) });
-          }
-          throw new Error(mensagemMeta(e));
-        }
-        avancar();
-      });
-    });
+    if (atual) ir("detalhes", objetivoDe(atual));
+    else ir("escolher");
   },
 
-  // ---------- 4. Rotina de 24 h (SPEC 3.3) ----------
+  // ---------- 4. Rotina por perguntas (SPEC 3.3, decisões 50 e 58) ----------
   rotina(cartao, estado, avancar) {
-    const catalogo = estado.catalogo.rotina;
-    const total = estado.limites.minutosDoDia;
+    const pr = estado.perguntasRotina;
+    const salvas = pr.respostas ?? {};
     const tipos = estado.rotina.dias.every((t) => t) ? [...estado.rotina.dias] : ["util", "util", "util", "util", "util", "folga", "folga"];
-    const blocos = {};
-    for (const t of ["util", "folga"]) {
-      blocos[t] = Object.fromEntries(catalogo.map((c) => [c.codigo, 0]));
-      for (const b of estado.rotina[t]) blocos[t][b.codigo] = b.minutos;
-    }
-    let aba = "util";
+    const vazio = { sonoHoras: "", trabalho: undefined, trabalhoHoras: "", deslocamento: "", deslocamentoMinutos: "", tarefasMinutos: 0 };
+    const r = { util: { ...vazio, ...salvas.util }, folga: { ...vazio, ...salvas.folga } };
+    if (salvas.util && salvas.util.trabalho === null) r.util.trabalho = "";
     const usados = () => ["util", "folga"].filter((t) => tipos.includes(t));
+    const TAREFAS = [0, 30, 60, 90, 120, 180];
+    // Decisão 58: quem trabalha dirigindo já passa o deslocamento no trabalho; quem não trabalha fora não se desloca.
+    const DIRIGINDO = "16010";
+    const temDeslocamento = () => r.util.trabalho && r.util.trabalho !== DIRIGINDO;
+
+    const sono = (t) => html`
+      <label class="campo">Horas de sono
+        <input type="number" min="1" max="16" step="0.5" inputmode="decimal" data-t="${t}" data-c="sonoHoras" value="${r[t].sonoHoras}" placeholder="ex.: 7">
+      </label>`;
+    const tarefas = (t) => html`
+      <label class="campo">Tarefas de casa, compras ou passeios a pé
+        <select data-t="${t}" data-c="tarefasMinutos">
+          ${TAREFAS.map((m) => html`<option value="${m}" ${Number(r[t].tarefasMinutos) === m ? "selected" : ""}>${m === 0 ? "Quase nada" : m < 60 ? `${m} min por dia` : `${nf(m / 60, m % 60 ? 1 : 0)} h por dia`}</option>`)}
+        </select>
+      </label>`;
 
     const desenhar = () => {
-      if (!usados().includes(aba)) aba = usados()[0];
-      const soma = Object.values(blocos[aba]).reduce((s, m) => s + m, 0);
       cartao.innerHTML = html`
-        <h1>Sua rotina de 24 horas</h1>
-        <p class="suave">Diga como você passa um dia típico. Isso define quanto você gasta fora do treino.</p>
+        <h1>Sua rotina</h1>
+        <p class="suave">O que mais muda o seu gasto fora do treino é o tipo de trabalho e quanto tempo você passa nele.
+          Responda pensando num dia típico; o resto do dia conta como descanso.</p>
 
-        <h2>Quais dias são de trabalho e quais são de folga?</h2>
-        <div class="dias" role="group" aria-label="Tipo de cada dia">
-          ${DIAS_SEMANA.map((d, i) => html`
-            <button type="button" class="dia ${tipos[i]}" data-dia="${i}" aria-label="${d}: ${NOME_TIPO[tipos[i]]}">
-              <span>${DIAS_CURTOS[i]}</span><small>${tipos[i] === "util" ? "Útil" : "Folga"}</small>
-            </button>`)}
-        </div>
-        <p class="suave dica">Clique num dia para trocar entre útil e folga.</p>
+        <section class="bloco">
+          <h2>Quais dias você trabalha?</h2>
+          <div class="dias" role="group" aria-label="Tipo de cada dia">
+            ${DIAS_SEMANA.map((d, i) => html`
+              <button type="button" class="dia ${tipos[i]}" data-dia="${i}" aria-label="${d}: ${NOME_TIPO[tipos[i]]}">
+                <span>${DIAS_CURTOS[i]}</span><small>${tipos[i] === "util" ? "Trabalho" : "Folga"}</small>
+              </button>`)}
+          </div>
+          <p class="suave dica">Toque num dia para trocar entre trabalho e folga.</p>
+        </section>
 
-        <div class="abas" role="tablist">
-          ${usados().map((t) => html`<button type="button" role="tab" class="aba" data-aba="${t}" aria-selected="${t === aba}">${cap(NOME_TIPO[t])}</button>`)}
-        </div>
-        <p class="suave dica">O tempo dos treinos é descontado de <strong>"Sentado, descanso ou TV"</strong>.
-        Deixe ali pelo menos o tempo dos seus treinos desse tipo de dia.</p>
-        ${aba === "folga" && usados().includes("util") ? html`<button type="button" class="botao secundario pequeno" id="copiar">Copiar do dia útil</button>` : ""}
-        <table class="tabela rotina">
-          <thead><tr><th>Atividade</th><th>Horas</th><th>Minutos</th></tr></thead>
-          <tbody>
-            ${catalogo.map((c) => html`
-              <tr>
-                <td>${c.nome}</td>
-                <td><input type="number" min="0" max="24" step="1" inputmode="numeric" data-cod="${c.codigo}" data-parte="h" value="${Math.floor(blocos[aba][c.codigo] / 60) || ""}" aria-label="${c.nome}, horas"></td>
-                <td><input type="number" min="0" max="59" step="5" inputmode="numeric" data-cod="${c.codigo}" data-parte="m" value="${blocos[aba][c.codigo] % 60 || ""}" aria-label="${c.nome}, minutos"></td>
-              </tr>`)}
-          </tbody>
-        </table>
-        <p id="soma" class="soma"></p>
+        ${usados().includes("util") ? html`
+          <section class="bloco">
+            <h2>Seu trabalho</h2>
+            <p class="suave dica">Escolha o que mais se parece com o seu dia de trabalho.</p>
+            <div class="lista-escolha">
+              ${pr.trabalhos.map((x) => html`<label><input type="radio" name="trabalho" value="${x.codigo}" ${r.util.trabalho === x.codigo ? "checked" : ""}><span>${x.nome}</span></label>`)}
+              <label><input type="radio" name="trabalho" value="" ${r.util.trabalho === "" ? "checked" : ""}><span>Não trabalho nem estudo fora de casa</span></label>
+            </div>
+            ${r.util.trabalho ? html`
+              <label class="campo curto">Quantas horas por dia?
+                <input type="number" min="0" max="16" step="0.5" inputmode="decimal" data-t="util" data-c="trabalhoHoras" value="${r.util.trabalhoHoras}" placeholder="ex.: 8">
+              </label>` : ""}
+          </section>
+
+          ${temDeslocamento() ? html`
+            <section class="bloco">
+              <h2>Ida e volta do trabalho</h2>
+              <div class="lista-escolha linha">
+                ${pr.deslocamentos.map((x) => html`<label><input type="radio" name="deslocamento" value="${x.codigo}" ${r.util.deslocamento === x.codigo ? "checked" : ""}><span>${x.nome}</span></label>`)}
+                <label><input type="radio" name="deslocamento" value="" ${!r.util.deslocamento ? "checked" : ""}><span>Trabalho perto ou em casa</span></label>
+              </div>
+              ${r.util.deslocamento ? html`
+                <label class="campo curto">Quanto tempo, somando ida e volta? (minutos)
+                  <input type="number" min="0" max="600" step="5" inputmode="numeric" data-t="util" data-c="deslocamentoMinutos" value="${r.util.deslocamentoMinutos}" placeholder="ex.: 60">
+                </label>` : ""}
+            </section>` : ""}
+
+          <section class="bloco">
+            <h2>${usados().includes("folga") ? "Sono e casa num dia de trabalho" : "Sono e casa"}</h2>
+            <div class="grade">${sono("util")}${tarefas("util")}</div>
+          </section>` : ""}
+
+        ${usados().includes("folga") ? html`
+          <section class="bloco">
+            <h2>Num dia de folga</h2>
+            <div class="grade">${sono("folga")}${tarefas("folga")}</div>
+          </section>` : ""}
+
         ${erroBox}
         <div class="acoes"><button class="botao" id="continuar" type="button">Continuar</button></div>`;
-      mostrarSoma(soma);
 
       cartao.querySelectorAll("[data-dia]").forEach((b) =>
         b.addEventListener("click", () => {
@@ -342,245 +282,104 @@ const ETAPAS = {
           desenhar();
         }),
       );
-      cartao.querySelectorAll("[data-aba]").forEach((b) => b.addEventListener("click", () => ((aba = b.dataset.aba), desenhar())));
-      cartao.querySelector("#copiar")?.addEventListener("click", () => ((blocos.folga = { ...blocos.util }), desenhar()));
-      cartao.querySelectorAll("input[data-cod]").forEach((inp) =>
-        inp.addEventListener("input", () => {
-          const linha = cartao.querySelectorAll(`input[data-cod="${inp.dataset.cod}"]`);
-          const h = numero(linha[0].value) || 0;
-          const m = numero(linha[1].value) || 0;
-          blocos[aba][inp.dataset.cod] = Math.max(0, Math.round(h * 60 + m));
-          mostrarSoma(Object.values(blocos[aba]).reduce((s, x) => s + x, 0));
+      cartao.querySelectorAll("[data-c]").forEach((inp) => inp.addEventListener("input", () => (r[inp.dataset.t][inp.dataset.c] = inp.value)));
+      cartao.querySelectorAll("[name=trabalho]").forEach((x) =>
+        x.addEventListener("change", () => {
+          r.util.trabalho = x.value;
+          if (!temDeslocamento()) r.util.deslocamento = "";
+          redesenharNoLugar();
         }),
       );
+      cartao.querySelectorAll("[name=deslocamento]").forEach((x) =>
+        x.addEventListener("change", () => {
+          r.util.deslocamento = x.value;
+          redesenharNoLugar();
+        }),
+      );
+
       const botao = cartao.querySelector("#continuar");
       botao.addEventListener("click", () =>
         enviando(cartao, botao, async () => {
-          for (const t of usados()) {
-            const lista = Object.entries(blocos[t]).filter(([, m]) => m > 0).map(([codigo, minutos]) => ({ codigo, minutos }));
-            try {
-              await api("cadastro/rotina", { body: { tipo: t, blocos: lista } });
-            } catch (e) {
-              aba = t;
-              desenhar();
-              throw new Error(`${cap(NOME_TIPO[t])}: ${e.message}`);
-            }
-          }
-          await api("cadastro/dias", { body: { tipos } });
-          await api("cadastro/etapa", { body: { etapa: "rotina" } });
+          const dia = (t) => ({
+            sonoHoras: numero(r[t].sonoHoras),
+            trabalho: t === "util" && r.util.trabalho ? r.util.trabalho : null,
+            trabalhoHoras: numero(r[t].trabalhoHoras) ?? 0,
+            deslocamento: t === "util" && temDeslocamento() && r.util.deslocamento ? r.util.deslocamento : null,
+            deslocamentoMinutos: numero(r[t].deslocamentoMinutos) ?? 0,
+            tarefasMinutos: Number(r[t].tarefasMinutos) || 0,
+          });
+          if (usados().includes("util") && r.util.trabalho === undefined) throw new Error("Escolha com o que o seu trabalho se parece.");
+          if (usados().includes("util") && r.util.trabalho && !(numero(r.util.trabalhoHoras) > 0)) throw new Error("Informe quantas horas você trabalha.");
+          if (temDeslocamento() && r.util.deslocamento && !(numero(r.util.deslocamentoMinutos) > 0)) throw new Error("Informe o tempo de ida e volta.");
+          for (const t of usados()) if (!(numero(r[t].sonoHoras) > 0)) throw new Error(`Informe as horas de sono do ${NOME_TIPO[t]}.`);
+          await api("cadastro/rotina/perguntas", { body: { tipos, util: dia("util"), folga: dia("folga") } });
           avancar();
         }),
       );
     };
 
-    const mostrarSoma = (soma) => {
-      const el = cartao.querySelector("#soma");
-      const hm = (min) => `${Math.floor(Math.abs(min) / 60)} h ${Math.abs(min) % 60} min`;
-      const falta = total - soma;
-      el.className = "soma " + (falta === 0 ? "ok" : "pendente");
-      el.textContent =
-        falta === 0 ? `Total: 24 h. Fechou!` : falta > 0 ? `Total: ${hm(soma)}. Faltam ${hm(falta)}.` : `Total: ${hm(soma)}. Passou ${hm(falta)} das 24 h.`;
+    // Redesenha sem pular a página para o topo (ao escolher uma opção que mostra ou esconde perguntas).
+    const redesenharNoLugar = () => {
+      const y = window.scrollY;
+      desenhar();
+      window.scrollTo(0, y);
     };
 
     desenhar();
+    window.scrollTo(0, 0);
   },
 
-  // ---------- 5. Treinos (SPEC 3.4) ----------
-  treinos(cartao, estado, avancar) {
-    const grupos = estado.catalogo.grupos;
-    const porCodigo = Object.fromEntries(grupos.flatMap((g) => g.atividades.map((a) => [a.codigo, a])));
-    let codigoEscolhido = null;
-
-    cartao.innerHTML = html`
-      <h1>Seus treinos</h1>
-      <p class="suave">Cadastre os treinos que você já faz na semana. Se não treina, é só continuar.</p>
-      <div id="lista"></div>
-      <details class="novo" ${estado.treinos.length === 0 ? "open" : ""}>
-        <summary>Adicionar um treino</summary>
-        <form id="f" novalidate>
-          <div class="grade">
-            <label class="campo">Atividade
-              <select name="grupo">
-                <option value="">Escolha…</option>
-                ${grupos.map((g) => html`<option value="${g.grupo}">${g.grupo}</option>`)}
-              </select>
-            </label>
-            <label class="campo">Esforço: <strong id="esforcoValor">5</strong> de 10
-              <input type="range" name="esforco" min="1" max="10" step="1" value="5">
-              <small class="suave">1 = muito leve · 10 = o máximo que você aguenta</small>
-            </label>
-          </div>
-          <div id="variante"></div>
-          <fieldset class="campo">
-            <legend>Dias da semana</legend>
-            <div class="opcoes">
-              ${DIAS_CURTOS.map((d, i) => html`<label><input type="checkbox" name="dia" value="${i}"> ${d}</label>`)}
-            </div>
-          </fieldset>
-          <div class="grade">
-            <label class="campo">Duração (minutos)
-              <input type="number" name="minutos" min="1" step="5" inputmode="numeric" placeholder="ex.: 60">
-            </label>
-            <label class="campo">Grupo muscular (opcional)
-              <input type="text" name="grupoMuscular" maxlength="60" placeholder="ex.: pernas">
-            </label>
-          </div>
-          <label class="marcar"><input type="checkbox" name="aproximado"> Minha atividade não está na lista (escolhi a mais parecida)</label>
-          <label class="campo" id="campoReal" hidden>Qual atividade você pratica de verdade?
-            <input type="text" name="atividadeReal" maxlength="60" placeholder="ex.: beach tennis">
-            <small class="suave">O treino fica marcado como estimativa menos precisa, e o pedido é guardado para ampliar a lista.</small>
-          </label>
-          ${erroBox}
-          <div class="acoes"><button class="botao secundario" type="submit">Adicionar treino</button></div>
-        </form>
-      </details>
-      <div class="acoes"><button class="botao" id="continuar" type="button">Continuar</button></div>`;
-
-    const f = cartao.querySelector("#f");
-    const desenharLista = (treinos) => {
-      const lista = cartao.querySelector("#lista");
-      lista.innerHTML = treinos.length
-        ? html`<ul class="itens">${treinos.map((t) => html`
-            <li>
-              <div>
-                <strong>${porCodigo[t.codigo]?.nome ?? t.codigo}</strong>
-                ${t.aproximado ? html`<span class="etiqueta">estimativa menos precisa: ${t.atividadeReal}</span>` : ""}
-                <div class="suave">${t.minutos} min · esforço ${t.esforco} · ${t.diasDaSemana.map((d) => DIAS_CURTOS[d]).join(", ")}${t.grupoMuscular ? ` · ${t.grupoMuscular}` : ""}</div>
-              </div>
-              <button type="button" class="botao secundario pequeno" data-remover="${t.id}">Remover</button>
-            </li>`)}</ul>`
-        : html`<p class="suave">Nenhum treino cadastrado.</p>`;
-      lista.querySelectorAll("[data-remover]").forEach((b) =>
-        b.addEventListener("click", () =>
-          enviando(cartao, b, async () => {
-            await api("cadastro/treinos/remover", { body: { id: Number(b.dataset.remover) } });
-            desenharLista((await api("cadastro")).treinos);
-          }),
-        ),
-      );
-    };
-    desenharLista(estado.treinos);
-
-    const variante = cartao.querySelector("#variante");
-    const consultar = aoParar(async () => {
-      codigoEscolhido = null;
-      cartao.querySelector("#esforcoValor").textContent = f.esforco.value;
-      if (!f.grupo.value) return (variante.innerHTML = "");
-      try {
-        const r = await api("cadastro/variante", { body: { grupo: f.grupo.value, esforco: Number(f.esforco.value) } });
-        if (r.tipo === "automatica") {
-          codigoEscolhido = r.atividade.codigo;
-          variante.innerHTML = html`<p class="suave">Vai contar como: <strong>${r.atividade.nome}</strong></p>`;
-        } else {
-          const explicacao =
-            r.motivo === "sem_variante_para_esforco"
-              ? "Esta atividade não tem uma versão para esse esforço. Escolha a que mais se parece com o seu treino:"
-              : "Escolha a opção que descreve seu treino:";
-          variante.innerHTML = html`
-            <fieldset class="campo"><legend>${explicacao}</legend>
-              <div class="opcoes coluna">
-                ${r.opcoes.map((a) => html`<label><input type="radio" name="variante" value="${a.codigo}"> ${a.nome}</label>`)}
-              </div>
-            </fieldset>`;
-          variante.querySelectorAll("[name=variante]").forEach((x) => x.addEventListener("change", () => (codigoEscolhido = x.value)));
-        }
-      } catch (e) {
-        variante.innerHTML = html`<p class="aviso erro">${e.message}</p>`;
+  // ---------- 5. Treinos: já tenho minha ficha (SPEC 3.4) ou monte para mim (SPEC 3.8) ----------
+  async treinos(cartao, estado, avancar) {
+    const ir = async (modo, atual = estado) => {
+      const depoisDeSalvar = () => recarregar("salva");
+      if (modo === "manual") return treinosManual(cartao, atual, avancar, () => recarregar("inicio"));
+      if (modo === "perguntas") {
+        return perguntasTreino(cartao, atual, (ficha) => editorFicha(cartao, atual, fichaDaProposta(ficha), {
+          titulo: "Sua ficha de treino",
+          avisos: ficha.avisos.map((a) => textoAvisoTreino(a, atual.montadorTreino.divisoes)),
+          aoSalvar: depoisDeSalvar, voltar: () => ir("perguntas"),
+        }), () => recarregar("inicio"));
       }
-    }, 150);
-    f.grupo.addEventListener("change", consultar);
-    f.esforco.addEventListener("input", consultar);
-    f.aproximado.addEventListener("change", () => (cartao.querySelector("#campoReal").hidden = !f.aproximado.checked));
-
-    f.addEventListener("submit", (ev) => {
-      ev.preventDefault();
-      enviando(cartao, f.querySelector("[type=submit]"), async () => {
-        if (!f.grupo.value) throw new Error("Escolha a atividade.");
-        if (!codigoEscolhido) throw new Error("Escolha a opção que descreve seu treino.");
-        const dias = [...f.querySelectorAll("[name=dia]:checked")].map((x) => Number(x.value));
-        await api("cadastro/treinos", {
-          body: {
-            codigo: codigoEscolhido,
-            esforco: Number(f.esforco.value),
-            minutos: numero(f.minutos.value),
-            diasDaSemana: dias,
-            grupoMuscular: f.grupoMuscular.value,
-            aproximado: f.aproximado.checked,
-            atividadeReal: f.atividadeReal.value,
-          },
-        });
-        f.reset();
-        variante.innerHTML = "";
-        cartao.querySelector("#campoReal").hidden = true;
-        cartao.querySelector("#esforcoValor").textContent = "5";
-        desenharLista((await api("cadastro")).treinos);
-      });
-    });
-
-    const botao = cartao.querySelector("#continuar");
-    botao.addEventListener("click", () =>
-      enviando(cartao, botao, async () => {
-        await api("cadastro/etapa", { body: { etapa: "treinos" } });
-        avancar();
-      }),
-    );
+      if (modo === "propria") {
+        return escolherDivisao(cartao, atual, (ficha) => editorFicha(cartao, atual, ficha, { titulo: "Monte a sua ficha", aoSalvar: depoisDeSalvar, voltar: () => ir("propria") }), () => recarregar("inicio-forcado"));
+      }
+      if (modo === "editar") return editorFicha(cartao, atual, fichaSalvaParaEditar(atual), { titulo: "Editar a ficha", aoSalvar: depoisDeSalvar, voltar: () => ir("salva") });
+      if (modo === "salva") return Object.keys(atual.fichas).length ? fichaSalva(cartao, atual, avancar, ir) : treinosManual(cartao, atual, avancar, () => recarregar("inicio-forcado"));
+      if (modo !== "inicio-forcado" && atual.treinos.length > 0) return ir(Object.keys(atual.fichas).length ? "salva" : "manual", atual);
+      escolherComoTreinar(cartao, avancar, ir, atual);
+    };
+    // Volta ao começo com os dados atualizados (algo pode ter sido salvo ou removido).
+    const recarregar = async (modo) => ir(modo, Object.assign(estado, await api("cadastro")));
+    ir("inicio");
   },
 
   // ---------- 6. Alimentação: montar comigo (SPEC 3.8) ou informar a dieta (SPEC 3.5) ----------
   async alimentacao(cartao, estado, avancar) {
     const comTaco = await tacoInstalada();
+    // Decisões 54 e 55: o gasto (basal, rotina, treinos), a meta e o semáforo completo vêm antes da dieta.
+    try {
+      estado.balanco = await api("cadastro/balanco");
+      const quadro = document.createElement("section");
+      quadro.className = "cartao balanco";
+      cartao.before(quadro);
+      desenharBalanco(quadro, estado.balanco, avancar, !estado.foraDoCadastro);
+    } catch {
+      estado.balanco = null;
+    }
     const usados = ["util", "folga"].filter((t) => estado.rotina.dias.includes(t));
     const plano = estado.alimentacao[usados[0]] ?? [];
     const montado = plano.some((r) => r.opcoes.length > 1);
     const ir = (modo) => {
       if (modo === "manual") return planoManual(cartao, estado, avancar, comTaco, () => ir("inicio"));
       if (modo === "perguntas") return perguntasDieta(cartao, estado, (proposta) => cardapio(cartao, estado, avancar, proposta, ir), () => ir("inicio"));
-      if (modo === "montado") return cardapio(cartao, estado, avancar, cardapioDoPlano(plano), ir);
+      if (modo === "montado") return cardapio(cartao, estado, avancar, cardapioDoPlano(plano, estado.montadorDieta.medidas), ir);
       escolherComoMontar(cartao, comTaco, ir);
     };
     ir(plano.length === 0 ? "inicio" : montado && comTaco ? "montado" : "manual");
   },
 
-  // ---------- 7. Preferências (SPEC 3.7) ----------
-  preferencias(cartao, estado, avancar) {
-    const detectado = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const fusos = [
-      ["America/Sao_Paulo", "Horário de Brasília"],
-      ["America/Manaus", "Amazonas, Mato Grosso, Rondônia e Roraima (−1 h)"],
-      ["America/Rio_Branco", "Acre (−2 h)"],
-      ["America/Noronha", "Fernando de Noronha (+1 h)"],
-    ];
-    if (!fusos.some(([f]) => f === detectado)) fusos.push([detectado, `${detectado} (deste computador)`]);
-    const atual = estado.perfil.fuso;
-    if (!fusos.some(([f]) => f === atual)) fusos.push([atual, atual]);
-    cartao.innerHTML = html`
-      <h1>Preferências</h1>
-      <form id="f" novalidate>
-        <label class="campo">Fuso horário <small class="suave">(define quando o seu dia termina)</small>
-          <select name="fuso">${fusos.map(([v, t]) => html`<option value="${v}" ${v === atual ? "selected" : ""}>${t}</option>`)}</select>
-        </label>
-        <fieldset class="campo">
-          <legend>Unidade de peso</legend>
-          <div class="opcoes">
-            <label><input type="radio" name="unidade" value="kg" checked> Quilos (kg)</label>
-            <label class="suave"><input type="radio" name="unidade" value="lb" disabled> Libras (lb), em breve</label>
-          </div>
-        </fieldset>
-        <p class="suave">Idioma: português do Brasil.</p>
-        ${erroBox}
-        <div class="acoes"><button class="botao" type="submit">Continuar</button></div>
-      </form>`;
-    const f = cartao.querySelector("#f");
-    f.addEventListener("submit", (ev) => {
-      ev.preventDefault();
-      enviando(cartao, f.querySelector("[type=submit]"), async () => {
-        await api("cadastro/preferencias", { body: { fuso: f.fuso.value } });
-        avancar();
-      });
-    });
-  },
-
-  // ---------- 8. Revisão (decisão 32) ----------
+  // ---------- 7. Revisão em três blocos (decisões 32 e 62) ----------
   async revisao(cartao, estado) {
     cartao.innerHTML = html`<p class="carregando">Calculando seu plano…</p>`;
     let r;
@@ -592,45 +391,84 @@ const ETAPAS = {
     }
     const p = r.previa;
     const m = r.meta;
+    const manter = m.modo === "manter";
     const vermelho = p.cor === "vermelho";
-    const metodo = r.tmb.formula === "katch-mcardle" ? "fórmula Katch-McArdle (com seu % de gordura)" : "fórmula Mifflin-St Jeor";
+    const metodo = r.tmb.formula === "katch-mcardle" ? "Katch-McArdle, com o seu % de gordura" : "Mifflin-St Jeor";
+    const c = r.composicao;
+    const s = SEMAFORO[p.cor];
+    const refeicoes = estado.alimentacao[estado.rotina.dias.find((t) => t) ?? "util"] ?? [];
+    const sessoes = estado.treinos.reduce((n, t) => n + t.diasDaSemana.length, 0);
+    const avisoPlano = r.planos.some((pl) => pl.aviso);
+
     cartao.innerHTML = html`
       <h1>Revisão do seu plano</h1>
-      <p class="suave">Confira os números. Se algo estiver errado, volte na etapa pelo menu acima.</p>
+      <p class="suave">Três blocos com o essencial. Toque num bloco para ver os detalhes.</p>
 
-      <dl class="numeros">
-        <div><dt>Peso atual</dt><dd>${nf(r.pesoTendencia.kg, 1)} kg</dd></div>
-        <div><dt>Peso-alvo</dt><dd>${nf(m.pesoAlvoKg, 1)} kg</dd></div>
-        <div><dt>Metabolismo basal</dt><dd>${nf(r.tmb.tmb)} kcal/dia</dd><small>${metodo}</small></div>
-        <div><dt>Gasto médio previsto</dt><dd>${nf(r.gastoMedio)} kcal/dia</dd><small>rotina e treinos, sem a digestão</small></div>
-        <div><dt>Déficit necessário</dt><dd>${nf(p.deficit.D)} kcal/dia</dd></div>
-        <div><dt>Meta de calorias</dt><dd>${p.metaCalorica !== null ? `${nf(p.metaCalorica)} kcal/dia` : "—"}</dd><small>fixa de segunda a domingo</small></div>
-      </dl>
+      <div class="revisao-blocos">
+        <details class="bloco-revisao">
+          <summary>
+            <span class="rotulo-bloco">1 · Seu objetivo</span>
+            <strong>${manter ? `Definir o corpo` : html`${nf(r.pesoTendencia.kg, 1)} → ${nf(m.pesoAlvoKg, 1)} kg`}</strong>
+            <small>${manter ? `peso de referência ${nf(m.pesoAlvoKg, 1)} kg` : `até ${dataBr(p.deficit.dataAlvo)}`}</small>
+          </summary>
+          <div class="detalhes-bloco">${destinoHtml(p.destino ? p : { ...p, destino: r.destino })}</div>
+        </details>
 
-      ${previaHtml(p, estado.hoje, { completo: true })}
+        <details class="bloco-revisao ${p.cor}">
+          <summary>
+            <span class="rotulo-bloco">2 · Suas calorias</span>
+            <strong>${p.metaCalorica !== null ? `${nf(p.metaCalorica)} kcal` : "—"}</strong>
+            <small><span class="luz-mini" aria-hidden="true"></span>${s.titulo}${manter ? " · no gasto do dia" : ` · déficit de ${nf(p.deficit.D)} kcal`}</small>
+          </summary>
+          <div class="detalhes-bloco">
+            <dl class="numeros conta">
+              <div><dt>Basal</dt><dd>${nf(c.basal)} <span class="unidade">kcal</span></dd><small>${metodo}</small></div>
+              <div><dt>Dia a dia</dt><dd>+${nf(c.rotina)} <span class="unidade">kcal</span></dd><small>trabalho, deslocamento e tarefas</small></div>
+              <div><dt>Treinos</dt><dd>+${nf(c.treinos)} <span class="unidade">kcal</span></dd><small>média por dia</small></div>
+              <div class="total"><dt>Meta de calorias</dt><dd>${p.metaCalorica !== null ? html`${nf(p.metaCalorica)} <span class="unidade">kcal</span>` : "—"}</dd><small>todos os dias da semana</small></div>
+            </dl>
+            ${manter ? "" : previaHtml(p, estado.hoje, { completo: true })}
+          </div>
+        </details>
 
-      ${p.metaCalorica !== null ? html`
-        <h2>Seu plano alimentar comparado à meta</h2>
-        <ul class="itens">
-          ${r.planos.map((pl) => html`
-            <li>
-              <div><strong>${cap(NOME_TIPO[pl.tipo])}</strong>: ${nf(pl.total)} kcal
-                <div class="suave">${pl.diferenca >= 0 ? `${nf(pl.diferenca)} kcal acima` : `${nf(-pl.diferenca)} kcal abaixo`} da meta (${nf(Math.abs(pl.fracao) * 100, 0)}%)</div>
-              </div>
-              ${pl.aviso ? html`<span class="etiqueta atencao">diferença grande</span>` : html`<span class="etiqueta ok">ok</span>`}
-            </li>`)}
-        </ul>
-        ${r.planos.some((pl) => pl.aviso) ? html`<p class="aviso atencao">Seu plano alimentar difere mais de 10% da meta de calorias.
-          Seguindo o plano assim, a chegada na data escolhida fica comprometida. Você pode ajustar o plano agora ou depois.</p>` : ""}
-      ` : ""}
+        <details class="bloco-revisao ${avisoPlano ? "amarelo" : ""}">
+          <summary>
+            <span class="rotulo-bloco">3 · Seu plano</span>
+            <strong>${refeicoes.length} refeiç${refeicoes.length === 1 ? "ão" : "ões"} · ${sessoes} treino${sessoes === 1 ? "" : "s"}</strong>
+            <small>${nf(r.destino.proteina.gramas)} g de proteína por dia${avisoPlano ? " · dieta longe da meta" : ""}</small>
+          </summary>
+          <div class="detalhes-bloco">
+            <h3>Dieta comparada à meta</h3>
+            <ul class="itens">
+              ${r.planos.map((pl) => html`
+                <li>
+                  <div><strong>${cap(NOME_TIPO[pl.tipo])}</strong>: ${nf(pl.total)} kcal
+                    ${pl.diferenca !== undefined ? html`<div class="suave">${pl.diferenca >= 0 ? `${nf(pl.diferenca)} kcal acima` : `${nf(-pl.diferenca)} kcal abaixo`} da meta (${nf(Math.abs(pl.fracao) * 100, 0)}%)</div>` : ""}
+                  </div>
+                  ${pl.aviso ? html`<span class="etiqueta atencao">diferença grande</span>` : html`<span class="etiqueta ok">ok</span>`}
+                </li>`)}
+            </ul>
+            ${avisoPlano ? html`<p class="aviso atencao">A dieta difere mais de 10% da meta de calorias.
+              ${manter ? "Seguindo assim, o peso tende a sair do lugar." : "Seguindo assim, a chegada na data fica comprometida."}
+              Dá para ajustar agora (etapa Alimentação) ou depois, na página Dieta.</p>` : ""}
+            <h3>Treinos da semana</h3>
+            ${estado.treinos.length ? html`<ul class="itens">${estado.treinos.map((t) => html`
+              <li><div><strong>${t.grupoMuscular ?? (t.aproximado && t.atividadeReal ? t.atividadeReal : (estado.catalogo.grupos.flatMap((g) => g.atividades).find((a) => a.codigo === t.codigo)?.nome ?? t.codigo))}</strong>
+                <div class="suave">${t.minutos} min · ${t.diasDaSemana.map((d) => DIAS_CURTOS[d]).join(", ")}</div></div></li>`)}</ul>`
+              : html`<p class="suave">Nenhum treino cadastrado.</p>`}
+          </div>
+        </details>
+      </div>
 
+      ${vermelho ? html`<p class="aviso erro">A meta está no vermelho: ${p.motivos.filter((x) => MOTIVOS_SEMAFORO[x]).map((x) => MOTIVOS_SEMAFORO[x]).join("; ")}.
+        Ajuste a data da meta (ou some treinos) para continuar.</p>` : ""}
       ${erroBox}
       <div class="acoes">
         ${vermelho
           ? html`<a class="botao" href="#/cadastro/meta">Ajustar a meta</a>`
-          : html`<button class="botao" id="concluir" type="button">Salvar meta e começar</button>`}
+          : html`<button class="botao" id="concluir" type="button">Salvar e começar</button>`}
       </div>
-      <p class="suave dica">O Lock IN faz estimativas e não substitui a orientação de um nutricionista, médico ou educador físico.</p>`;
+      <p class="suave dica">O lockin faz estimativas e não substitui a orientação de um nutricionista, médico ou educador físico.</p>`;
 
     const botao = cartao.querySelector("#concluir");
     botao?.addEventListener("click", () =>
@@ -643,7 +481,7 @@ const ETAPAS = {
 };
 
 /** Caixa do semáforo com os números da prévia (SPEC 5). */
-function previaHtml(p, hoje, opcoes = {}) {
+export function previaHtml(p, hoje, opcoes = {}) {
   const d = p.deficit;
   const s = SEMAFORO[p.cor];
   if (d.metaAtingida) {
@@ -675,7 +513,7 @@ function previaHtml(p, hoje, opcoes = {}) {
 }
 
 /** Explica em português os erros da meta. */
-function mensagemMeta(e) {
+export function mensagemMeta(e) {
   if (e.codigo === "META_INSEGURA" && e.detalhes?.imc !== undefined) {
     return `Com esse peso-alvo seu IMC ficaria em ${nf(e.detalhes.imc, 1)}, abaixo do mínimo de ${nf(e.detalhes.imcMinimo, 1)}. Escolha um peso-alvo maior.`;
   }
@@ -922,8 +760,22 @@ function perguntasDieta(cartao, estado, aoPropor, voltar) {
   });
 }
 
+/** Nome da medida ao lado do número digitado: "unidade" ou "unidades", "concha média" ou "conchas médias". */
+function nomeMedida(m) {
+  return (Number(m.quantidade) || 0) > 1 ? m.plural : m.singular;
+}
+
+/** Medida caseira de um item salvo (o plano guarda gramas; a medida vem da tabela do cardápio). */
+function medidaDoItem(medidas, i) {
+  const m = i.tacoId ? medidas?.[String(i.tacoId)] : null;
+  if (!m) return null;
+  // Decisão 67: sempre na medida caseira, mesmo quando a porção salva não cai numa meia medida (ex.: 1,3 unidade).
+  const quantidade = Math.round((i.quantidade / m.gramas) * 100) / 100;
+  return { quantidade, singular: m.singular, plural: m.plural, gramasPorMedida: m.gramas, passo: m.passo };
+}
+
 /** Cardápio já salvo no plano, no mesmo formato da proposta do servidor. */
-function cardapioDoPlano(plano) {
+function cardapioDoPlano(plano, medidas) {
   return {
     metaKcal: null,
     refeicoes: plano.map((r) => ({
@@ -931,7 +783,7 @@ function cardapioDoPlano(plano) {
       alvoKcal: null,
       opcoes: r.opcoes.map((o) => ({
         nome: o.nome ?? `Opção ${o.numero}`,
-        itens: o.itens.map((i) => ({ tacoId: i.tacoId, nome: i.alimento, gramas: i.quantidade, kcal: i.kcal })),
+        itens: o.itens.map((i) => ({ tacoId: i.tacoId, nome: i.alimento, gramas: i.quantidade, kcal: i.kcal, macros: i.macros ?? null, medida: medidaDoItem(medidas, i) })),
       })),
     })),
   };
@@ -949,6 +801,12 @@ function cardapio(cartao, estado, avancar, proposta, ir) {
 
   const kcalOpcao = (o) => o.itens.reduce((s, i) => s + (Number(i.kcal) || 0), 0);
   const totalDia = () => refeicoes.reduce((s, r) => s + Math.max(...r.opcoes.map(kcalOpcao)), 0);
+  const macro = (o, k) => o.itens.reduce((s, i) => s + (i.macros?.[k] ?? 0), 0);
+  const macrosTexto = (o) =>
+    o.itens.some((i) => i.macros)
+      ? `Proteína ${nf(macro(o, "proteinaG"))} g · Carbo ${nf(macro(o, "carboidratoG"))} g · Gordura ${nf(macro(o, "lipidiosG"))} g`
+      : "";
+  const metaProteina = estado.balanco?.proteina?.gramas ?? null;
 
   const desenhar = () => {
     cartao.innerHTML = html`
@@ -969,21 +827,30 @@ function cardapio(cartao, estado, avancar, proposta, ir) {
                 <ul>
                   ${o.itens.map((i, ii) => html`
                     <li>
-                      <span>${i.nome}</span>
-                      <span class="porcao">
-                        <input type="number" min="1" step="5" inputmode="numeric" value="${i.gramas}" aria-label="Gramas de ${i.nome}"
-                          data-r="${ri}" data-o="${oi}" data-i="${ii}"> g
-                        <small class="suave" id="k-${ri}-${oi}-${ii}">${nf(i.kcal)} kcal</small>
-                      </span>
+                      <span class="alimento-nome">${i.nome}</span>
+                      ${i.medida ? html`
+                        <span class="porcao">
+                          <input type="number" min="${i.medida.passo}" step="${i.medida.passo}" inputmode="decimal" value="${i.medida.quantidade}"
+                            aria-label="Quantidade de ${i.nome} em ${i.medida.plural}" data-r="${ri}" data-o="${oi}" data-i="${ii}">
+                          <span class="medida" id="m-${ri}-${oi}-${ii}">${nomeMedida(i.medida)}</span>
+                        </span>
+                        <small class="suave porcao-extra" id="k-${ri}-${oi}-${ii}">≈ ${nf(i.gramas)} g · ${nf(i.kcal)} kcal</small>` : html`
+                        <span class="porcao">
+                          <input type="number" min="1" step="5" inputmode="numeric" value="${i.gramas}" aria-label="Gramas de ${i.nome}"
+                            data-r="${ri}" data-o="${oi}" data-i="${ii}"> <span class="medida">g</span>
+                        </span>
+                        <small class="suave porcao-extra" id="k-${ri}-${oi}-${ii}">${nf(i.kcal)} kcal</small>`}
                     </li>`)}
                 </ul>
                 <p class="total-opcao" id="t-${ri}-${oi}">${nf(kcalOpcao(o))} kcal</p>
+                <p class="macros-opcao" id="mo-${ri}-${oi}">${macrosTexto(o)}</p>
                 ${r.opcoes.length > 1 ? html`<button type="button" class="link" data-tirar="${ri}:${oi}">Tirar esta opção</button>` : ""}
               </article>`)}
           </div>
           ${estado.montadorDieta.respostas ? html`<button type="button" class="botao secundario pequeno" data-outras="${ri}">Ver outras opções</button>` : ""}
         </section>`)}
       <p class="soma" id="total"></p>
+      <div id="proteinaDia"></div>
       ${erroBox}
       <div class="acoes">
         <button class="botao" id="usar" type="button">Usar este cardápio</button>
@@ -1041,19 +908,1011 @@ function cardapio(cartao, estado, avancar, proposta, ir) {
     cartao.querySelector("#total").textContent = metaKcal
       ? `Total do dia: ${nf(total)} kcal (meta: ${nf(metaKcal)} kcal). Conta a opção mais calórica de cada refeição.`
       : `Total do dia: ${nf(total)} kcal. Conta a opção mais calórica de cada refeição.`;
+    // Proteína do dia (decisão 56): depende de quais opções a pessoa come; mostra a faixa.
+    const caixa = cartao.querySelector("#proteinaDia");
+    if (!refeicoes.some((r) => r.opcoes.some((o) => o.itens.some((i) => i.macros)))) return (caixa.innerHTML = "");
+    const menor = refeicoes.reduce((s, r) => s + Math.min(...r.opcoes.map((o) => macro(o, "proteinaG"))), 0);
+    const maior = refeicoes.reduce((s, r) => s + Math.max(...r.opcoes.map((o) => macro(o, "proteinaG"))), 0);
+    const faixa = Math.round(menor) === Math.round(maior) ? `${nf(menor)} g` : `de ${nf(menor)} a ${nf(maior)} g`;
+    caixa.innerHTML = html`
+      <div class="proteina-dia">
+        <p><strong>Proteína do cardápio:</strong> ${faixa} por dia, conforme as opções que você comer${metaProteina ? html` · <strong>meta: ${nf(metaProteina)} g</strong>` : ""}.</p>
+        ${metaProteina && maior < metaProteina ? html`<p class="suave dica">Nem com as opções de mais proteína este cardápio chega à meta.
+          "Refazer as perguntas" monta um cardápio novo que busca a meta de proteína; ou aumente as porções de carne, frango, peixe, ovo, iogurte ou queijo.</p>` : ""}
+        ${metaProteina && maior >= metaProteina && menor < metaProteina ? html`<p class="suave dica">Para bater a meta, prefira as opções com mais proteína em cada refeição.</p>` : ""}
+      </div>`;
   };
 
   /** Mudou as gramas: o servidor recalcula as calorias do alimento. */
   const recalcular = aoParar(async (inp) => {
     const { r, o, i } = inp.dataset;
     const item = refeicoes[r].opcoes[o].itens[i];
-    item.gramas = inp.value;
-    item.kcal = await kcalDaPorcao(item.tacoId, numero(inp.value));
-    cartao.querySelector(`#k-${r}-${o}-${i}`).textContent = item.kcal === "" ? "—" : `${nf(item.kcal)} kcal`;
+    const valor = numero(inp.value);
+    if (item.medida) {
+      // Quantidade em medidas caseiras (decisão 51): as gramas vêm da medida da tabela do IBGE.
+      item.medida.quantidade = valor;
+      item.gramas = valor > 0 ? valor * item.medida.gramasPorMedida : "";
+      cartao.querySelector(`#m-${r}-${o}-${i}`).textContent = nomeMedida(item.medida);
+    } else {
+      item.gramas = inp.value;
+    }
+    const porcao = await porcaoDaTaco(item.tacoId, numero(item.gramas));
+    item.kcal = porcao?.kcal ?? "";
+    item.macros = porcao?.macros ?? null;
+    cartao.querySelector(`#mo-${r}-${o}`).textContent = macrosTexto(refeicoes[r].opcoes[o]);
+    cartao.querySelector(`#k-${r}-${o}-${i}`).textContent =
+      item.kcal === "" ? "—" : item.medida ? `≈ ${nf(item.gramas)} g · ${nf(item.kcal)} kcal` : `${nf(item.kcal)} kcal`;
     cartao.querySelector(`#t-${r}-${o}`).textContent = `${nf(kcalOpcao(refeicoes[r].opcoes[o]))} kcal`;
     mostrarTotal();
   }, 250);
 
   desenhar();
   window.scrollTo(0, 0);
+}
+
+// ---------- Treinos: informados à mão (SPEC 3.4) ----------
+
+/** Formulário dos treinos que a pessoa já faz. `voltar` leva de volta à escolha inicial. */
+function treinosManual(cartao, estado, avancar, voltar) {
+  const grupos = estado.catalogo.grupos;
+  const porCodigo = Object.fromEntries(grupos.flatMap((g) => g.atividades.map((a) => [a.codigo, a])));
+  let codigoEscolhido = null;
+
+  cartao.innerHTML = html`
+    <button type="button" class="link" id="voltar">← Voltar</button>
+    <h1>Seus treinos</h1>
+    <p class="suave">Informe os treinos que você já faz na semana: atividade, dias e duração. Não precisa listar os exercícios
+      da sua ficha; para as calorias, o que conta é o tipo de treino e o tempo.</p>
+    <div id="lista"></div>
+    <details class="novo" ${estado.treinos.length === 0 ? "open" : ""}>
+      <summary>Adicionar um treino</summary>
+      <form id="f" novalidate>
+        <div class="grade">
+          <label class="campo">Atividade
+            <select name="grupo">
+              <option value="">Escolha…</option>
+              ${grupos.map((g) => html`<option value="${g.grupo}">${g.grupo}</option>`)}
+            </select>
+          </label>
+          <label class="campo">Esforço: <strong id="esforcoValor">5</strong> de 10
+            <input type="range" name="esforco" min="1" max="10" step="1" value="5">
+            <small class="suave">1 = muito leve · 10 = o máximo que você aguenta</small>
+          </label>
+        </div>
+        <div id="variante"></div>
+        <fieldset class="campo">
+          <legend>Dias da semana</legend>
+          <div class="opcoes">
+            ${DIAS_CURTOS.map((d, i) => html`<label><input type="checkbox" name="dia" value="${i}"> ${d}</label>`)}
+          </div>
+        </fieldset>
+        <div class="grade">
+          <label class="campo">Duração (minutos)
+            <input type="number" name="minutos" min="1" step="5" inputmode="numeric" placeholder="ex.: 60">
+          </label>
+          <label class="campo">Grupo muscular (opcional)
+            <input type="text" name="grupoMuscular" maxlength="60" placeholder="ex.: pernas">
+          </label>
+        </div>
+        <label class="marcar"><input type="checkbox" name="aproximado"> Minha atividade não está na lista (escolhi a mais parecida)</label>
+        <label class="campo" id="campoReal" hidden>Qual atividade você pratica de verdade?
+          <input type="text" name="atividadeReal" maxlength="60" placeholder="ex.: beach tennis">
+          <small class="suave">O treino fica marcado como estimativa menos precisa, e o pedido é guardado para ampliar a lista.</small>
+        </label>
+        ${erroBox}
+        <div class="acoes"><button class="botao secundario" type="submit">Adicionar treino</button></div>
+      </form>
+    </details>
+    <div class="acoes"><button class="botao" id="continuar" type="button">Continuar</button></div>`;
+
+  cartao.querySelector("#voltar").addEventListener("click", voltar);
+  const f = cartao.querySelector("#f");
+  const desenharLista = (treinos) => {
+    const lista = cartao.querySelector("#lista");
+    lista.innerHTML = treinos.length
+      ? html`<ul class="itens">${treinos.map((t) => html`
+          <li>
+            <div>
+              <strong>${porCodigo[t.codigo]?.nome ?? t.codigo}</strong>
+              ${t.aproximado ? html`<span class="etiqueta">estimativa menos precisa: ${t.atividadeReal}</span>` : ""}
+              <div class="suave">${t.minutos} min · esforço ${t.esforco} · ${t.diasDaSemana.map((d) => DIAS_CURTOS[d]).join(", ")}${t.grupoMuscular ? ` · ${t.grupoMuscular}` : ""}</div>
+            </div>
+            <button type="button" class="botao secundario pequeno" data-remover="${t.id}">Remover</button>
+          </li>`)}</ul>`
+      : html`<p class="suave">Nenhum treino cadastrado.</p>`;
+    lista.querySelectorAll("[data-remover]").forEach((b) =>
+      b.addEventListener("click", () =>
+        enviando(cartao, b, async () => {
+          await api("cadastro/treinos/remover", { body: { id: Number(b.dataset.remover) } });
+          desenharLista((await api("cadastro")).treinos);
+        }),
+      ),
+    );
+  };
+  desenharLista(estado.treinos);
+
+  const variante = cartao.querySelector("#variante");
+  const consultar = aoParar(async () => {
+    codigoEscolhido = null;
+    cartao.querySelector("#esforcoValor").textContent = f.esforco.value;
+    if (!f.grupo.value) return (variante.innerHTML = "");
+    try {
+      const r = await api("cadastro/variante", { body: { grupo: f.grupo.value, esforco: Number(f.esforco.value) } });
+      if (r.tipo === "automatica") {
+        codigoEscolhido = r.atividade.codigo;
+        variante.innerHTML = html`<p class="suave">Vai contar como: <strong>${r.atividade.nome}</strong></p>`;
+      } else if (r.opcoes.some((a) => a.padrao)) {
+        // Atividade com uma opção comum (ex.: musculação): já vem escolhida; as outras ficam escondidas.
+        const padrao = r.opcoes.find((a) => a.padrao);
+        codigoEscolhido = padrao.codigo;
+        variante.innerHTML = html`
+          <p class="suave">Vai contar como: <strong>${padrao.explicacao ?? padrao.nome}</strong></p>
+          <details class="diferente"><summary>Meu treino é diferente disso</summary>
+            <div class="opcoes coluna">
+              ${r.opcoes.map((a) => html`<label><input type="radio" name="variante" value="${a.codigo}" ${a.padrao ? "checked" : ""}> ${a.explicacao ?? a.nome}</label>`)}
+            </div>
+          </details>`;
+        variante.querySelectorAll("[name=variante]").forEach((x) => x.addEventListener("change", () => (codigoEscolhido = x.value)));
+      } else {
+        const explicacao =
+          r.motivo === "sem_variante_para_esforco"
+            ? "Esta atividade não tem uma versão para esse esforço. Escolha a que mais se parece com o seu treino:"
+            : "Escolha a opção que descreve seu treino:";
+        variante.innerHTML = html`
+          <fieldset class="campo"><legend>${explicacao}</legend>
+            <div class="opcoes coluna">
+              ${r.opcoes.map((a) => html`<label><input type="radio" name="variante" value="${a.codigo}"> ${a.explicacao ?? a.nome}</label>`)}
+            </div>
+          </fieldset>`;
+        variante.querySelectorAll("[name=variante]").forEach((x) => x.addEventListener("change", () => (codigoEscolhido = x.value)));
+      }
+    } catch (e) {
+      variante.innerHTML = html`<p class="aviso erro">${e.message}</p>`;
+    }
+  }, 150);
+  f.grupo.addEventListener("change", consultar);
+  f.esforco.addEventListener("input", consultar);
+  f.aproximado.addEventListener("change", () => (cartao.querySelector("#campoReal").hidden = !f.aproximado.checked));
+
+  f.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    enviando(cartao, f.querySelector("[type=submit]"), async () => {
+      if (!f.grupo.value) throw new Error("Escolha a atividade.");
+      if (!codigoEscolhido) throw new Error("Escolha a opção que descreve seu treino.");
+      const dias = [...f.querySelectorAll("[name=dia]:checked")].map((x) => Number(x.value));
+      await api("cadastro/treinos", {
+        body: {
+          codigo: codigoEscolhido,
+          esforco: Number(f.esforco.value),
+          minutos: numero(f.minutos.value),
+          diasDaSemana: dias,
+          grupoMuscular: f.grupoMuscular.value,
+          aproximado: f.aproximado.checked,
+          atividadeReal: f.atividadeReal.value,
+        },
+      });
+      f.reset();
+      variante.innerHTML = "";
+      cartao.querySelector("#campoReal").hidden = true;
+      cartao.querySelector("#esforcoValor").textContent = "5";
+      desenharLista((await api("cadastro")).treinos);
+    });
+  });
+
+  const botao = cartao.querySelector("#continuar");
+  botao.addEventListener("click", () =>
+    enviando(cartao, botao, async () => {
+      await api("cadastro/etapa", { body: { etapa: "treinos" } });
+      avancar();
+    }),
+  );
+}
+
+// ---------- Treinos: montador de treino (SPEC 3.8, decisão 46) ----------
+
+/** Primeira tela: a pessoa já tem uma ficha, quer que o app monte, ou não treina. */
+function escolherComoTreinar(cartao, avancar, ir, estado = {}) {
+  cartao.innerHTML = html`
+    <h1>Seus treinos</h1>
+    <p class="suave">Você já tem uma ficha de treino?</p>
+    <div class="escolhas">
+      <button type="button" class="escolha" data-ir="propria">
+        <strong>Sim, quero montar a minha</strong>
+        <span>Escolha a divisão (AB, ABC…) e deixe igual à sua ficha: exercícios, séries, repetições e dias.</span>
+      </button>
+      <button type="button" class="escolha" data-ir="perguntas">
+        <strong>Não, monte para mim</strong>
+        <span>Responda 5 perguntas rápidas e receba uma ficha pronta, que você também pode editar.</span>
+      </button>
+      <button type="button" class="escolha" data-ir="manual">
+        <strong>Só cardio, luta ou esporte</strong>
+        <span>Corrida, jiu-jitsu, futebol, natação… Informe a atividade, os dias e a duração.</span>
+      </button>
+    </div>
+    ${erroBox}
+    ${estado.foraDoCadastro ? "" : html`<div class="acoes"><button class="link" id="naoTreino" type="button">Não treino por enquanto</button></div>`}`;
+  window.scrollTo(0, 0);
+  cartao.querySelectorAll("[data-ir]").forEach((b) => b.addEventListener("click", () => ir(b.dataset.ir)));
+  const nao = cartao.querySelector("#naoTreino");
+  nao?.addEventListener("click", () =>
+    enviando(cartao, nao, async () => {
+      await api("cadastro/etapa", { body: { etapa: "treinos" } });
+      avancar();
+    }),
+  );
+}
+
+/** Perguntas do montador. `aoPropor(ficha, respostas)` recebe a ficha que o servidor montou. */
+function perguntasTreino(cartao, estado, aoPropor, voltar) {
+  const m = estado.montadorTreino;
+  const r = m.respostas ?? { diasDisponiveis: [], diasPorSemana: 3, minutos: 60, local: "academia", nivel: m.niveis[0].codigo, divisao: "auto" };
+  const quantos = Array.from({ length: m.diasMaximos - m.diasMinimos + 1 }, (_, i) => m.diasMinimos + i);
+  cartao.innerHTML = html`
+    <button type="button" class="link" id="voltar">← Voltar</button>
+    <h1>Vamos montar seu treino</h1>
+    <p class="suave">Cinco perguntas rápidas. Depois você recebe a ficha de academia pronta e pode trocar os exercícios.</p>
+    <form id="f" novalidate>
+      <fieldset class="campo"><legend>1. Em quais dias você pode treinar?</legend>
+        <div class="opcoes">${DIAS_CURTOS.map((d, i) => html`<label><input type="checkbox" name="dia" value="${i}" ${r.diasDisponiveis.includes(i) ? "checked" : ""}> ${d}</label>`)}</div>
+      </fieldset>
+      <fieldset class="campo"><legend>2. Quantos dias por semana você quer treinar?</legend>
+        <div class="opcoes">${quantos.map((n) => html`<label><input type="radio" name="quantos" value="${n}" ${r.diasPorSemana === n ? "checked" : ""}> ${n}</label>`)}</div>
+      </fieldset>
+      <label class="campo curto">3. Quanto tempo você tem para cada treino?
+        <select name="minutos">
+          ${[30, 45, 60, 75, 90, 120].map((n) => html`<option value="${n}" ${r.minutos === n ? "selected" : ""}>${n} minutos</option>`)}
+        </select>
+      </label>
+      <fieldset class="campo"><legend>4. Há quanto tempo você treina?</legend>
+        <div class="opcoes coluna">${m.niveis.map((n) => html`<label><input type="radio" name="nivel" value="${n.codigo}" ${r.nivel === n.codigo ? "checked" : ""}> ${n.nome}</label>`)}</div>
+      </fieldset>
+      <fieldset class="campo"><legend>5. Tem preferência de divisão do treino?</legend>
+        <div class="opcoes coluna">
+          <label><input type="radio" name="divisao" value="auto" ${r.divisao === "auto" ? "checked" : ""}> <span><strong>Deixe o app escolher</strong> <span class="suave">(recomendado)</span></span></label>
+          ${m.divisoes.map((d) => html`<label><input type="radio" name="divisao" value="${d.codigo}" ${r.divisao === d.codigo ? "checked" : ""}>
+            <span><strong>${d.nome}</strong> <span class="suave">· ${d.descricao}</span></span></label>`)}
+        </div>
+      </fieldset>
+      ${erroBox}
+      <div class="acoes"><button class="botao" type="submit">Ver minha ficha</button></div>
+    </form>`;
+  window.scrollTo(0, 0);
+  cartao.querySelector("#voltar").addEventListener("click", voltar);
+  const f = cartao.querySelector("#f");
+  f.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    enviando(cartao, f.querySelector("[type=submit]"), async () => {
+      const marcado = (nome) => f.querySelector(`[name=${nome}]:checked`)?.value;
+      const diasDisponiveis = [...f.querySelectorAll("[name=dia]:checked")].map((x) => Number(x.value));
+      if (diasDisponiveis.length === 0) throw new Error("Marque os dias em que você pode treinar.");
+      if (!marcado("quantos")) throw new Error("Escolha quantos dias por semana quer treinar.");
+      if (!marcado("nivel")) throw new Error("Escolha há quanto tempo você treina.");
+      const respostas = {
+        diasDisponiveis, diasPorSemana: Number(marcado("quantos")), minutos: Number(f.minutos.value),
+        local: "academia", nivel: marcado("nivel"), divisao: marcado("divisao") ?? "auto",
+      };
+      const ficha = await api("cadastro/treino/propor", { body: respostas });
+      m.respostas = respostas;
+      aoPropor(ficha, respostas);
+    });
+  });
+}
+
+/** Avisos do montador em linguagem simples e neutra (SPEC 6.7). */
+function textoAvisoTreino(a, divisoes) {
+  const nome = (c) => divisoes.find((d) => d.codigo === c)?.nome ?? c;
+  if (a.tipo === "poucas_vezes_por_grupo") {
+    const lista = a.grupos.map((g) => g.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " e $1");
+    if (a.todos) return `Nesta ficha, cada grupo muscular é treinado ${a.vezes} vez por semana. A recomendação geral é de pelo menos ${a.minimo} vezes por grupo (ACSM).`;
+    return `Nesta ficha, ${lista} ${a.grupos.length > 1 ? "são treinados" : "é treinado"} ${a.vezes} vez por semana. A recomendação geral é de pelo menos ${a.minimo} vezes por grupo (ACSM).`;
+  }
+  if (a.tipo === "iniciante_muitos_dias") {
+    return `Para quem está começando, a recomendação geral é de até ${a.maximo} dias de musculação por semana (ACSM).`;
+  }
+  if (a.tipo === "divisao_trocada") {
+    return `Com os dias marcados, a divisão ${nome(a.pedida)} repetiria o mesmo treino sem 48 horas de descanso. Por isso o app usou ${nome(a.usada)}.`;
+  }
+  return "";
+}
+
+const diasTexto = (dias) => dias.map((d) => DIAS_CURTOS[d]).join(", ");
+
+/** Ficha no formato do editor (decisão 75), a partir da proposta do montador. */
+function fichaDaProposta(ficha) {
+  return ficha.treinos.map((t) => ({
+    letra: t.letra, nome: t.nome, diasDaSemana: [...t.diasDaSemana], minutos: ficha.minutos,
+    exercicios: t.exercicios.map((x) => ({ grupo: x.grupo, nome: x.nome, series: x.series, repeticoes: x.repeticoes, descanso: x.descanso })),
+  }));
+}
+
+/** Ficha salva no formato do editor. */
+function fichaSalvaParaEditar(estado) {
+  return estado.treinos
+    .filter((t) => estado.fichas[t.id])
+    .map((t, n) => {
+      const m = /^Treino (\S+): (.*)$/.exec(t.grupoMuscular ?? "");
+      return {
+        letra: m?.[1] ?? String.fromCharCode(65 + n), nome: m?.[2] ?? t.grupoMuscular ?? `Treino ${n + 1}`,
+        diasDaSemana: [...t.diasDaSemana], minutos: t.minutos, exercicios: estado.fichas[t.id].map((x) => ({ ...x })),
+      };
+    });
+}
+
+/** Montar a própria ficha: escolhe a divisão e parte do modelo dela (decisão 75). */
+function escolherDivisao(cartao, estado, aoEscolher, voltar) {
+  const m = estado.montadorTreino;
+  cartao.innerHTML = html`
+    <button type="button" class="link" id="voltar">← Voltar</button>
+    <h1>Monte a sua ficha</h1>
+    <p class="suave">Escolha como o seu treino é dividido. O app traz um modelo com exercícios, e você troca tudo:
+      exercícios, séries, repetições, dias e duração, até ficar igual à sua ficha.</p>
+    <div class="escolhas">
+      ${m.divisoes.map((d) => html`<button type="button" class="escolha" data-divisao="${d.codigo}"><strong>${d.nome}</strong><span>${d.descricao}</span></button>`)}
+    </div>
+    ${erroBox}`;
+  window.scrollTo(0, 0);
+  cartao.querySelector("#voltar").addEventListener("click", voltar);
+  cartao.querySelectorAll("[data-divisao]").forEach((b) =>
+    b.addEventListener("click", () =>
+      enviando(cartao, b, async () => {
+        const modelo = await api("cadastro/treino/modelo", { body: { divisao: b.dataset.divisao, nivel: "intermediario" } });
+        aoEscolher(modelo.map((t) => ({ letra: t.letra, nome: t.nome, diasDaSemana: [], minutos: 60, exercicios: t.exercicios.map(({ grupo, nome, series, repeticoes, descanso }) => ({ grupo, nome, series, repeticoes, descanso })) })));
+      }),
+    ),
+  );
+}
+
+/**
+ * Editor da ficha (decisão 75): cada treino com nome, dias e duração; cada exercício com troca (lista do grupo ou um
+ * nome seu), séries, repetições e descanso; adicionar e tirar exercícios e treinos. Salva exatamente como ficou.
+ */
+function editorFicha(cartao, estado, ficha, { titulo = "Sua ficha de treino", avisos = [], aoSalvar, voltar }) {
+  const grupos = estado.montadorTreino.grupos;
+  const nomeGrupo = Object.fromEntries(grupos.map((g) => [g.codigo, g.nome]));
+  const LETRAS = "ABCDEFGH";
+  const desenhar = () => {
+    cartao.innerHTML = html`
+      ${voltar ? html`<button type="button" class="link" id="voltar">← Voltar</button>` : ""}
+      <h1>${titulo}</h1>
+      <p class="suave">Troque o que quiser: exercícios, séries, repetições e dias. Para um exercício que não está na lista,
+        escolha "Outro (digitar)".</p>
+      ${avisos.map((a) => html`<p class="aviso atencao">${a}</p>`)}
+      ${ficha.map((t, ti) => html`
+        <section class="refeicao treino-editor">
+          <div class="treino-topo">
+            <span class="letra-treino">${t.letra}</span>
+            <input type="text" class="nome-treino" maxlength="60" value="${t.nome}" data-t="${ti}" data-c="nome" aria-label="Nome do treino ${t.letra}">
+            <label class="minutos-treino"><input type="number" min="5" step="5" inputmode="numeric" value="${t.minutos}" data-t="${ti}" data-c="minutos" aria-label="Duração do treino ${t.letra} em minutos"> min</label>
+          </div>
+          <div class="opcoes dias-treino" role="group" aria-label="Dias do treino ${t.letra}">
+            ${DIAS_CURTOS.map((d, i) => html`<label><input type="checkbox" data-t="${ti}" data-dia="${i}" ${t.diasDaSemana.includes(i) ? "checked" : ""}> ${d}</label>`)}
+          </div>
+          <table class="tabela ficha editavel">
+            <thead><tr><th>Exercício</th><th>Séries</th><th>Repetições</th><th>Descanso</th><th></th></tr></thead>
+            <tbody>
+              ${t.exercicios.map((x, xi) => {
+                const lista = grupos.find((g) => g.codigo === x.grupo)?.exercicios ?? [];
+                const naLista = lista.includes(x.nome);
+                return html`
+                <tr>
+                  <td>
+                    ${lista.length ? html`<select data-t="${ti}" data-x="${xi}" data-c="exercicio" aria-label="Exercício">
+                      ${lista.map((n) => html`<option ${n === x.nome ? "selected" : ""}>${n}</option>`)}
+                      ${naLista ? "" : html`<option selected>${x.nome}</option>`}
+                      <option value="__outro">Outro (digitar)…</option>
+                    </select>` : html`<input type="text" maxlength="80" value="${x.nome}" data-t="${ti}" data-x="${xi}" data-c="nome" aria-label="Exercício">`}
+                    <small class="suave">${nomeGrupo[x.grupo] ?? "Exercício próprio"}</small>
+                  </td>
+                  <td><input type="number" min="1" max="20" step="1" inputmode="numeric" value="${x.series}" data-t="${ti}" data-x="${xi}" data-c="series" aria-label="Séries"></td>
+                  <td><input type="text" maxlength="20" value="${x.repeticoes}" data-t="${ti}" data-x="${xi}" data-c="repeticoes" aria-label="Repetições"></td>
+                  <td><input type="text" maxlength="20" value="${x.descanso}" data-t="${ti}" data-x="${xi}" data-c="descanso" aria-label="Descanso" placeholder="ex.: 1 min"></td>
+                  <td><button type="button" class="link" data-tirar-x="${ti}:${xi}" aria-label="Tirar ${x.nome}">✕</button></td>
+                </tr>`;
+              })}
+            </tbody>
+          </table>
+          <div class="acoes esquerda">
+            <select data-novo-grupo="${ti}" aria-label="Adicionar exercício de um grupo">
+              <option value="">+ Adicionar exercício…</option>
+              ${grupos.map((g) => html`<option value="${g.codigo}">${g.nome}</option>`)}
+              <option value="__outro">Outro (digitar)</option>
+            </select>
+            ${ficha.length > 1 ? html`<button type="button" class="link" data-tirar-t="${ti}">Tirar o treino ${t.letra}</button>` : ""}
+          </div>
+        </section>`)}
+      <div class="acoes esquerda"><button type="button" class="botao secundario" id="novoTreino">+ Adicionar treino</button></div>
+      ${erroBox}
+      <div class="acoes"><button type="button" class="botao" id="salvarFicha">Salvar ficha</button></div>`;
+    window.scrollTo({ top: Math.min(window.scrollY, document.body.scrollHeight) });
+
+    cartao.querySelector("#voltar")?.addEventListener("click", voltar);
+    cartao.querySelectorAll("input[data-c], select[data-c]").forEach((inp) =>
+      inp.addEventListener("change", () => {
+        const t = ficha[inp.dataset.t];
+        if (inp.dataset.x === undefined) {
+          t[inp.dataset.c] = inp.dataset.c === "minutos" ? numero(inp.value) : inp.value;
+          return;
+        }
+        const x = t.exercicios[inp.dataset.x];
+        if (inp.dataset.c === "exercicio") {
+          if (inp.value === "__outro") {
+            const nome = prompt("Nome do exercício:");
+            if (nome && nome.trim()) Object.assign(x, { nome: nome.trim(), grupo: "outro" });
+            return desenharNoLugar();
+          }
+          x.nome = inp.value;
+        } else if (inp.dataset.c === "series") x.series = numero(inp.value);
+        else x[inp.dataset.c] = inp.value;
+      }),
+    );
+    cartao.querySelectorAll("input[data-dia]").forEach((c) =>
+      c.addEventListener("change", () => {
+        const t = ficha[c.dataset.t];
+        const d = Number(c.dataset.dia);
+        t.diasDaSemana = c.checked ? [...new Set([...t.diasDaSemana, d])].sort() : t.diasDaSemana.filter((x) => x !== d);
+      }),
+    );
+    cartao.querySelectorAll("[data-tirar-x]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const [ti, xi] = b.dataset.tirarX.split(":").map(Number);
+        ficha[ti].exercicios.splice(xi, 1);
+        desenharNoLugar();
+      }),
+    );
+    cartao.querySelectorAll("[data-tirar-t]").forEach((b) =>
+      b.addEventListener("click", () => {
+        ficha.splice(Number(b.dataset.tirarT), 1);
+        desenharNoLugar();
+      }),
+    );
+    cartao.querySelectorAll("[data-novo-grupo]").forEach((s) =>
+      s.addEventListener("change", () => {
+        const t = ficha[s.dataset.novoGrupo];
+        const base = t.exercicios.at(-1) ?? { series: 3, repeticoes: "8 a 12", descanso: "1 a 2 min" };
+        if (s.value === "__outro") {
+          const nome = prompt("Nome do exercício:");
+          if (nome && nome.trim()) t.exercicios.push({ grupo: "outro", nome: nome.trim(), series: base.series, repeticoes: base.repeticoes, descanso: base.descanso });
+        } else if (s.value) {
+          const g = grupos.find((x) => x.codigo === s.value);
+          const usados = new Set(t.exercicios.map((x) => x.nome));
+          t.exercicios.push({ grupo: g.codigo, nome: g.exercicios.find((n) => !usados.has(n)) ?? g.exercicios[0], series: base.series, repeticoes: base.repeticoes, descanso: base.descanso });
+        }
+        desenharNoLugar();
+      }),
+    );
+    cartao.querySelector("#novoTreino").addEventListener("click", () => {
+      const letra = LETRAS[ficha.length] ?? String(ficha.length + 1);
+      ficha.push({ letra, nome: `Treino ${letra}`, diasDaSemana: [], minutos: 60, exercicios: [] });
+      desenharNoLugar();
+    });
+    const salvar = cartao.querySelector("#salvarFicha");
+    salvar.addEventListener("click", () =>
+      enviando(cartao, salvar, async () => {
+        for (const t of ficha) {
+          if (!t.diasDaSemana.length) throw new Error(`Escolha os dias do treino ${t.letra}.`);
+          if (!t.exercicios.length) throw new Error(`Adicione exercícios no treino ${t.letra}.`);
+        }
+        await api("cadastro/treino/ficha", {
+          body: { treinos: ficha.map((t) => ({ ...t, minutos: numero(t.minutos), exercicios: t.exercicios.map((x) => ({ ...x, series: numero(x.series) })) })) },
+        });
+        await aoSalvar();
+      }),
+    );
+  };
+  const desenharNoLugar = () => {
+    const y = window.scrollY;
+    desenhar();
+    window.scrollTo(0, y);
+  };
+  desenhar();
+  window.scrollTo(0, 0);
+}
+
+/** Ficha salva: cada treino com os exercícios, o botão de registrar as cargas e as outras atividades. */
+function fichaSalva(cartao, estado, avancar, ir) {
+  const montados = estado.treinos.filter((t) => estado.fichas[t.id]);
+  const outros = estado.treinos.filter((t) => !estado.fichas[t.id]);
+  const nomeAtividade = (codigo) => estado.catalogo.grupos.flatMap((g) => g.atividades).find((a) => a.codigo === codigo)?.nome ?? codigo;
+  cartao.innerHTML = html`
+    <h1>Sua ficha de treino</h1>
+    ${montados.map((t) => html`
+      <section class="refeicao">
+        <div class="refeicao-topo"><h2>${t.grupoMuscular}</h2><span class="suave">${diasTexto(t.diasDaSemana)} · ${t.minutos} min</span></div>
+        <table class="tabela ficha">
+          <thead><tr><th>Exercício</th><th>Séries</th><th>Repetições</th><th>Descanso</th></tr></thead>
+          <tbody>${estado.fichas[t.id].map((x) => html`<tr><td>${x.nome}</td><td>${x.series}</td><td>${x.repeticoes}</td><td>${x.descanso}</td></tr>`)}</tbody>
+        </table>
+        <div class="acoes esquerda"><button type="button" class="botao pequeno" data-cargas="${t.id}">Registrar treino (cargas)</button></div>
+        <div class="cargas" id="cargas-${t.id}"></div>
+      </section>`)}
+    <section class="outras-atividades">
+      <h2>Cardio, luta ou esporte</h2>
+      <p class="suave">Corrida, bicicleta, jiu-jitsu, futebol, natação… Tudo o que você faz além da musculação entra no
+        gasto e muda as calorias da sua dieta.</p>
+      ${outros.length ? html`<ul class="itens">${outros.map((t) => html`<li><div><strong>${t.aproximado && t.atividadeReal ? t.atividadeReal : nomeAtividade(t.codigo)}</strong>
+        <div class="suave">${t.minutos} min · ${diasTexto(t.diasDaSemana)}</div></div></li>`)}</ul>` : html`<p class="suave">Nenhuma por enquanto.</p>`}
+      <button class="botao secundario" id="outra" type="button">${outros.length ? "Adicionar ou remover atividades" : "+ Adicionar cardio, luta ou esporte"}</button>
+    </section>
+    ${erroBox}
+    <div class="acoes">
+      <button class="botao secundario" id="editar" type="button">Editar a ficha</button>
+      <button class="botao secundario" id="mudar" type="button">Montar outra do zero</button>
+      ${estado.foraDoCadastro ? "" : html`<button class="botao" id="continuar" type="button">Continuar</button>`}
+    </div>`;
+  window.scrollTo(0, 0);
+  cartao.querySelector("#editar").addEventListener("click", () => ir("editar"));
+  cartao.querySelector("#mudar").addEventListener("click", () => ir("inicio-forcado"));
+  cartao.querySelector("#outra").addEventListener("click", () => ir("manual"));
+  cartao.querySelectorAll("[data-cargas]").forEach((b) => b.addEventListener("click", () => registroDeCargas(cartao.querySelector(`#cargas-${b.dataset.cargas}`), Number(b.dataset.cargas))));
+  const botao = cartao.querySelector("#continuar");
+  botao?.addEventListener("click", () =>
+    enviando(cartao, botao, async () => {
+      await api("cadastro/etapa", { body: { etapa: "treinos" } });
+      avancar();
+    }),
+  );
+}
+
+const SETAS = { subiu: "↑ subiu", caiu: "↓ caiu", manteve: "= manteve", primeira: "primeira vez" };
+
+/**
+ * Registro de cargas de um treino (decisão 76): para cada exercício, as séries com repetições e peso, já
+ * preenchidas com a última vez; ao lado, a última vez, a melhor carga e se subiu ou caiu.
+ */
+async function registroDeCargas(caixa, treinoId) {
+  const r = await api(`cargas?treino=${treinoId}`);
+  const linhas = r.exercicios.map((x) => {
+    const base = x.doDia.length ? x.doDia : x.ultimaVez?.series ?? [];
+    const n = Math.max(x.seriesPlanejadas, base.length, 1);
+    return Array.from({ length: n }, (_, i) => ({ repeticoes: base[i]?.repeticoes ?? "", pesoKg: base[i]?.pesoKg ?? "" }));
+  });
+  const ultimaTexto = (u) => (u ? `${dataBr(u.data).slice(0, 5)}: ${u.series.map((s) => `${s.repeticoes}×${s.pesoKg ?? "—"}`).join(", ")} kg` : "nenhum registro ainda");
+  caixa.innerHTML = html`
+    <div class="registro-cargas">
+      <p class="suave dica">Treino de ${dataBr(r.data)}. Já vem preenchido com a última vez; mude o que você fez hoje. Série em branco não conta.</p>
+      ${r.exercicios.map((x, xi) => html`
+        <div class="exercicio-cargas">
+          <div class="exercicio-topo">
+            <strong>${x.nome}</strong>
+            <span class="suave">${x.seriesPlanejadas} × ${x.repeticoes}</span>
+            <span class="tendencia ${x.tendencia}">${SETAS[x.tendencia]}</span>
+          </div>
+          <small class="suave">Última vez ${ultimaTexto(x.ultimaVez)}${x.melhorPesoKg !== null ? ` · melhor carga ${nf(x.melhorPesoKg, 1)} kg` : ""}</small>
+          ${graficoCargas(x.sessoes)}
+          <div class="series-cargas">
+            ${linhas[xi].map((s, si) => html`
+              <label class="serie-carga"><span>${si + 1}ª</span>
+                <input type="number" min="0" step="1" inputmode="numeric" value="${s.repeticoes}" data-x="${xi}" data-s="${si}" data-c="repeticoes" aria-label="${x.nome}, série ${si + 1}, repetições"> rep
+                <input type="number" min="0" step="0.5" inputmode="decimal" value="${s.pesoKg}" data-x="${xi}" data-s="${si}" data-c="pesoKg" aria-label="${x.nome}, série ${si + 1}, peso em kg"> kg
+              </label>`)}
+          </div>
+        </div>`)}
+      <p class="aviso erro" role="alert" hidden></p>
+      <div class="acoes esquerda"><button type="button" class="botao" data-salvar-cargas>Salvar treino</button></div>
+    </div>`;
+  caixa.querySelectorAll("input[data-c]").forEach((inp) =>
+    inp.addEventListener("input", () => (linhas[inp.dataset.x][inp.dataset.s][inp.dataset.c] = inp.value)),
+  );
+  const botao = caixa.querySelector("[data-salvar-cargas]");
+  botao.addEventListener("click", async () => {
+    botao.disabled = true;
+    try {
+      await api("cargas", {
+        body: {
+          data: r.data, treinoId,
+          exercicios: r.exercicios.map((x, xi) => ({
+            nome: x.nome,
+            series: linhas[xi].map((s) => ({ repeticoes: numero(s.repeticoes), pesoKg: numero(s.pesoKg) })),
+          })),
+        },
+      });
+      await registroDeCargas(caixa, treinoId);
+      caixa.querySelector(".registro-cargas").insertAdjacentHTML("afterbegin", `<p class="aviso info">Treino salvo.</p>`);
+    } catch (e) {
+      mostrarErro(caixa.querySelector(".aviso.erro"), e);
+      botao.disabled = false;
+    }
+  });
+}
+
+/** Mini gráfico da maior carga de cada sessão (decisão 76). */
+function graficoCargas(sessoes) {
+  const pontos = sessoes.filter((s) => s.maiorPesoKg !== null);
+  if (pontos.length < 2) return "";
+  const min = Math.min(...pontos.map((s) => s.maiorPesoKg)) - 1;
+  const max = Math.max(...pontos.map((s) => s.maiorPesoKg)) + 1;
+  const xy = pontos.map((s, i) => `${((i / (pontos.length - 1)) * 200).toFixed(1)},${(36 - ((s.maiorPesoKg - min) / (max - min)) * 32).toFixed(1)}`).join(" ");
+  return html`<svg class="mini-grafico cargas" viewBox="0 0 200 40" preserveAspectRatio="none" role="img"
+    aria-label="Maior carga de ${nf(pontos[0].maiorPesoKg, 1)} a ${nf(pontos.at(-1).maiorPesoKg, 1)} kg"><polyline points="${xy}"></polyline></svg>`;
+}
+
+// ---------- Objetivo (SPEC 3.2, decisão 47) ----------
+
+export const OBJETIVOS = {
+  emagrecer: {
+    titulo: "Emagrecer",
+    texto: "Perder gordura até um peso-alvo, num ritmo seguro.",
+  },
+  recomposicao: {
+    titulo: "Definir o corpo",
+    texto: "Manter o peso, perder gordura e ganhar músculo, com mais proteína e musculação. O corpo muda mesmo com a balança parada.",
+  },
+};
+// "manter" (antes da decisão 49) é lido como definir o corpo.
+const objetivoDe = (m) => (m?.modo === "manter" ? "recomposicao" : "emagrecer");
+
+/** Faixa de peso saudável com a posição de hoje e da meta (OMS: IMC 18,5 a 25). */
+export function faixaHtml(faixa, hojeKg, metaKg) {
+  const valores = [faixa.minKg, faixa.maxKg, hojeKg, metaKg].filter((v) => v !== null && v !== undefined);
+  const ini = Math.min(...valores) - 6;
+  const fim = Math.max(...valores) + 6;
+  const pos = (v) => `${(((v - ini) / (fim - ini)) * 100).toFixed(2)}%`;
+  return html`
+    <div class="faixa" role="img" aria-label="Faixa de peso saudável de ${nf(faixa.minKg, 0)} a ${nf(faixa.maxKg, 0)} kg; hoje ${nf(hojeKg, 1)} kg${metaKg ? `; meta ${nf(metaKg, 1)} kg` : ""}">
+      <div class="faixa-trilho"><div class="faixa-saudavel" style="left:${pos(faixa.minKg)};width:calc(${pos(faixa.maxKg)} - ${pos(faixa.minKg)})"></div></div>
+      <span class="faixa-marca hoje" style="left:${pos(hojeKg)}"><span>Hoje ${nf(hojeKg, 1)} kg</span></span>
+      ${metaKg && Math.abs(metaKg - hojeKg) >= 0.5 ? html`<span class="faixa-marca meta" style="left:${pos(metaKg)}"><span>Meta ${nf(metaKg, 1)} kg</span></span>` : ""}
+    </div>
+    <p class="suave dica">Faixa verde: peso saudável para a sua altura, de ${nf(faixa.minKg, 0)} a ${nf(faixa.maxKg, 0)} kg (IMC da OMS).</p>`;
+}
+
+/** Primeira tela: o objetivo em português simples, com ajuda para quem não sabe. */
+function escolherObjetivo(cartao, estado, ir) {
+  const c = estado.corpoAtual;
+  cartao.innerHTML = html`
+    <h1>Qual é o seu objetivo?</h1>
+    ${c ? html`<p class="suave">Hoje: <strong>${nf(c.pesoKg, 1)} kg</strong>, IMC ${nf(c.imc, 1)}.</p>${faixaHtml(c.faixaSaudavel, c.pesoKg, null)}` : ""}
+    <div class="escolhas">
+      ${Object.entries(OBJETIVOS).map(([k, o]) => html`
+        <button type="button" class="escolha" data-objetivo="${k}"><strong>${o.titulo}</strong><span>${o.texto}</span></button>`)}
+      <button type="button" class="escolha" disabled><strong>Ganhar massa</strong><span>Em breve. Comer acima do gasto pede regras próprias, que ainda estão sendo definidas.</span></button>
+    </div>
+    <div class="acoes"><button type="button" class="link" id="ajuda">Não sei qual escolher. Me ajude</button></div>`;
+  window.scrollTo(0, 0);
+  cartao.querySelectorAll("[data-objetivo]").forEach((b) => b.addEventListener("click", () => ir("detalhes", b.dataset.objetivo)));
+  cartao.querySelector("#ajuda").addEventListener("click", () => ir("ajuda"));
+}
+
+const MOTIVOS_SUGESTAO = {
+  imc_sobrepeso: (r) => `Seu IMC é ${nf(r.imc, 1)}, na faixa de sobrepeso da OMS (a partir de 25).`,
+  cintura_risco: () => "Sua cintura está na faixa de risco aumentado da OMS.",
+  peso_saudavel: (r) => `Seu IMC é ${nf(r.imc, 1)}, na faixa saudável da OMS: dá para mudar o corpo sem mudar o peso, trocando gordura por músculo.`,
+};
+
+/** "Não sei qual é o meu objetivo": duas perguntas e uma sugestão com o motivo. */
+function ajudaObjetivo(cartao, estado, ir) {
+  cartao.innerHTML = html`
+    <button type="button" class="link" id="voltar">← Voltar</button>
+    <h1>Vamos descobrir juntos</h1>
+    <p class="suave">A sugestão usa o seu peso e a sua altura (IMC) e, se você souber, a medida da cintura, que mostra a gordura da barriga.</p>
+    <form id="f" novalidate>
+      <label class="campo curto">Medida da cintura em cm <small class="suave">(opcional)</small>
+        <input type="number" name="cintura" inputmode="decimal" min="1" step="0.5" placeholder="ex.: 90">
+        <small class="suave">Com uma fita métrica, no meio entre a última costela e o osso do quadril, sem apertar.</small>
+      </label>
+      ${erroBox}
+      <div class="acoes"><button class="botao" type="submit">Ver sugestão</button></div>
+    </form>
+    <div id="resultado"></div>`;
+  window.scrollTo(0, 0);
+  cartao.querySelector("#voltar").addEventListener("click", () => ir("escolher"));
+  const f = cartao.querySelector("#f");
+  f.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    enviando(cartao, f.querySelector("[type=submit]"), async () => {
+      const cintura = numero(f.cintura.value);
+      if (Number.isNaN(cintura) || (cintura !== null && cintura <= 0)) throw new Error("Informe a cintura em cm ou deixe em branco.");
+      const r = await api("cadastro/objetivo/sugerir", { body: { cinturaCm: cintura } });
+      const o = OBJETIVOS[r.objetivo];
+      const caixa = cartao.querySelector("#resultado");
+      caixa.innerHTML = html`
+        <div class="sugestao-objetivo">
+          <p class="suave">Sugestão para você</p>
+          <h2>${o.titulo}</h2>
+          <p>${o.texto}</p>
+          <ul>${r.motivos.map((m) => html`<li>${MOTIVOS_SUGESTAO[m](r)}</li>`)}</ul>
+          <div class="acoes">
+            <button class="botao" type="button" id="seguir">Seguir com esta</button>
+            <button class="botao secundario" type="button" id="outra">Escolher outro objetivo</button>
+          </div>
+        </div>`;
+      caixa.querySelector("#seguir").addEventListener("click", () => ir("detalhes", r.objetivo));
+      caixa.querySelector("#outra").addEventListener("click", () => ir("escolher"));
+      caixa.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+  });
+}
+
+/** Cartão "onde você quer chegar": hoje, destino, proteína e o que muda no plano. */
+export function destinoHtml(p) {
+  const d = p.destino;
+  const emagrecer = d.objetivo === "emagrecer";
+  const semanas = emagrecer && !p.deficit.metaAtingida ? Math.ceil(p.deficit.diasRestantes / 7) : null;
+  return html`
+    <div class="destino">
+      <div class="destino-colunas">
+        <div><span class="suave">Hoje</span><strong>${nf(d.pesoAtualKg, 1)} kg</strong><small>IMC ${nf(d.imcAtual, 1)}</small></div>
+        <div class="destino-seta" aria-hidden="true">→</div>
+        <div><span class="suave">${emagrecer ? "Destino" : "Peso de referência"}</span><strong>${nf(d.pesoAlvoKg, 1)} kg</strong>
+          <small>${emagrecer ? `IMC ${nf(d.imcAlvo, 1)}` : "manter perto disso"}</small></div>
+      </div>
+      ${faixaHtml(d.faixaSaudavel, d.pesoAtualKg, emagrecer ? d.pesoAlvoKg : null)}
+      <ul class="destino-lista">
+        ${semanas !== null ? html`<li><strong>Chegada:</strong> ${dataBr(p.deficit.dataAlvo)} (cerca de ${nf(semanas)} semanas)</li>` : ""}
+        <li><strong>Proteína por dia:</strong> cerca de ${nf(d.proteina.gramas)} g (${nf(d.proteina.gPorKg, 1)} g por kg)</li>
+        <li><strong>Calorias por dia:</strong> ${p.metaCalorica !== null ? `${nf(p.metaCalorica)} kcal` : "aparecem depois que você preencher a rotina"}</li>
+        <li><strong>Treino:</strong> ${d.objetivo === "recomposicao"
+          ? "musculação 2 a 3 vezes por semana faz parte do plano: é ela que troca gordura por músculo."
+          : "musculação ajuda a manter os músculos enquanto a gordura vai embora."}</li>
+        ${d.objetivo !== "emagrecer" ? html`<li><strong>Como acompanhar:</strong> o peso deve ficar parecido; a mudança aparece na cintura e nas fotos.</li>` : ""}
+      </ul>
+    </div>`;
+}
+
+/** Reduz a foto no próprio navegador (lado maior até 1080 px, JPEG) antes de guardar. */
+async function reduzirFoto(arquivo) {
+  const imagem = await createImageBitmap(arquivo);
+  for (const [lado, qualidade] of [[1080, 0.85], [900, 0.75], [720, 0.7]]) {
+    const escala = Math.min(1, lado / Math.max(imagem.width, imagem.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(imagem.width * escala);
+    canvas.height = Math.round(imagem.height * escala);
+    canvas.getContext("2d").drawImage(imagem, 0, 0, canvas.width, canvas.height);
+    const url = canvas.toDataURL("image/jpeg", qualidade);
+    if (url.length * 0.75 < 580_000) return url;
+  }
+  throw new Error("Não foi possível reduzir esta foto. Tente outra.");
+}
+
+/** Fotos de referência: hoje e onde quer chegar. Ficam só neste computador. */
+async function fotosHtml(caixa) {
+  const fotos = await api("fotos").catch(() => null);
+  if (!fotos) return (caixa.innerHTML = "");
+  const ultima = (tipo) => fotos.filter((f) => f.tipo === tipo).at(-1);
+  const slot = (tipo, titulo) => {
+    const f = ultima(tipo);
+    return html`
+      <div class="foto-slot">
+        <span class="suave">${titulo}</span>
+        ${f ? html`<img src="/api/fotos/${f.id}" alt="${titulo}">` : html`<div class="foto-vazia" aria-hidden="true"></div>`}
+        <label class="botao secundario pequeno">${f ? "Trocar foto" : "Escolher foto"}<input type="file" accept="image/*" data-tipo="${tipo}" hidden></label>
+        ${f ? html`<button type="button" class="link" data-remover-foto="${f.id}">Remover</button>` : ""}
+      </div>`;
+  };
+  caixa.innerHTML = html`
+    <h2>Fotos <small class="suave">(opcional)</small></h2>
+    <p class="suave">Uma foto sua de hoje e uma do corpo que você quer alcançar ajudam a visualizar o caminho.
+      Elas ficam guardadas só neste computador e não são enviadas para lugar nenhum. A foto do objetivo é uma
+      referência: cada corpo responde de um jeito.</p>
+    <div class="fotos">${slot("atual", "Hoje")}${slot("objetivo", "Onde quero chegar")}</div>
+    <p class="aviso erro" role="alert" hidden id="erroFoto"></p>`;
+  const erro = caixa.querySelector("#erroFoto");
+  caixa.querySelectorAll("input[type=file]").forEach((inp) =>
+    inp.addEventListener("change", async () => {
+      const arquivo = inp.files?.[0];
+      if (!arquivo) return;
+      mostrarErro(erro, null);
+      try {
+        await api("fotos", { body: { tipo: inp.dataset.tipo, dataUrl: await reduzirFoto(arquivo) } });
+        await fotosHtml(caixa);
+      } catch (e) {
+        mostrarErro(erro, e);
+      }
+    }),
+  );
+  caixa.querySelectorAll("[data-remover-foto]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      await api("fotos/remover", { body: { id: Number(b.dataset.removerFoto) } });
+      await fotosHtml(caixa);
+    }),
+  );
+}
+
+/** Segunda tela: os detalhes do objetivo, o destino ao vivo e as fotos. */
+function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
+  const o = OBJETIVOS[objetivo];
+  const atual = estado.rascunhoMeta ?? estado.metaAtiva;
+  const m = atual && objetivoDe(atual) === "emagrecer" ? atual : null;
+  const emagrecer = objetivo === "emagrecer";
+  const faixa = estado.corpoAtual?.faixaSaudavel;
+  cartao.innerHTML = html`
+    <button type="button" class="link" id="trocar">← Trocar objetivo</button>
+    <h1>${o.titulo}</h1>
+    <p class="suave">${o.texto}</p>
+    <form id="f" novalidate>
+      ${emagrecer ? html`
+        <label class="campo curto">Peso-alvo (kg)
+          <input type="number" name="alvo" inputmode="decimal" min="1" step="0.1" value="${m?.pesoAlvoKg ?? ""}" required>
+          ${faixa ? html`<small class="suave">Faixa saudável para a sua altura: ${nf(faixa.minKg, 0)} a ${nf(faixa.maxKg, 0)} kg.</small>` : ""}
+        </label>
+        <fieldset class="campo">
+          <legend>Como você quer definir a meta?</legend>
+          <div class="opcoes">
+            <label><input type="radio" name="modo" value="data" ${m?.modo !== "ritmo" ? "checked" : ""}> Chegar até uma data</label>
+            <label><input type="radio" name="modo" value="ritmo" ${m?.modo === "ritmo" ? "checked" : ""}> Perder num ritmo por semana</label>
+          </div>
+        </fieldset>
+        <label class="campo curto" id="campoData">Data-alvo
+          <input type="date" name="data" min="${estado.hoje}" value="${m?.modo === "data" ? m.dataAlvo : ""}">
+        </label>
+        <div class="grade" id="campoRitmo">
+          <label class="campo">Ritmo por semana
+            <input type="number" name="ritmo" inputmode="decimal" min="0" step="0.05" value="${m?.modo === "ritmo" ? m.ritmo.valor : ""}">
+          </label>
+          <label class="campo">Unidade
+            <select name="unidade">
+              <option value="percentual" ${m?.modo === "ritmo" && m.ritmo.unidade === "percentual" ? "selected" : ""}>% do peso</option>
+              <option value="kg" ${m?.modo === "ritmo" && m.ritmo.unidade === "kg" ? "selected" : ""}>kg</option>
+            </select>
+          </label>
+        </div>` : ""}
+      <div id="previa" class="previa" aria-live="polite"></div>
+      <div id="fotos" class="bloco-fotos"></div>
+      ${erroBox}
+      <div class="acoes"><button class="botao" type="submit">Continuar</button></div>
+    </form>`;
+  window.scrollTo(0, 0);
+  cartao.querySelector("#trocar").addEventListener("click", () => ir("escolher"));
+  const f = cartao.querySelector("#f");
+  const caixa = cartao.querySelector("#previa");
+  fotosHtml(cartao.querySelector("#fotos"));
+
+  const ler = () => {
+    if (!emagrecer) return { objetivo };
+    const alvo = numero(f.alvo.value);
+    if (!alvo) return null;
+    if (f.modo.value === "data") return f.data.value ? { objetivo, pesoAlvoKg: alvo, modo: "data", dataAlvo: f.data.value } : null;
+    const valor = numero(f.ritmo.value);
+    return valor ? { objetivo, pesoAlvoKg: alvo, modo: "ritmo", ritmo: { unidade: f.unidade.value, valor } } : null;
+  };
+
+  const mostrarCampos = () => {
+    if (!emagrecer) return;
+    cartao.querySelector("#campoData").hidden = f.modo.value !== "data";
+    cartao.querySelector("#campoRitmo").hidden = f.modo.value !== "ritmo";
+  };
+
+  const usarData = (data) => {
+    f.modo.value = "data";
+    f.data.value = data;
+    mostrarCampos();
+    atualizar();
+  };
+
+  const desenharPrevia = (p) => {
+    caixa.innerHTML = html`${emagrecer ? ritmoHtml(p) : ""}${destinoHtml(p)}`;
+    caixa.querySelectorAll("[data-usar]").forEach((b) => b.addEventListener("click", () => usarData(b.dataset.usar)));
+  };
+
+  const atualizar = aoParar(async () => {
+    const def = ler();
+    if (!def) {
+      caixa.innerHTML = html`<p class="suave">Preencha o peso-alvo e a ${f.modo.value === "data" ? "data" : "velocidade"} para ver o seu destino.</p>`;
+      return;
+    }
+    try {
+      desenharPrevia(await api("cadastro/meta/previa", { body: def }));
+    } catch (e) {
+      caixa.innerHTML = html`<div class="aviso erro">${mensagemMeta(e)}</div>`;
+    }
+  });
+
+  f.addEventListener("input", (ev) => ev.target.type !== "file" && atualizar());
+  f.addEventListener("change", (ev) => {
+    if (ev.target.type === "file") return;
+    mostrarCampos();
+    atualizar();
+  });
+  mostrarCampos();
+  atualizar();
+
+  f.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    enviando(cartao, f.querySelector("[type=submit]"), async () => {
+      const def = ler();
+      if (!def) throw new Error("Preencha o peso-alvo e a data ou o ritmo.");
+      try {
+        await api("cadastro/meta", { body: def });
+      } catch (e) {
+        if (e.codigo === "META_INSEGURA" && e.detalhes?.sugestao) {
+          desenharPrevia({ ...(await api("cadastro/meta/previa", { body: def })) });
+        }
+        throw new Error(mensagemMeta(e));
+      }
+      avancar();
+    });
+  });
+}
+
+/**
+ * Ritmo da meta, sem veredito (decisão 54): se a meta é tranquila ou agressiva depende também do gasto com
+ * a rotina e os treinos, que ainda não foram informados. O semáforo completo aparece na alimentação.
+ */
+export function ritmoHtml(p) {
+  const d = p.deficit;
+  if (d.metaAtingida) return html`<div class="aviso info">Você já está no peso-alvo. Não há déficit a cumprir.</div>`;
+  return html`
+    <div class="ritmo-meta">
+      <dl class="numeros compacto">
+        <div><dt>Ritmo</dt><dd>${nf(d.ritmoKgSemana, 2)} kg</dd><small>por semana (${nf(d.ritmoPercentualSemana, 2)}% do peso)</small></div>
+        <div><dt>Chegada</dt><dd>${dataBr(d.dataAlvo)}</dd><small>em ${nf(d.diasRestantes)} dias</small></div>
+        <div><dt>Déficit</dt><dd>${nf(d.D)} kcal</dd><small>por dia</small></div>
+      </dl>
+      <p class="suave dica">Se essa meta é tranquila ou puxada depende também de quanto você gasta no dia a dia e nos treinos.
+        O app avalia isso na etapa de alimentação, depois da rotina e dos treinos.</p>
+    </div>`;
+}
+
+/**
+ * Quadro do gasto e da meta na alimentação (decisões 54 e 55): de onde vem o gasto, quanto comer para o
+ * objetivo e a data, o semáforo completo e a meta de proteína. Com semáforo vermelho, oferece as datas seguras.
+ */
+function desenharBalanco(quadro, b, recarregar, podeAjustarMeta = true) {
+  const p = b.previa;
+  const manter = b.meta.modo === "manter";
+  const c = b.composicao;
+  quadro.innerHTML = html`
+    <h2>Seu gasto e a sua meta</h2>
+    <dl class="numeros conta">
+      <div><dt>Basal</dt><dd>${nf(c.basal)} <span class="unidade">kcal</span></dd><small>o corpo em repouso</small></div>
+      <div><dt>Dia a dia</dt><dd>+${nf(c.rotina)} <span class="unidade">kcal</span></dd><small>trabalho, deslocamento e tarefas</small></div>
+      <div><dt>Treinos</dt><dd>+${nf(c.treinos)} <span class="unidade">kcal</span></dd><small>média por dia na semana</small></div>
+      <div class="total"><dt>Meta de calorias</dt><dd>${p.metaCalorica !== null ? html`${nf(p.metaCalorica)} <span class="unidade">kcal</span>` : "—"}</dd>
+        <small>${manter ? "no gasto do dia, para manter o peso" : `por dia · déficit de ${nf(p.deficit.D)} kcal`}</small></div>
+    </dl>
+    <p class="suave dica">Gasto médio de ${nf(b.gastoMedio)} kcal por dia${b.gastoTotalNaMeta ? `, ou ${nf(b.gastoTotalNaMeta)} kcal contando a digestão` : ""}.
+      ${manter ? "Para definir o corpo, a meta fica no gasto." : `Para chegar a ${nf(b.meta.pesoAlvoKg, 1)} kg até ${dataBr(p.deficit.dataAlvo)}, come-se ${nf(p.deficit.D)} kcal a menos que o gasto.`}</p>
+    ${manter ? "" : previaHtml(p, null, { completo: true, avaliacao: true })}
+    ${p.cor === "vermelho" && p.sugestao ? html`
+      <div class="sugestoes">
+        ${p.sugestao.primeiraSegura ? html`<button type="button" class="botao secundario pequeno" data-usar="${p.sugestao.primeiraSegura}">Mudar a data para ${dataBr(p.sugestao.primeiraSegura)}</button>` : ""}
+        ${p.sugestao.primeiraVerde && p.sugestao.primeiraVerde !== p.sugestao.primeiraSegura ? html`<button type="button" class="botao secundario pequeno" data-usar="${p.sugestao.primeiraVerde}">Mudar para ${dataBr(p.sugestao.primeiraVerde)} (verde)</button>` : ""}
+        ${podeAjustarMeta ? html`<a class="botao secundario pequeno" href="#/cadastro/meta">Ajustar a meta</a>` : ""}
+      </div>` : ""}
+    ${b.cardapio.some((x) => x.foraDaMeta) ? html`
+      <div class="aviso atencao aviso-acao">
+        <span>Seu cardápio salvo tem ${b.cardapio.map((x) => `${nf(x.total)} kcal`).join(" / ")}, longe da meta de ${nf(p.metaCalorica)} kcal.
+          Ajustar mantém os mesmos alimentos e opções e muda só as porções.</span>
+        <button type="button" class="botao pequeno" id="ajustarCardapio">Ajustar o cardápio à meta</button>
+      </div>` : ""}
+    <p class="proteina-meta"><strong>Meta de proteína:</strong> ${nf(b.proteina.gramas)} g por dia
+      <span class="suave">(${nf(b.proteina.gPorKg, 1)} g por kg, ISSN)</span></p>
+    <p class="aviso erro" role="alert" hidden id="erroBalanco"></p>`;
+  quadro.querySelector("#ajustarCardapio")?.addEventListener("click", async (ev) => {
+    const botao = ev.currentTarget;
+    botao.disabled = true;
+    botao.textContent = "Ajustando…";
+    try {
+      await api("dieta/ajustar-a-meta", { body: {} });
+      recarregar();
+    } catch (e) {
+      mostrarErro(quadro.querySelector("#erroBalanco"), e);
+      botao.disabled = false;
+      botao.textContent = "Ajustar o cardápio à meta";
+    }
+  });
+  quadro.querySelectorAll("[data-usar]").forEach((botao) =>
+    botao.addEventListener("click", async () => {
+      botao.disabled = true;
+      try {
+        await api("cadastro/meta", { body: { ...b.meta, modo: "data", dataAlvo: botao.dataset.usar } });
+        recarregar();
+      } catch (e) {
+        mostrarErro(quadro.querySelector("#erroBalanco"), e);
+        botao.disabled = false;
+      }
+    }),
+  );
+}
+
+// ---------- Páginas de Dieta e Treino, depois do cadastro (decisão 61) ----------
+
+/** Mostra a etapa de alimentação ou de treinos fora do cadastro, para ver e mudar o plano a qualquer momento. */
+export async function telaPlano(alvo, etapa) {
+  const estado = await api("cadastro");
+  estado.foraDoCadastro = true;
+  alvo.innerHTML = html`<section class="cartao" id="etapa"></section>`;
+  const cartao = alvo.querySelector("#etapa");
+  const recarregar = () => telaPlano(alvo, etapa);
+  await ETAPAS[etapa](cartao, estado, recarregar);
 }

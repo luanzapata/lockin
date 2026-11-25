@@ -20,6 +20,17 @@ export async function kcalDaPorcao(tacoId, gramas) {
   }
 }
 
+/** Calorias e macros de `gramas` de um alimento da TACO, calculados no servidor. Devolve null se não der. */
+export async function porcaoDaTaco(tacoId, gramas) {
+  if (!(gramas > 0)) return null;
+  try {
+    const r = await api("alimentos/porcao", { body: { id: tacoId, quantidade: gramas } });
+    return { kcal: r.kcal, macros: r.macros };
+  } catch {
+    return null;
+  }
+}
+
 let contador = 0;
 
 /**
@@ -66,7 +77,7 @@ export function ligarBuscaTaco(inp, aoEscolher) {
     opcoes = r.alimentos;
     lista.innerHTML = opcoes.length
       ? html`${opcoes.map((a, i) => html`<li role="option" id="${lista.id}-${i}" data-i="${i}">
-          <span>${a.nome}</span><small>${nf(a.kcal)} kcal / 100 g</small></li>`)}`
+          <span>${a.nome}</span><small>${nf(a.kcal)} kcal / 100 g${/^IBGE/.test(a.categoria ?? "") ? " · IBGE" : ""}</small></li>`)}`
       : html`<li class="vazia">Nada na TACO com esse nome. Digite as calorias à mão.</li>`;
     lista.querySelectorAll("li[data-i]").forEach((li) =>
       li.addEventListener("mousedown", (ev) => {

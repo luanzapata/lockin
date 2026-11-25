@@ -1,12 +1,16 @@
 /**
- * Abre o Lock IN: liga o servidor local e abre o navegador.
+ * Abre o lockin: liga o servidor local e abre o navegador.
  * Uso: `npm start` (ou o atalho "Lock IN" na área de trabalho).
  * Opções: `--sem-navegador` não abre o navegador; LOCKIN_PORTA troca a porta (padrão 4321);
  * LOCKIN_BANCO usa outro arquivo de banco (útil para testar sem mexer nos dados reais).
  */
 import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { abrirBanco, CAMINHO_PADRAO } from "../db/conexao";
 import { usuarioPrincipal } from "../db/usuarios";
+import { carregarBasePof, juntarBases } from "../servicos/pof";
 import { carregarBaseTaco } from "../servicos/taco";
 import { criarServidor } from "./app";
 
@@ -21,7 +25,7 @@ function abrirNoNavegador(url: string): void {
   spawn(cmd, args as string[], { detached: true, stdio: "ignore" }).unref();
 }
 
-/** Se a porta já está ocupada, confere se é o próprio Lock IN já aberto. */
+/** Se a porta já está ocupada, confere se é o próprio lockin já aberto. */
 async function jaEstaAberto(): Promise<boolean> {
   try {
     const r = await fetch(`http://127.0.0.1:${PORTA}/api/estado`);
@@ -35,12 +39,15 @@ async function jaEstaAberto(): Promise<boolean> {
 const CAMINHO_BANCO = process.env.LOCKIN_BANCO ?? CAMINHO_PADRAO;
 const db = abrirBanco(CAMINHO_BANCO);
 const usuarioId = usuarioPrincipal(db);
-const taco = carregarBaseTaco();
-const servidor = criarServidor({ db, usuarioId, taco });
+// TACO + pratos prontos do IBGE numa só lista (decisão 80).
+const taco = juntarBases(carregarBaseTaco(), carregarBasePof());
+// Fotos ao lado do banco (dados/fotos). No banco de teste em memória, numa pasta temporária.
+const pastaFotos = CAMINHO_BANCO === ":memory:" ? mkdtempSync(join(tmpdir(), "lockin-fotos-")) : join(dirname(CAMINHO_BANCO), "fotos");
+const servidor = criarServidor({ db, usuarioId, taco, pastaFotos });
 
 servidor.on("error", async (e: NodeJS.ErrnoException) => {
   if (e.code === "EADDRINUSE" && (await jaEstaAberto())) {
-    console.log("O Lock IN já estava aberto. Abrindo o navegador nele.");
+    console.log("O lockin já estava aberto. Abrindo o navegador nele.");
     abrirNoNavegador(ENDERECO);
     db.close();
     process.exit(0);
@@ -52,7 +59,7 @@ servidor.on("error", async (e: NodeJS.ErrnoException) => {
 
 servidor.listen(PORTA, "127.0.0.1", () => {
   console.log("");
-  console.log("  Lock IN está aberto em " + ENDERECO);
+  console.log("  lockin está aberto em " + ENDERECO);
   console.log("  Dados salvos em " + CAMINHO_BANCO);
   console.log(taco ? `  Tabela TACO: ${taco.alimentos.length} alimentos` : "  Tabela TACO não instalada (rode: npm run taco)");
   console.log("");
