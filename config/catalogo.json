@@ -19,11 +19,30 @@
     { "codigo": "11477", "nome": "Trabalho físico, esforço vigoroso", "met": 6.5 },
     { "codigo": "11050", "nome": "Carregando cargas pesadas", "met": 8.0 }
   ],
+  "perguntasRotina": {
+    "origem": "Decisão 50: a rotina é montada a partir de perguntas simples; cada resposta aponta para um item da rotina acima (Compendium 2024). O resto do dia conta como 'Sentado, descanso ou TV' (o lado conservador).",
+    "sono": "07030",
+    "tarefas": "05030",
+    "trabalhos": [
+      { "codigo": "11582", "nome": "Sentado no computador ou no escritório" },
+      { "codigo": "09060", "nome": "Estudando, sentado" },
+      { "codigo": "16010", "nome": "Dirigindo (motorista, entregas de carro)" },
+      { "codigo": "11600", "nome": "Em pé, com pouco movimento (caixa, balcão, atendimento)" },
+      { "codigo": "11610", "nome": "Em pé e se movimentando (cozinha, enfermagem, limpeza, salão)" },
+      { "codigo": "11476", "nome": "Trabalho físico moderado (estoque, entregas a pé, obra leve)" },
+      { "codigo": "11477", "nome": "Trabalho físico pesado (construção, carga e descarga)" }
+    ],
+    "deslocamentos": [
+      { "codigo": "16010", "nome": "Dirigindo carro ou moto" },
+      { "codigo": "16015", "nome": "De ônibus, metrô ou carona" },
+      { "codigo": "17152", "nome": "A pé" }
+    ]
+  },
   "atividades": [
-    { "grupo": "Musculação", "codigo": "02054", "nome": "Musculação, vários exercícios, 8 a 15 repetições", "met": 3.5 },
-    { "grupo": "Musculação", "codigo": "02052", "nome": "Musculação, agachamento/terra, esforço lento ou explosivo", "met": 5.0 },
-    { "grupo": "Musculação", "codigo": "02050", "nome": "Musculação, powerlifting ou fisiculturismo (vigoroso)", "met": 6.0 },
-    { "grupo": "Musculação", "codigo": "02061", "nome": "Academia, musculação + aeróbico na mesma visita", "met": 5.0 },
+    { "grupo": "Musculação", "codigo": "02054", "nome": "Musculação, vários exercícios, 8 a 15 repetições", "met": 3.5, "padrao": true, "explicacao": "Musculação comum (vários exercícios, 8 a 15 repetições)" },
+    { "grupo": "Musculação", "codigo": "02052", "nome": "Musculação, agachamento/terra, esforço lento ou explosivo", "met": 5.0, "explicacao": "Treino focado em agachamento e levantamento terra, bem pesado ou explosivo" },
+    { "grupo": "Musculação", "codigo": "02050", "nome": "Musculação, powerlifting ou fisiculturismo (vigoroso)", "met": 6.0, "explicacao": "Treino de força muito pesado (powerlifting ou preparação de fisiculturismo)" },
+    { "grupo": "Musculação", "codigo": "02061", "nome": "Academia, musculação + aeróbico na mesma visita", "met": 5.0, "explicacao": "Musculação e aeróbico (esteira, bicicleta) na mesma ida à academia" },
     { "grupo": "Calistenia", "codigo": "02024", "nome": "Calistenia leve", "met": 2.8, "intensidade": "leve" },
     { "grupo": "Calistenia", "codigo": "02022", "nome": "Calistenia moderada", "met": 3.8, "intensidade": "moderada" },
     { "grupo": "Calistenia", "codigo": "02020", "nome": "Calistenia vigorosa", "met": 7.5, "intensidade": "vigorosa" },

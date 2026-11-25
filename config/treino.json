@@ -1,0 +1,91 @@
+{
+  "fonte": "Montador de treino do Lock IN (SPEC §3.8, decisões 30 e 46). Regras de séries, repetições, descanso, frequência e divisão: American College of Sports Medicine. Progression models in resistance training for healthy adults. Med Sci Sports Exerc 2009;41(3):687-708 (ACSM 2009); e Garber CE et al. ACSM position stand: quantity and quality of exercise. Med Sci Sports Exerc 2011;43(7):1334-59 (ACSM 2011). Nomes de exercícios: exercícios comuns de academia e de peso do corpo.",
+  "regras": {
+    "segundosPorRepeticao": { "valor": 4, "fonte": "ACSM 2009: velocidade moderada, 1 a 2 s na subida e 1 a 2 s na descida; usado o limite maior para estimar o tempo da sessão", "status": "provisório" },
+    "descansoMaximoSegundos": { "valor": 120, "fonte": "ACSM 2009: 1 a 2 min de descanso entre séries de 8 a 12 repetições; usado o limite maior para estimar o tempo da sessão", "status": "provisório" },
+    "diasMinimos": { "valor": 1, "fonte": "Padrão do app: aceita até 1 dia, com aviso de frequência abaixo da recomendada", "status": "definido" },
+    "diasMaximos": { "valor": 6, "fonte": "ACSM 2009: até 6 dias por semana para avançados; ao menos 1 dia de descanso", "status": "definido" },
+    "vezesPorGrupoMinimo": { "valor": 2, "fonte": "ACSM 2011: cada grande grupo muscular 2 a 3 vezes por semana", "status": "provisório" },
+    "diasMaximosIniciante": { "valor": 3, "fonte": "ACSM 2009: iniciantes, 2 a 3 dias por semana", "status": "provisório" },
+    "intervaloMinimoMesmoTreinoDias": { "valor": 2, "fonte": "ACSM 2011: pelo menos 48 h entre sessões do mesmo grupo muscular", "status": "provisório" }
+  },
+  "niveis": [
+    { "codigo": "iniciante", "nome": "Iniciante (menos de 6 meses treinando ou parado há muito tempo)", "series": 2, "repeticoesMin": 8, "repeticoesMax": 12, "descanso": "1 a 2 min",
+      "fonte": "ACSM 2009: iniciantes, 1 a 3 séries de 8 a 12 repetições; ACSM 2011: 2 a 4 séries. Adotadas 2 séries" },
+    { "codigo": "intermediario", "nome": "Intermediário (6 meses a 2 anos treinando sem parar)", "series": 3, "repeticoesMin": 8, "repeticoesMax": 12, "descanso": "1 a 2 min",
+      "fonte": "ACSM 2009: intermediários, várias séries de 8 a 12 repetições (1 a 12 conforme o objetivo). Adotadas 3 séries" },
+    { "codigo": "avancado", "nome": "Avançado (mais de 2 anos treinando sem parar)", "series": 4, "repeticoesMin": 6, "repeticoesMax": 12, "descanso": "1 a 2 min",
+      "fonte": "ACSM 2009: avançados, 3 a 6 séries de 6 a 12 repetições para hipertrofia. Adotadas 4 séries" }
+  ],
+  "locais": [
+    { "codigo": "academia", "nome": "Academia", "atividade": "02054", "fonte": "Compendium 2024, 02054: musculação, vários exercícios, 8 a 15 repetições" },
+    { "codigo": "casa", "nome": "Em casa, com o peso do corpo", "atividade": "02022", "fonte": "Compendium 2024, 02022: calistenia (flexões, abdominais, agachamentos), esforço moderado" }
+  ],
+  "divisoes": [
+    { "codigo": "FB", "nome": "Corpo inteiro", "descricao": "O corpo todo em cada treino.", "treinos": [
+      { "letra": "A", "nome": "Corpo inteiro", "grupos": [["pernas", 1], ["peito", 1], ["costas", 1], ["posterior", 1], ["ombros", 1], ["abdomen", 1], ["biceps", 1], ["triceps", 1]] }
+    ] },
+    { "codigo": "AB", "nome": "AB (superiores e inferiores)", "descricao": "Um dia a parte de cima, no outro as pernas.", "treinos": [
+      { "letra": "A", "nome": "Peito, costas, ombros e braços", "grupos": [["peito", 2], ["costas", 2], ["ombros", 1], ["biceps", 1], ["triceps", 1]] },
+      { "letra": "B", "nome": "Pernas, glúteos e abdômen", "grupos": [["pernas", 2], ["posterior", 2], ["panturrilha", 1], ["abdomen", 1]] }
+    ] },
+    { "codigo": "ABC", "nome": "ABC", "descricao": "Três treinos diferentes, em rodízio.", "treinos": [
+      { "letra": "A", "nome": "Peito, ombros e tríceps", "grupos": [["peito", 3], ["ombros", 2], ["triceps", 2]] },
+      { "letra": "B", "nome": "Costas, bíceps e abdômen", "grupos": [["costas", 3], ["biceps", 2], ["abdomen", 1]] },
+      { "letra": "C", "nome": "Pernas e glúteos", "grupos": [["pernas", 3], ["posterior", 2], ["panturrilha", 1]] }
+    ] },
+    { "codigo": "ABCD", "nome": "ABCD", "descricao": "Quatro treinos diferentes, em rodízio.", "treinos": [
+      { "letra": "A", "nome": "Peito e tríceps", "grupos": [["peito", 3], ["triceps", 2]] },
+      { "letra": "B", "nome": "Costas e bíceps", "grupos": [["costas", 3], ["biceps", 2]] },
+      { "letra": "C", "nome": "Pernas e glúteos", "grupos": [["pernas", 3], ["posterior", 2], ["panturrilha", 1]] },
+      { "letra": "D", "nome": "Ombros e abdômen", "grupos": [["ombros", 3], ["abdomen", 2]] }
+    ] },
+    { "codigo": "ABCDE", "nome": "ABCDE", "descricao": "Cinco treinos diferentes, um grupo por dia.", "treinos": [
+      { "letra": "A", "nome": "Peito", "grupos": [["peito", 4]] },
+      { "letra": "B", "nome": "Costas", "grupos": [["costas", 4]] },
+      { "letra": "C", "nome": "Pernas e glúteos", "grupos": [["pernas", 3], ["posterior", 2], ["panturrilha", 1]] },
+      { "letra": "D", "nome": "Ombros", "grupos": [["ombros", 4]] },
+      { "letra": "E", "nome": "Braços e abdômen", "grupos": [["biceps", 2], ["triceps", 2], ["abdomen", 2]] }
+    ] }
+  ],
+  "recomendacao": {
+    "fonte": "ACSM 2009: iniciantes, corpo inteiro 2 a 3 dias; intermediários, corpo inteiro 3 dias ou superiores/inferiores 4 dias; avançados, divisões por grupo 4 a 6 dias. ACSM 2011: cada grupo 2 a 3 vezes por semana, por isso com 4 a 6 dias o app prefere AB ou ABC, com que cada grupo cai ao menos 2 vezes (com 5 dias, ABC deixaria um treino 1 vez só)",
+    "porDias": {
+      "1": { "iniciante": "FB", "intermediario": "FB", "avancado": "FB" },
+      "2": { "iniciante": "FB", "intermediario": "FB", "avancado": "FB" },
+      "3": { "iniciante": "FB", "intermediario": "FB", "avancado": "ABC" },
+      "4": { "iniciante": "AB", "intermediario": "AB", "avancado": "AB" },
+      "5": { "iniciante": "AB", "intermediario": "AB", "avancado": "AB" },
+      "6": { "iniciante": "AB", "intermediario": "ABC", "avancado": "ABC" }
+    }
+  },
+  "grupos": [
+    { "codigo": "peito", "nome": "Peito",
+      "academia": ["Supino reto com barra", "Supino inclinado com halteres", "Crucifixo com halteres", "Crossover no cabo", "Supino na máquina"],
+      "casa": ["Flexão de braço", "Flexão inclinada (mãos no sofá)", "Flexão com joelhos apoiados", "Flexão declinada (pés no sofá)"] },
+    { "codigo": "costas", "nome": "Costas",
+      "academia": ["Puxada frontal no pulley", "Remada baixa no cabo", "Remada curvada com barra", "Remada unilateral com halter", "Barra fixa (ou graviton)"],
+      "casa": ["Remada curvada com mochila", "Remada invertida (debaixo de uma mesa firme)", "Superman (lombar)", "Remada unilateral com mochila"] },
+    { "codigo": "ombros", "nome": "Ombros",
+      "academia": ["Desenvolvimento com halteres", "Elevação lateral com halteres", "Crucifixo inverso (posterior de ombro)", "Elevação frontal com halteres"],
+      "casa": ["Flexão pike (quadril alto)", "Elevação lateral com garrafas de água", "Elevação frontal com mochila", "Prancha com toque no ombro"] },
+    { "codigo": "biceps", "nome": "Bíceps",
+      "academia": ["Rosca direta com barra", "Rosca alternada com halteres", "Rosca martelo", "Rosca no cabo"],
+      "casa": ["Rosca com mochila", "Rosca martelo com garrafas de água"] },
+    { "codigo": "triceps", "nome": "Tríceps",
+      "academia": ["Tríceps na polia (corda)", "Tríceps testa", "Tríceps francês com halter", "Mergulho no banco"],
+      "casa": ["Mergulho em cadeira", "Flexão fechada (mãos juntas)", "Tríceps francês com mochila"] },
+    { "codigo": "pernas", "nome": "Pernas (coxas)",
+      "academia": ["Agachamento livre", "Leg press", "Cadeira extensora", "Afundo com halteres", "Agachamento no hack"],
+      "casa": ["Agachamento livre", "Afundo alternado", "Agachamento búlgaro (pé de trás no sofá)", "Agachamento com salto"] },
+    { "codigo": "posterior", "nome": "Glúteos e posterior de coxa",
+      "academia": ["Stiff com barra", "Mesa flexora", "Elevação de quadril (hip thrust)", "Cadeira abdutora"],
+      "casa": ["Ponte de glúteo", "Ponte de glúteo com uma perna", "Stiff com mochila", "Abdução deitado de lado"] },
+    { "codigo": "panturrilha", "nome": "Panturrilha",
+      "academia": ["Panturrilha em pé na máquina", "Panturrilha sentado"],
+      "casa": ["Panturrilha em pé no degrau", "Panturrilha com uma perna"] },
+    { "codigo": "abdomen", "nome": "Abdômen",
+      "academia": ["Abdominal no solo", "Elevação de pernas", "Abdominal na polia", "Abdominal bicicleta"],
+      "casa": ["Abdominal no solo", "Abdominal bicicleta", "Abdominal oblíquo (cruzado)", "Elevação de pernas deitado"] }
+  ]
+}

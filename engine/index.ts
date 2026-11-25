@@ -16,3 +16,7 @@ export * from "./sugestao";
 export * from "./alimentos";
 export * from "./resumo";
 export * from "./cardapio";
+export * from "./treino";
+export * from "./objetivo";
+export * from "./rotinaSimples";
+export * from "./progressao";

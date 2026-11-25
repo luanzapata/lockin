@@ -43,19 +43,32 @@ describe("divisão da meta entre as refeições (decisão 45, pesos do PAT)", ()
 describe("ajuste das porções", () => {
   const modelo = C.refeicoes.find((r) => r.id === "principal-frango-arroz-feijao")!;
 
+  const passoDe = (id: number) => (C.medidas[String(id)] ? C.medidas[String(id)]!.gramas * C.medidas[String(id)]!.passo : P.arredondamentoPorcaoGramas);
+
   it("não fica abaixo do alvo e passa dele no máximo um passo de arredondamento por item", () => {
-    const o = ajustarPorcoes(modelo, 700, FALSA, P);
+    const o = ajustarPorcoes(modelo, 700, FALSA, P, C);
     expect(o.kcal).toBeGreaterThanOrEqual(700);
-    const folga = modelo.itens.filter((i) => !i.fixo).reduce((s, i) => s + (FALSA.get(i.tacoId)! * P.arredondamentoPorcaoGramas) / 100 + 1, 0);
+    const folga = modelo.itens.filter((i) => !i.fixo).reduce((s, i) => s + (FALSA.get(i.tacoId)! * passoDe(i.tacoId)) / 100 + 1, 0);
     expect(o.kcal).toBeLessThanOrEqual(700 + folga);
   });
 
-  it("itens fixos (salada, azeite) mantêm a quantidade; os outros ficam em múltiplos do passo", () => {
-    const o = ajustarPorcoes(modelo, 1000, FALSA, P);
+  it("itens fixos (salada, azeite) mantêm a quantidade; os outros andam em meias medidas ou em gramas", () => {
+    const o = ajustarPorcoes(modelo, 1000, FALSA, P, C);
     for (const [i, item] of o.itens.entries()) {
       if (modelo.itens[i]!.fixo) expect(item.gramas).toBe(modelo.itens[i]!.gramas);
-      else expect(item.gramas % P.arredondamentoPorcaoGramas).toBe(0);
+      else expect(item.gramas % passoDe(item.tacoId)).toBeCloseTo(0, 9);
     }
+  });
+
+  it("medida caseira do IBGE (decisão 51): ovo em unidades inteiras de 45 g, pão francês em meias de 25 g", () => {
+    const ovo = C.refeicoes.find((r) => r.id === "cafe-pao-ovo")!;
+    const o = ajustarPorcoes(ovo, 400, FALSA, P, C);
+    const itemOvo = o.itens.find((i) => i.tacoId === 488)!;
+    expect(itemOvo.medida).toMatchObject({ singular: "unidade", gramasPorMedida: 45 });
+    expect(Number.isInteger(itemOvo.medida!.quantidade)).toBe(true);
+    expect(itemOvo.gramas).toBe(itemOvo.medida!.quantidade * 45);
+    const pao = o.itens.find((i) => i.tacoId === 53)!;
+    expect((pao.medida!.quantidade * 2) % 1).toBe(0);
   });
 });
 
@@ -101,7 +114,7 @@ describe("montarCardapio", () => {
     expect(codigoErro(() => montarCardapio({ metaKcal: 2000, refeicoesPorDia: 3, excluir: ["chocolate"] }, C, FALSA, P))).toBe("ENTRADA_INVALIDA");
   });
 
-  it("propriedade: o dia nunca fica abaixo da meta, nenhuma opção fica abaixo da sua parte e nada excluído aparece", () => {
+  it("propriedade (decisão 65): o dia fica perto da meta, nunca abaixo do piso; cada opção respeita o mínimo; nada excluído aparece", () => {
     const codigos = C.restricoes.map((r) => r.codigo);
     fc.assert(
       fc.property(
@@ -109,22 +122,36 @@ describe("montarCardapio", () => {
         fc.constantFrom(3, 4, 5),
         fc.subarray(codigos),
         fc.array(fc.nat(6), { minLength: 5, maxLength: 5 }),
-        (meta, n, excluir, deslocamentos) => {
+        fc.constantFrom(1200, 1500),
+        (meta, n, excluir, deslocamentos, piso) => {
           let c;
           try {
-            c = montarCardapio({ metaKcal: meta, refeicoesPorDia: n, excluir, deslocamentos }, C, FALSA, P);
+            c = montarCardapio({ metaKcal: meta, refeicoesPorDia: n, excluir, deslocamentos, pisoKcal: Math.min(piso, meta) }, C, FALSA, P);
           } catch (e) {
             return e instanceof ErroMotor && e.codigo === "ENTRADA_INVALIDA";
           }
-          expect(c.totalKcal).toBeGreaterThanOrEqual(meta);
-          for (const r of c.refeicoes) for (const o of r.opcoes) {
-            expect(o.kcal).toBeGreaterThanOrEqual(r.alvoKcal);
-            expect(C.refeicoes.find((m) => m.id === o.id)!.contem.some((x) => excluir.includes(x))).toBe(false);
-          }
+          // O plano conta a maior opção de cada refeição: o dia nunca fica abaixo da tolerância nem do piso.
+          expect(c.totalKcal).toBeGreaterThanOrEqual(Math.floor(meta * (1 - P.toleranciaPorcaoAbaixo)));
+          expect(c.totalKcal).toBeGreaterThanOrEqual(Math.min(piso, meta) - n);
+          const partes = dividirMeta(meta, C.estruturas[String(n)]!, P);
+          c.refeicoes.forEach((r, i) => {
+            const minimo = Math.max(partes[i]! * (1 - P.toleranciaPorcaoAbaixo), (partes[i]! * Math.min(piso, meta)) / meta);
+            for (const o of r.opcoes) {
+              expect(o.kcal).toBeGreaterThanOrEqual(Math.ceil(minimo) - 1);
+              expect(C.refeicoes.find((m) => m.id === o.id)!.contem.some((x) => excluir.includes(x))).toBe(false);
+            }
+          });
           return true;
         },
       ),
     );
+  });
+
+  it("decisão 65: sem restrições, o dia fica perto da meta (até 5% com a TACO de teste)", () => {
+    for (const meta of [1500, 1792, 2100, 2600]) for (const n of [3, 4, 5]) {
+      const c = montarCardapio({ metaKcal: meta, refeicoesPorDia: n, excluir: [], pisoKcal: 1200 }, C, FALSA, P);
+      expect(Math.abs(c.totalKcal - meta) / meta).toBeLessThanOrEqual(0.05);
+    }
   });
 });
 
@@ -134,6 +161,12 @@ describe("cardápio base (config/cardapio.json)", () => {
     for (const estilo of C.estilos) for (const momento of ["cafe", "lanche", "principal"] as const) {
       expect(refeicoesPermitidas(C, momento, estilo.exclui, FALSA).length).toBeGreaterThanOrEqual(P.opcoesPorRefeicao);
     }
+  });
+
+  it("todo item fixo com medida cai numa medida inteira (ou meia)", () => {
+    const ruim: Cardapio = structuredClone(C);
+    ruim.refeicoes.find((r) => r.id === "principal-frango-arroz-feijao")!.itens.find((i) => i.tacoId === 157)!.gramas = 50;
+    expect(codigoErro(() => carregarCardapio(ruim))).toBe("CATALOGO_INVALIDO");
   });
 
   it("recusa refeição com restrição desconhecida", () => {
@@ -146,5 +179,32 @@ describe("cardápio base (config/cardapio.json)", () => {
     for (const r of C.refeicoes) for (const i of r.itens) expect(TACO!.has(i.tacoId), `${r.id}: ${i.nome}`).toBe(true);
     const c = montarCardapio({ metaKcal: 1800, refeicoesPorDia: 4, excluir: [] }, C, TACO!, P);
     expect(c.totalKcal).toBeGreaterThanOrEqual(1800);
+  });
+});
+
+describe("proteína no montador (decisão 71)", () => {
+  // Macros de mentira: proteína por 100 g varia com o alimento.
+  const MACROS = new Map([...FALSA.keys()].map((id) => [id, { proteinaG: (id % 6) * 5, carboidratoG: 10, lipidiosG: 3 }]));
+  const dia = (c: ReturnType<typeof montarCardapio>, f: (xs: number[]) => number) =>
+    c.refeicoes.reduce((s, r) => s + f(r.opcoes.map((o) => o.macros!.proteinaG!)), 0);
+
+  it("com meta de proteína, o cardápio tem mais proteína e as calorias continuam perto da meta", () => {
+    for (const n of [3, 4, 5]) {
+      const sem = montarCardapio({ metaKcal: 1800, refeicoesPorDia: n, excluir: [], pisoKcal: 1500 }, C, FALSA, P, MACROS);
+      const com = montarCardapio({ metaKcal: 1800, refeicoesPorDia: n, excluir: [], pisoKcal: 1500, proteinaG: 150 }, C, FALSA, P, MACROS);
+      expect(dia(com, (xs) => Math.max(...xs))).toBeGreaterThanOrEqual(dia(sem, (xs) => Math.max(...xs)));
+      expect(dia(com, (xs) => Math.min(...xs))).toBeGreaterThanOrEqual(dia(sem, (xs) => Math.min(...xs)) - 1e-9);
+      expect(com.totalKcal).toBeGreaterThanOrEqual(Math.floor(1800 * (1 - P.toleranciaPorcaoAbaixo)));
+      expect(Math.abs(com.totalKcal - 1800) / 1800).toBeLessThanOrEqual(0.06);
+    }
+  });
+
+  it("dentro da faixa de calorias, a opção alcança a sua parte da proteína quando dá", () => {
+    const modelo = C.refeicoes.find((r) => r.id === "principal-frango-arroz-feijao")!;
+    const sem = ajustarPorcoes(modelo, 700, FALSA, P, C, MACROS, 700 * 0.97);
+    const com = ajustarPorcoes(modelo, 700, FALSA, P, C, MACROS, 700 * 0.97, sem.macros!.proteinaG! + 10);
+    expect(com.macros!.proteinaG!).toBeGreaterThan(sem.macros!.proteinaG!);
+    expect(com.kcal).toBeGreaterThanOrEqual(Math.ceil(700 * 0.97));
+    expect(com.kcal).toBeLessThanOrEqual(700 * (1 + P.toleranciaPorcaoAbaixo));
   });
 });

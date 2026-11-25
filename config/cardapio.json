@@ -1,5 +1,72 @@
 {
   "fonte": "Combinações de refeições do Lock IN (SPEC §3.8, decisão 45). Alimentos e calorias da TACO, 4ª edição (NEPA/UNICAMP, 2011); o número de cada alimento é o da TACO. As gramas abaixo são só o ponto de partida: o motor ajusta as porções para a meta do usuário. Itens 'fixo' (salada, legumes, azeite) não mudam de quantidade.",
+  "fonteMedidas": "IBGE. Pesquisa de Orçamentos Familiares 2008-2009: Tabela de Medidas Referidas para os Alimentos Consumidos no Brasil. Rio de Janeiro: IBGE, 2011. Cada medida guarda a referência da tabela. A porção do cardápio é dada em medidas inteiras ou meias (passo), com as gramas aproximadas ao lado (decisão 51). Alimentos sem medida na tabela continuam em gramas.",
+  "medidas": {
+    "53": { "singular": "unidade", "plural": "unidades", "gramas": 50, "passo": 0.5, "referencia": "Pão francês - unidade" },
+    "52": { "singular": "fatia", "plural": "fatias", "gramas": 25, "passo": 1, "referencia": "Pão de forma branco - fatia" },
+    "488": { "singular": "unidade", "plural": "unidades", "gramas": 45, "passo": 1, "referencia": "Ovo de galinha cozido - unidade média" },
+    "490": { "singular": "unidade", "plural": "unidades", "gramas": 50, "passo": 1, "referencia": "Ovo de galinha frito - unidade média" },
+    "850091499": { "singular": "fatia", "plural": "fatias", "gramas": 90, "passo": 0.5, "referencia": "Pizza calabresa - fatia média" },
+    "850091599": { "singular": "fatia", "plural": "fatias", "gramas": 100, "passo": 0.5, "referencia": "Pizza muçarela - fatia média" },
+    "850091799": { "singular": "fatia", "plural": "fatias", "gramas": 125, "passo": 0.5, "referencia": "Pizza portuguesa - fatia média" },
+    "850091699": { "singular": "fatia", "plural": "fatias", "gramas": 110, "passo": 0.5, "referencia": "Pizza presunto - fatia média" },
+    "850030299": { "singular": "unidade", "plural": "unidades", "gramas": 125, "passo": 0.5, "referencia": "Cachorro-quente - unidade" },
+    "850030399": { "singular": "unidade", "plural": "unidades", "gramas": 125, "passo": 0.5, "referencia": "Hambúrguer (sanduíche) - unidade; o IBGE usa a mesma medida do cachorro-quente (unidade, 125 g)" },
+    "850420199": { "singular": "peça", "plural": "peças", "gramas": 30, "passo": 1, "referencia": "Sushi recheado de pepino/kanikama - unidade" },
+    "690260199": { "singular": "fatia média", "plural": "fatias médias", "gramas": 130, "passo": 0.5, "referencia": "Pudim de leite - fatia média" },
+    "690360199": { "singular": "unidade", "plural": "unidades", "gramas": 15, "passo": 1, "referencia": "Brigadeiro - unidade média" },
+    "800380199": { "singular": "fatia média", "plural": "fatias médias", "gramas": 60, "passo": 0.5, "referencia": "Bolo de chocolate simples - fatia média" },
+    "690050199": { "singular": "bola média", "plural": "bolas médias", "gramas": 80, "passo": 0.5, "referencia": "Sorvete chocolate Nestlé - bola média" },
+    "850020599": { "singular": "unidade pequena", "plural": "unidades pequenas", "gramas": 20, "passo": 1, "referencia": "Coxinha de galinha - unidade pequena" },
+    "850022399": { "singular": "unidade", "plural": "unidades", "gramas": 80, "passo": 0.5, "referencia": "Esfirra de carne - unidade média" },
+    "850021199": { "singular": "unidade", "plural": "unidades", "gramas": 50, "passo": 1, "referencia": "Quibe frito - unidade média" },
+    "850020299": { "singular": "unidade", "plural": "unidades", "gramas": 32, "passo": 1, "referencia": "Pastel de carne - unidade média" },
+    "850020699": { "singular": "unidade", "plural": "unidades", "gramas": 55, "passo": 0.5, "referencia": "Empada de frango - unidade" },
+    "850031399": { "singular": "unidade", "plural": "unidades", "gramas": 85, "passo": 0.5, "referencia": "Misto-quente - unidade" },
+    "660170699": { "singular": "tigela", "plural": "tigelas", "gramas": 202, "passo": 0.5, "referencia": "Açaí - tigela" },
+    "830010199": { "singular": "lata (350 ml)", "plural": "latas (350 ml)", "gramas": 350, "passo": 0.5, "referencia": "Lata de 350ml" },
+    "820010199": { "singular": "lata (350 ml)", "plural": "latas (350 ml)", "gramas": 350, "passo": 0.5, "referencia": "Lata de 350ml" },
+    "820030199": { "singular": "lata (350 ml)", "plural": "latas (350 ml)", "gramas": 350, "passo": 0.5, "referencia": "Lata de 350ml" },
+    "690070299": { "singular": "porção (rótulo)", "plural": "porções (rótulo)", "gramas": 25, "passo": 1, "referencia": "Chocolate ao leite Classic Nestlé - porção rótulo" },
+    "770540199": { "singular": "concha média", "plural": "conchas médias", "gramas": 170, "passo": 0.5, "referencia": "Strogonoff de carne - concha média cheia" },
+    "770190199": { "singular": "concha média", "plural": "conchas médias", "gramas": 225, "passo": 0.5, "referencia": "Feijoada caseira - concha média cheia" },
+    "800480199": { "singular": "unidade", "plural": "unidades", "gramas": 13, "passo": 1, "referencia": "Biscoito recheado chocolate - unidade" },
+    "640010105": { "singular": "porção", "plural": "porções", "gramas": 110, "passo": 0.5, "referencia": "Batata frita (palito) - porção Guia Alimentar" },
+    "226": { "singular": "fatia média", "plural": "fatias médias", "gramas": 170, "passo": 0.5, "referencia": "Mamão - fatia média" },
+    "182": { "singular": "unidade", "plural": "unidades", "gramas": 75, "passo": 0.5, "referencia": "Banana-prata - unidade" },
+    "222": { "singular": "unidade média", "plural": "unidades médias", "gramas": 150, "passo": 0.5, "referencia": "Maçã - unidade média" },
+    "448": { "singular": "pote", "plural": "potes", "gramas": 200, "passo": 0.5, "referencia": "Iogurte natural - unidade" },
+    "7": { "singular": "colher de sopa cheia", "plural": "colheres de sopa cheias", "gramas": 15, "passo": 1, "referencia": "Aveia flocos - colher de sopa cheia" },
+    "533": { "singular": "pedaço médio", "plural": "pedaços médios", "gramas": 135, "passo": 0.5, "referencia": "Cuscuz de milho - pedaço médio" },
+    "461": { "singular": "fatia média", "plural": "fatias médias", "gramas": 30, "passo": 1, "referencia": "Queijo minas frescal - fatia média" },
+    "463": { "singular": "fatia", "plural": "fatias", "gramas": 20, "passo": 1, "referencia": "Queijo muçarela - fatia média" },
+    "468": { "singular": "colher de sopa cheia", "plural": "colheres de sopa cheias", "gramas": 30, "passo": 0.5, "referencia": "Requeijão - colher de sopa cheia" },
+    "589": { "singular": "unidade", "plural": "unidades", "gramas": 4, "passo": 1, "referencia": "Castanha-do-pará - unidade" },
+    "13": { "singular": "unidade", "plural": "unidades", "gramas": 5, "passo": 1, "referencia": "Biscoito cream cracker - unidade" },
+    "3": { "singular": "colher de servir cheia", "plural": "colheres de servir cheias", "gramas": 45, "passo": 0.5, "referencia": "Arroz cozido - colher de arroz cheia" },
+    "561": { "singular": "concha média", "plural": "conchas médias", "gramas": 140, "passo": 0.5, "referencia": "Feijão branco cozido - concha média cheia (referência de feijão da tabela)" },
+    "567": { "singular": "concha média", "plural": "conchas médias", "gramas": 140, "passo": 0.5, "referencia": "Feijão branco cozido - concha média cheia (referência de feijão da tabela)" },
+    "577": { "singular": "concha média", "plural": "conchas médias", "gramas": 160, "passo": 0.5, "referencia": "Lentilha cozida - concha média cheia" },
+    "88": { "singular": "colher de servir", "plural": "colheres de servir", "gramas": 100, "passo": 0.5, "referencia": "Batata-doce cozida - colher de servir" },
+    "129": { "singular": "pedaço médio", "plural": "pedaços médios", "gramas": 100, "passo": 0.5, "referencia": "Aipim cozido - pedaço médio" },
+    "377": { "singular": "bife médio", "plural": "bifes médios", "gramas": 100, "passo": 0.5, "referencia": "Bife bovino - unidade média" },
+    "410": { "singular": "filé médio", "plural": "filés médios", "gramas": 100, "passo": 0.5, "referencia": "Frango filé grelhado - porção Guia Alimentar" },
+    "408": { "singular": "colher de sopa cheia (desfiado)", "plural": "colheres de sopa cheias (desfiado)", "gramas": 20, "passo": 0.5, "referencia": "Frango assado - colher de sopa cheia desfiado" },
+    "301": { "singular": "filé médio", "plural": "filés médios", "gramas": 120, "passo": 0.5, "referencia": "Peixe cozido - filé médio" },
+    "326": { "singular": "colher de servir cheia", "plural": "colheres de servir cheias", "gramas": 60, "passo": 0.5, "referencia": "Carne bovina moída - colher de arroz cheia" },
+    "542": { "singular": "escumadeira média cheia", "plural": "escumadeiras médias cheias", "gramas": 110, "passo": 0.5, "referencia": "Macarrão à bolonhesa - escumadeira média cheia" },
+    "256": { "singular": "cacho pequeno", "plural": "cachos pequenos", "gramas": 170, "passo": 0.5, "referencia": "Uva - cacho pequeno" },
+    "157": { "singular": "fatia", "plural": "fatias", "gramas": 15, "passo": 1, "referencia": "Tomate - fatia média" },
+    "78": { "singular": "folha", "plural": "folhas", "gramas": 10, "passo": 1, "referencia": "Alface - folha média" },
+    "109": { "singular": "colher de sopa cheia", "plural": "colheres de sopa cheias", "gramas": 25, "passo": 1, "referencia": "Cenoura cozida - colher de sopa cheia" },
+    "112": { "singular": "colher de sopa cheia", "plural": "colheres de sopa cheias", "gramas": 20, "passo": 1, "referencia": "Chuchu cozido - colher de sopa cheia" },
+    "100": { "singular": "colher de sopa cheia", "plural": "colheres de sopa cheias", "gramas": 10, "passo": 1, "referencia": "Brócolis cozido - colher de sopa cheia picada" },
+    "116": { "singular": "colher de sopa cheia", "plural": "colheres de sopa cheias", "gramas": 20, "passo": 1, "referencia": "Couve refogada - colher de sopa cheia picada" },
+    "72": { "singular": "colher de sopa cheia", "plural": "colheres de sopa cheias", "gramas": 30, "passo": 1, "referencia": "Abobrinha cozida - colher de sopa cheia" },
+    "260": { "singular": "colher de sobremesa", "plural": "colheres de sobremesa", "gramas": 5, "passo": 1, "referencia": "Óleo vegetal - colher de sobremesa" },
+    "558": { "singular": "colher de sopa", "plural": "colheres de sopa", "gramas": 17, "passo": 0.5, "referencia": "Amendoim torrado com sal - colher de sopa" },
+    "277": { "singular": "colher de sopa cheia", "plural": "colheres de sopa cheias", "gramas": 16, "passo": 1, "referencia": "Atum sólido em água e sal - colher de sopa cheia" }
+  },
   "restricoes": [
     { "codigo": "ovo", "nome": "Ovo" },
     { "codigo": "leite", "nome": "Leite e derivados (queijo, iogurte, requeijão, manteiga)" },
@@ -148,7 +215,7 @@
       { "tacoId": 561, "nome": "Feijão carioca cozido", "gramas": 100 },
       { "tacoId": 410, "nome": "Peito de frango grelhado", "gramas": 120 },
       { "tacoId": 78, "nome": "Alface", "gramas": 30, "fixo": true },
-      { "tacoId": 157, "nome": "Tomate", "gramas": 50, "fixo": true },
+      { "tacoId": 157, "nome": "Tomate", "gramas": 45, "fixo": true },
       { "tacoId": 260, "nome": "Azeite de oliva", "gramas": 5, "fixo": true }
     ] },
     { "id": "principal-patinho-arroz-feijao", "momento": "principal", "nome": "Arroz, feijão preto, carne (patinho) e salada", "contem": ["carne_vermelha", "leguminosas"], "itens": [
@@ -156,7 +223,7 @@
       { "tacoId": 567, "nome": "Feijão preto cozido", "gramas": 100 },
       { "tacoId": 377, "nome": "Patinho grelhado", "gramas": 100 },
       { "tacoId": 78, "nome": "Alface", "gramas": 30, "fixo": true },
-      { "tacoId": 157, "nome": "Tomate", "gramas": 50, "fixo": true },
+      { "tacoId": 157, "nome": "Tomate", "gramas": 45, "fixo": true },
       { "tacoId": 260, "nome": "Azeite de oliva", "gramas": 5, "fixo": true }
     ] },
     { "id": "principal-peixe-batata", "momento": "principal", "nome": "Peixe assado com arroz, batata e brócolis", "contem": ["peixe"], "itens": [
@@ -169,19 +236,19 @@
     { "id": "principal-macarrao-bolonhesa", "momento": "principal", "nome": "Macarrão à bolonhesa com salada", "contem": ["gluten", "carne_vermelha"], "itens": [
       { "tacoId": 542, "nome": "Macarrão ao molho bolonhesa", "gramas": 300 },
       { "tacoId": 78, "nome": "Alface", "gramas": 30, "fixo": true },
-      { "tacoId": 157, "nome": "Tomate", "gramas": 50, "fixo": true }
+      { "tacoId": 157, "nome": "Tomate", "gramas": 45, "fixo": true }
     ] },
     { "id": "principal-omelete-arroz-feijao", "momento": "principal", "nome": "Arroz, feijão, omelete de queijo e salada", "contem": ["ovo", "leite", "leguminosas"], "itens": [
       { "tacoId": 3, "nome": "Arroz branco cozido", "gramas": 150 },
       { "tacoId": 561, "nome": "Feijão carioca cozido", "gramas": 100 },
       { "tacoId": 484, "nome": "Omelete de queijo", "gramas": 100 },
       { "tacoId": 78, "nome": "Alface", "gramas": 30, "fixo": true },
-      { "tacoId": 157, "nome": "Tomate", "gramas": 50, "fixo": true }
+      { "tacoId": 157, "nome": "Tomate", "gramas": 45, "fixo": true }
     ] },
     { "id": "principal-frango-batata-doce", "momento": "principal", "nome": "Coxa de frango com batata-doce e legumes", "contem": ["frango"], "itens": [
       { "tacoId": 398, "nome": "Coxa de frango sem pele cozida", "gramas": 120 },
       { "tacoId": 88, "nome": "Batata-doce cozida", "gramas": 200 },
-      { "tacoId": 109, "nome": "Cenoura cozida", "gramas": 60, "fixo": true },
+      { "tacoId": 109, "nome": "Cenoura cozida", "gramas": 50, "fixo": true },
       { "tacoId": 112, "nome": "Chuchu cozido", "gramas": 60, "fixo": true },
       { "tacoId": 260, "nome": "Azeite de oliva", "gramas": 5, "fixo": true }
     ] },
@@ -190,31 +257,31 @@
       { "tacoId": 561, "nome": "Feijão carioca cozido", "gramas": 100 },
       { "tacoId": 326, "nome": "Carne moída (acém) cozida", "gramas": 100 },
       { "tacoId": 78, "nome": "Alface", "gramas": 30, "fixo": true },
-      { "tacoId": 157, "nome": "Tomate", "gramas": 50, "fixo": true }
+      { "tacoId": 157, "nome": "Tomate", "gramas": 45, "fixo": true }
     ] },
     { "id": "principal-lombo-mandioca", "momento": "principal", "nome": "Lombo de porco com mandioca e couve", "contem": ["porco"], "itens": [
       { "tacoId": 432, "nome": "Lombo de porco assado", "gramas": 100 },
       { "tacoId": 129, "nome": "Mandioca cozida", "gramas": 150 },
-      { "tacoId": 116, "nome": "Couve refogada", "gramas": 50, "fixo": true }
+      { "tacoId": 116, "nome": "Couve refogada", "gramas": 40, "fixo": true }
     ] },
     { "id": "principal-sardinha-arroz-feijao", "momento": "principal", "nome": "Arroz, feijão, sardinha assada e salada", "contem": ["peixe", "leguminosas"], "itens": [
       { "tacoId": 3, "nome": "Arroz branco cozido", "gramas": 150 },
       { "tacoId": 567, "nome": "Feijão preto cozido", "gramas": 100 },
       { "tacoId": 318, "nome": "Sardinha assada", "gramas": 100 },
       { "tacoId": 78, "nome": "Alface", "gramas": 30, "fixo": true },
-      { "tacoId": 157, "nome": "Tomate", "gramas": 50, "fixo": true }
+      { "tacoId": 157, "nome": "Tomate", "gramas": 45, "fixo": true }
     ] },
     { "id": "principal-queijo-legumes", "momento": "principal", "nome": "Arroz, feijão, queijo minas e legumes", "contem": ["leite", "leguminosas"], "itens": [
       { "tacoId": 3, "nome": "Arroz branco cozido", "gramas": 150 },
       { "tacoId": 561, "nome": "Feijão carioca cozido", "gramas": 150 },
       { "tacoId": 461, "nome": "Queijo minas frescal", "gramas": 50 },
-      { "tacoId": 109, "nome": "Cenoura cozida", "gramas": 60, "fixo": true },
+      { "tacoId": 109, "nome": "Cenoura cozida", "gramas": 50, "fixo": true },
       { "tacoId": 100, "nome": "Brócolis cozido", "gramas": 60, "fixo": true }
     ] },
     { "id": "principal-lentilha", "momento": "principal", "nome": "Arroz integral com lentilha e legumes", "contem": ["leguminosas"], "itens": [
       { "tacoId": 1, "nome": "Arroz integral cozido", "gramas": 150 },
       { "tacoId": 577, "nome": "Lentilha cozida", "gramas": 150 },
-      { "tacoId": 109, "nome": "Cenoura cozida", "gramas": 80, "fixo": true },
+      { "tacoId": 109, "nome": "Cenoura cozida", "gramas": 75, "fixo": true },
       { "tacoId": 100, "nome": "Brócolis cozido", "gramas": 80, "fixo": true },
       { "tacoId": 260, "nome": "Azeite de oliva", "gramas": 5, "fixo": true }
     ] },
@@ -222,13 +289,13 @@
       { "tacoId": 3, "nome": "Arroz branco cozido", "gramas": 150 },
       { "tacoId": 567, "nome": "Feijão preto cozido", "gramas": 100 },
       { "tacoId": 584, "nome": "Tofu", "gramas": 150 },
-      { "tacoId": 72, "nome": "Abobrinha refogada", "gramas": 100, "fixo": true },
+      { "tacoId": 72, "nome": "Abobrinha refogada", "gramas": 90, "fixo": true },
       { "tacoId": 260, "nome": "Azeite de oliva", "gramas": 5, "fixo": true }
     ] },
     { "id": "principal-batata-tofu", "momento": "principal", "nome": "Batata-doce com tofu e legumes", "contem": ["soja"], "itens": [
       { "tacoId": 88, "nome": "Batata-doce cozida", "gramas": 250 },
       { "tacoId": 584, "nome": "Tofu", "gramas": 150 },
-      { "tacoId": 109, "nome": "Cenoura cozida", "gramas": 60, "fixo": true },
+      { "tacoId": 109, "nome": "Cenoura cozida", "gramas": 50, "fixo": true },
       { "tacoId": 100, "nome": "Brócolis cozido", "gramas": 80, "fixo": true },
       { "tacoId": 260, "nome": "Azeite de oliva", "gramas": 5, "fixo": true }
     ] }

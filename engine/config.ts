@@ -5,6 +5,7 @@
 import parametrosJson from "../config/parametros.json";
 import catalogoJson from "../config/catalogo.json";
 import cardapioJson from "../config/cardapio.json";
+import treinoJson from "../config/treino.json";
 import { ErroMotor } from "./erros";
 
 export type Sexo = "masculino" | "feminino";
@@ -39,6 +40,13 @@ export interface Parametros {
   pesoRefeicaoPequena: number;
   arredondamentoPorcaoGramas: number;
   opcoesPorRefeicao: number;
+  toleranciaPorcaoAbaixo: number;
+  avisoRefeicaoForaDoPlanoFracao: number;
+  imcSobrepeso: number;
+  cinturaRiscoMasculino: number;
+  cinturaRiscoFeminino: number;
+  proteinaEmagrecerGPorKg: number;
+  proteinaRecomposicaoGPorKg: number;
   metodosGorduraConfiaveis: string[];
 }
 
@@ -62,7 +70,8 @@ const NUMERICOS = [
   "deslizesRepetidosJanelaDias", "presumidosSeguidosParaConfirmacao", "prazoDetalhamentoDias",
   "lembretesMaximoPorDiaPendente", "fracaoMaximaMargemConsumo", "plausibilidadeFracaoBasal",
   "avisoPlanoAlimentarFracao", "pesoRefeicaoGrande", "pesoRefeicaoPequena", "arredondamentoPorcaoGramas",
-  "opcoesPorRefeicao",
+  "opcoesPorRefeicao", "toleranciaPorcaoAbaixo", "avisoRefeicaoForaDoPlanoFracao", "imcSobrepeso", "cinturaRiscoMasculino", "cinturaRiscoFeminino", "proteinaEmagrecerGPorKg",
+  "proteinaRecomposicaoGPorKg",
 ] as const;
 
 function erroParametro(nome: string, motivo: string): never {
@@ -117,6 +126,18 @@ export interface Atividade {
   nome: string;
   met: number;
   intensidade?: Intensidade;
+  /** Opção comum do grupo, já escolhida na tela (as outras ficam em "meu treino é diferente"). */
+  padrao?: boolean;
+  /** Descrição em português simples para a tela. */
+  explicacao?: string;
+}
+
+/** Decisão 50: perguntas simples da rotina; cada resposta aponta para um item de `rotina`. */
+export interface PerguntasRotina {
+  sono: string;
+  tarefas: string;
+  trabalhos: { codigo: string; nome: string }[];
+  deslocamentos: { codigo: string; nome: string }[];
 }
 
 export interface Catalogo {
@@ -124,6 +145,7 @@ export interface Catalogo {
   versaoFonte: string;
   rotina: ItemRotina[];
   atividades: Atividade[];
+  perguntasRotina: PerguntasRotina;
 }
 
 const INTENSIDADES: readonly string[] = ["leve", "moderada", "vigorosa"];
@@ -143,6 +165,11 @@ export function carregarCatalogo(arquivo: Catalogo = catalogoJson as Catalogo): 
     }
   };
   verificar(arquivo.rotina, "rotina");
+  const pr = arquivo.perguntasRotina;
+  if (!pr) erro("Catálogo sem as perguntas da rotina.");
+  for (const codigo of [pr.sono, pr.tarefas, ...pr.trabalhos.map((t) => t.codigo), ...pr.deslocamentos.map((t) => t.codigo)]) {
+    if (!arquivo.rotina.some((r) => r.codigo === codigo)) erro(`perguntasRotina: código fora da rotina "${codigo}".`);
+  }
   verificar(arquivo.atividades, "atividades");
   for (const a of arquivo.atividades) {
     if (a.intensidade !== undefined && !INTENSIDADES.includes(a.intensidade)) {
@@ -183,8 +210,20 @@ export interface LugarRefeicao {
   porte: PorteRefeicao;
 }
 
+/** Medida caseira de um alimento (IBGE 2011, decisão 51): a porção anda em `passo` medidas (1 ou meia). */
+export interface MedidaCaseira {
+  singular: string;
+  plural: string;
+  gramas: number;
+  passo: number;
+  referencia: string;
+}
+
 export interface Cardapio {
   fonte: string;
+  fonteMedidas: string;
+  /** Medida caseira por número do alimento na TACO. */
+  medidas: Record<string, MedidaCaseira>;
   restricoes: { codigo: string; nome: string }[];
   estilos: { codigo: string; nome: string; exclui: string[] }[];
   /** Refeições do dia por quantidade de refeições ("3", "4", "5"). */
@@ -200,6 +239,10 @@ export function carregarCardapio(arquivo: Cardapio = cardapioJson as Cardapio): 
     throw new ErroMotor("CATALOGO_INVALIDO", `Cardápio: ${m}`);
   };
   if (!arquivo.fonte) erro("sem fonte.");
+  if (!arquivo.fonteMedidas) erro("medidas caseiras sem fonte.");
+  for (const [id, m] of Object.entries(arquivo.medidas)) {
+    if (!(m.gramas > 0) || !(m.passo === 1 || m.passo === 0.5) || !m.referencia) erro(`medida inválida para o alimento ${id}.`);
+  }
   const codigos = new Set(arquivo.restricoes.map((r) => r.codigo));
   if (codigos.size !== arquivo.restricoes.length) erro("restrição repetida.");
   for (const e of arquivo.estilos) for (const c of e.exclui) if (!codigos.has(c)) erro(`estilo "${e.codigo}" exclui restrição desconhecida "${c}".`);
@@ -221,11 +264,122 @@ export function carregarCardapio(arquivo: Cardapio = cardapioJson as Cardapio): 
     for (const i of r.itens) {
       if (!Number.isInteger(i.tacoId) || i.tacoId <= 0) erro(`"${r.id}": número da TACO inválido.`);
       if (!(i.gramas > 0)) erro(`"${r.id}": gramas inválidas em "${i.nome}".`);
+      const m = arquivo.medidas[String(i.tacoId)];
+      // Itens fixos não são ajustados: precisam cair numa medida inteira (ou meia), para a tela mostrar certo.
+      if (i.fixo && m) {
+        const medidas = i.gramas / (m.gramas * m.passo);
+        if (Math.abs(medidas - Math.round(medidas)) > 1e-9) erro(`"${r.id}": "${i.nome}" fixo precisa ser múltiplo de ${m.gramas * m.passo} g.`);
+      }
     }
   }
   return arquivo;
 }
 
+// ---------- Regras do montador de treino (SPEC 3.8, decisões 30 e 46) ----------
+
+export type LocalTreino = "academia" | "casa";
+
+export interface NivelTreino {
+  codigo: string;
+  nome: string;
+  series: number;
+  repeticoesMin: number;
+  repeticoesMax: number;
+  descanso: string;
+  fonte: string;
+}
+
+export interface DivisaoTreino {
+  codigo: string;
+  nome: string;
+  descricao: string;
+  /** Cada treino (A, B, C...) com os grupos e quantos exercícios de cada, em ordem de prioridade. */
+  treinos: { letra: string; nome: string; grupos: [string, number][] }[];
+}
+
+export interface GrupoMuscular {
+  codigo: string;
+  nome: string;
+  academia: string[];
+  casa: string[];
+}
+
+export interface ConfigTreino {
+  fonte: string;
+  regras: {
+    segundosPorRepeticao: number;
+    descansoMaximoSegundos: number;
+    diasMinimos: number;
+    diasMaximos: number;
+    vezesPorGrupoMinimo: number;
+    diasMaximosIniciante: number;
+    intervaloMinimoMesmoTreinoDias: number;
+  };
+  niveis: NivelTreino[];
+  locais: { codigo: LocalTreino; nome: string; atividade: string; fonte: string }[];
+  divisoes: DivisaoTreino[];
+  /** Divisão recomendada por dias de treino ("1" a "6") e nível. */
+  recomendacao: Record<string, Record<string, string>>;
+  grupos: GrupoMuscular[];
+}
+
+const REGRAS_TREINO = [
+  "segundosPorRepeticao", "descansoMaximoSegundos", "diasMinimos", "diasMaximos", "vezesPorGrupoMinimo",
+  "diasMaximosIniciante", "intervaloMinimoMesmoTreinoDias",
+] as const;
+
+// O arquivo guarda cada regra com valor, fonte e status; o motor usa só os valores.
+export interface ArquivoTreino extends Omit<ConfigTreino, "regras" | "recomendacao"> {
+  regras: Record<string, EntradaParametro>;
+  recomendacao: { fonte: string; porDias: Record<string, Record<string, string>> };
+}
+
+export function carregarConfigTreino(arquivo: ArquivoTreino = treinoJson as unknown as ArquivoTreino, C: Catalogo = carregarCatalogo()): ConfigTreino {
+  const erro = (m: string): never => {
+    throw new ErroMotor("CATALOGO_INVALIDO", `Treino: ${m}`);
+  };
+  if (!arquivo.fonte || !arquivo.recomendacao?.fonte) erro("sem fonte.");
+  const regras: Record<string, number> = {};
+  for (const nome of REGRAS_TREINO) {
+    const r = arquivo.regras[nome];
+    if (!r || !r.fonte) erro(`regra "${nome}" sem fonte.`);
+    if (typeof r!.valor !== "number" || !(r!.valor > 0)) erro(`regra "${nome}" deve ser um número maior que zero.`);
+    regras[nome] = r!.valor as number;
+  }
+  if (regras.diasMinimos! > regras.diasMaximos!) erro("dias mínimos maiores que os máximos.");
+  for (const n of arquivo.niveis) {
+    if (!n.fonte) erro(`nível "${n.codigo}" sem fonte.`);
+    if (!(n.series > 0 && n.repeticoesMin > 0 && n.repeticoesMin <= n.repeticoesMax)) erro(`nível "${n.codigo}" com séries ou repetições inválidas.`);
+  }
+  for (const l of arquivo.locais) {
+    if (!C.atividades.some((a) => a.codigo === l.atividade)) erro(`local "${l.codigo}" usa atividade fora do catálogo.`);
+  }
+  const grupos = new Set(arquivo.grupos.map((g) => g.codigo));
+  for (const g of arquivo.grupos) {
+    for (const l of arquivo.locais) if (!(g[l.codigo]?.length > 0)) erro(`grupo "${g.codigo}" sem exercícios para "${l.codigo}".`);
+  }
+  const divisoes = new Set(arquivo.divisoes.map((d) => d.codigo));
+  for (const d of arquivo.divisoes) {
+    const letras = new Set(d.treinos.map((t) => t.letra));
+    if (letras.size !== d.treinos.length || d.treinos.length === 0) erro(`divisão "${d.codigo}" com treinos repetidos ou vazia.`);
+    for (const t of d.treinos) for (const [g, q] of t.grupos) {
+      if (!grupos.has(g)) erro(`divisão "${d.codigo}" usa grupo desconhecido "${g}".`);
+      if (!(Number.isInteger(q) && q > 0)) erro(`divisão "${d.codigo}": quantidade inválida em "${g}".`);
+    }
+  }
+  for (let dias = regras.diasMinimos!; dias <= regras.diasMaximos!; dias++) {
+    const linha = arquivo.recomendacao.porDias[String(dias)];
+    if (!linha) erro(`falta a recomendação para ${dias} dia(s).`);
+    for (const n of arquivo.niveis) {
+      const cod = linha![n.codigo];
+      if (!cod || !divisoes.has(cod)) erro(`recomendação inválida para ${dias} dia(s), nível "${n.codigo}".`);
+      if (arquivo.divisoes.find((d) => d.codigo === cod)!.treinos.length > dias) erro(`recomendação com mais treinos que dias (${dias}).`);
+    }
+  }
+  return { ...arquivo, regras: regras as ConfigTreino["regras"], recomendacao: arquivo.recomendacao.porDias };
+}
+
 export const PARAMETROS: Parametros = carregarParametros();
 export const CATALOGO: Catalogo = carregarCatalogo();
 export const CARDAPIO: Cardapio = carregarCardapio();
+export const TREINO: ConfigTreino = carregarConfigTreino(treinoJson as unknown as ArquivoTreino, CATALOGO);

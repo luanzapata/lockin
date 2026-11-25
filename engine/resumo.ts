@@ -15,6 +15,27 @@ export function impactoEmDias(saldo: number, D: number): number | null {
 }
 
 /**
+ * Decisão 79: o déficit feito num dia, como a tela mostra ("déficit de 402 kcal" ou, se negativo, "superávit").
+ * É o déficit planejado mais o saldo (SPEC 4.4: saldo = déficit realizado − D). Dia presumido tem o saldo limitado
+ * a zero (regra 9), então aparece com o déficit planejado.
+ */
+export function deficitFeito(saldo: number, D: number): number {
+  exigirNumeroFinito(saldo, "saldo");
+  exigirNumeroFinito(D, "D");
+  return D + saldo;
+}
+
+/** Soma do déficit feito e do planejado nos dias contabilizados de um período (decisão 79). */
+export function deficitDoPeriodo(dias: { saldo: number | null; deficitPlanejado: number | null }[]): { feito: number; planejado: number } | null {
+  const conta = dias.filter((d) => d.saldo !== null && d.deficitPlanejado !== null);
+  if (conta.length === 0) return null;
+  return {
+    feito: conta.reduce((s, d) => s + deficitFeito(d.saldo!, d.deficitPlanejado!), 0),
+    planejado: conta.reduce((s, d) => s + d.deficitPlanejado!, 0),
+  };
+}
+
+/**
  * Decisão 43: a meta da semana é batida quando a soma dos saldos dos dias contabilizados não é negativa,
  * ou seja, o déficit realizado alcançou o planejado. Sem nenhum dia contabilizado, ainda não há resposta.
  */

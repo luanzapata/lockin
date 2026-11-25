@@ -27,6 +27,14 @@ function metaJaAtingida(hoje: Data): PlanoDeficit {
   return { kgAPerder: 0, D: 0, ritmoKgSemana: 0, ritmoPercentualSemana: 0, dataAlvo: hoje, diasRestantes: 0, metaAtingida: true };
 }
 
+/**
+ * Objetivos de manter o peso (decisão 47: manter, ou trocar gordura por músculo): déficit zero.
+ * A meta calórica fica no gasto do dia (com TEF); não há data de chegada.
+ */
+export function deficitManutencao(hoje: Data): PlanoDeficit {
+  return { kgAPerder: 0, D: 0, ritmoKgSemana: 0, ritmoPercentualSemana: 0, dataAlvo: hoje, diasRestantes: 0, metaAtingida: false };
+}
+
 /** Modo por data (SPEC 4.3 e 4.5): D = (peso tendência − alvo) × kcal/kg ÷ dias restantes. */
 export function deficitModoData(
   e: { pesoTendencia: number; pesoAlvo: number; hoje: Data; dataAlvo: Data },
