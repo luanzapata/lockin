@@ -774,6 +774,8 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
   const fracao = pr.metaG > 0 ? Math.min(pr.consumidaG / pr.metaG, 1) : 0;
   const fracaoKcal = metaKcal ? Math.min(pr.kcalMarcada / metaKcal, 1) : 0;
   const registroDe = (id) => pr.fora.find((f) => f.substituiPlanoRefeicaoId === id);
+  // Refeições comidas que a pessoa reabriu com "Trocar opção" (continuam abertas até escolher de novo).
+  const abertas = (ctx.abertas ??= new Set());
   const resumoItens = (itens) => itens.map((i) => `${i.alimento} ${quantidadeTexto(i, medidas)}`).join(" · ");
   caixa.innerHTML = html`
     <div class="proteina-linha">
@@ -808,6 +810,17 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
                 <span class="acoes-mini">
                   <button type="button" class="lapis" data-ajustar="${r.id}" aria-label="Editar o que comi em ${r.nome}" title="Editar">✎</button>
                   <button type="button" class="link" data-voltar="${r.id}">Voltar ao plano</button>
+                </span>
+              </div>`
+            : marcada && !abertas.has(r.id)
+            // Refeição já comida: fecha as opções e mostra só a escolhida (pedido de 25/11).
+            ? html`<div class="comido-real escolhida">
+                <strong>${marcada.nome}</strong>
+                <span>${resumoItens(marcada.itens)}</span>
+                <small class="suave">${nf(marcada.kcal)} kcal${marcada.proteinaG !== null ? ` · ${nf(marcada.proteinaG)} g de proteína` : ""}</small>
+                <span class="acoes-mini">
+                  <button type="button" class="lapis" data-ajustar="${r.id}" aria-label="Editar o que comi em ${r.nome}" title="Editar">✎</button>
+                  <button type="button" class="link" data-trocar-opcao="${r.id}">Trocar opção</button>
                 </span>
               </div>`
             : html`<span class="chips">${r.opcoes.map((o) => {
@@ -851,10 +864,17 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
       botao.textContent = "Ajustar o cardápio à meta";
     }
   });
+  caixa.querySelectorAll("[data-trocar-opcao]").forEach((b) =>
+    b.addEventListener("click", () => {
+      abertas.add(Number(b.dataset.trocarOpcao));
+      desenharProteina(caixa, pr, aoMudar, ctx);
+    }),
+  );
   caixa.querySelectorAll("[data-comi]").forEach((b) =>
     b.addEventListener("click", async () => {
       const [refeicaoId, opcao] = b.dataset.comi.split(":").map(Number);
       const jaMarcada = b.getAttribute("aria-pressed") === "true";
+      abertas.delete(refeicaoId); // escolheu: a refeição volta a ficar fechada
       const ajuste = pr.refeicoes.find((x) => x.id === refeicaoId)?.ajuste?.opcoes.find((x) => x.numero === opcao);
       if (ajuste && !jaMarcada) {
         try {
@@ -916,7 +936,7 @@ function quantidadeTexto(i, medidas) {
       const meio = q - inteiro >= 0.5;
       return `${inteiro === 0 ? "½" : `${inteiro}${meio ? "½" : ""}`} ${nome}`;
     }
-    return `${nf(q, 1)} ${nome} (${nf(i.quantidade)} g)`;
+    return `${nf(q, 1)} ${nome} (${nf(i.quantidade)} ${m.ml ? "ml" : "g"})`;
   }
   return i.quantidade ? `${nf(i.quantidade)} ${i.unidade ?? "g"}` : "";
 }
@@ -941,6 +961,14 @@ function valorNaMedida(gramas, m) {
  * por outro da TACO (ovo cozido por ovo frito), tirar e acrescentar. A prévia (calorias, proteína e aviso quando fica
  * longe das opções da dieta) é calculada no servidor.
  */
+/** "ovos (≈ 100 g)" para a quantidade atual de um item do editor; sem medida caseira, "g". */
+function textoMedida(i) {
+  if (!i.medida) return "g";
+  // Bebida com 1 medida: o nome já diz o tamanho ("xícara de café (50 ml)"), sem repetir.
+  if (i.medida.ml && numero(i.valor) === 1) return i.medida.singular;
+  return `${numero(i.valor) > 1 ? i.medida.plural : i.medida.singular} (≈ ${nf((numero(i.valor) || 0) * i.medida.gramas)} ${i.medida.ml ? "ml" : "g"})`;
+}
+
 function editorRefeicao(caixa, base, medidas, salvar, previa = null) {
   const itens = base
     .filter((i) => i.tacoId)
@@ -986,7 +1014,7 @@ function editorRefeicao(caixa, base, medidas, salvar, previa = null) {
                   <button type="button" class="link pequeno" data-trocar="${n}" aria-label="Trocar ${i.nome} por outro alimento">Trocar</button></span>`}
             <span class="porcao">
               <input type="number" min="0" step="${i.medida ? i.medida.passo : 5}" inputmode="decimal" value="${i.valor}" data-n="${n}" aria-label="Quantidade de ${i.nome}">
-              <span class="medida">${i.medida ? `${Number(i.valor) > 1 ? i.medida.plural : i.medida.singular} (≈ ${nf((numero(i.valor) || 0) * i.medida.gramas)} g)` : "g"}</span>
+              <span class="medida">${textoMedida(i)}</span>
               <button type="button" class="tirar" data-tirar="${n}" aria-label="Tirar ${i.nome}" title="Tirar">✕</button>
             </span>
           </li>`)}
@@ -1000,7 +1028,11 @@ function editorRefeicao(caixa, base, medidas, salvar, previa = null) {
       </div>`;
     caixa.querySelectorAll("input[data-n]").forEach((inp) =>
       inp.addEventListener("input", () => {
-        itens[Number(inp.dataset.n)].valor = inp.value;
+        const item = itens[Number(inp.dataset.n)];
+        item.valor = inp.value;
+        // O texto da medida acompanha a quantidade digitada ("2 ovos (≈ 100 g)").
+        const rotulo = inp.parentElement.querySelector(".medida");
+        if (rotulo) rotulo.textContent = textoMedida(item);
         atualizarPrevia();
       }),
     );

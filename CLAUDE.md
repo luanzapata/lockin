@@ -1,7 +1,7 @@
 # lockin: estado do projeto
 
 App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e projeção de chegada à meta.
-**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 83 na seção 11). Leia-o antes de propor mudanças.
+**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 87 na seção 11). Leia-o antes de propor mudanças.
 
 ## Sobre o usuário
 
@@ -88,7 +88,8 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 - **Déficit e pratos prontos** (decisões 78 a 80): a tela mostra "déficit de X kcal" ou "superávit de X kcal" com o
   planejado ao lado (`deficitFeito`, `deficitDoPeriodo` em `engine/resumo.ts`). Pratos prontos (pizza, sushi, pudim,
   sanduíche...) vêm da tabela do IBGE, POF 2008-2009 (`servicos/pof.ts`, `npm run pof`, `dados/pof.json`), buscada junto
-  com a TACO (ids = código × 100 + preparação); medidas caseiras do IBGE para os mais comuns.
+  com a TACO (ids = código × 100 + preparação); medidas caseiras do IBGE para os mais comuns. Decisão 84: do IBGE entra
+  só a seleção de `config/pof-selecao.json` (o que a TACO não tem); repetido, fica a TACO.
 - **Fase 4, bloco E** (decisão 81): no começo da semana, o painel mostra a decisão da semana passada: deslize (mudar ou
   manter a data) ou saldo positivo (manter o plano ou usar parte da margem). `servicos/semanaPassada.ts`
   (`decisaoDaSemanaPassada`, `escolherDaSemanaPassada`, `margemDaSemana`), rota `/api/semana/escolha`, margem descontada
@@ -119,6 +120,8 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `SPEC.md` | Especificação (fonte de verdade) |
 | `config/parametros.json` | Todos os parâmetros numéricos, com fonte e status |
 | `config/catalogo.json` | Rotina (§3.3) e atividades (Apêndice A), Compendium 2024 |
+| `config/pof-selecao.json` | Itens do IBGE que entram (só o que falta na TACO) e nomes mais claros (decisão 84) |
+| `config/nomes-taco.json` | Nomes mais claros na busca para itens da TACO e os básicos que aparecem primeiro (decisão 86) |
 | `config/cardapio.json` | Cardápio base do montador de dieta: refeições com alimentos da TACO e restrições (decisão 45) |
 | `servicos/fotos.ts` | Fotos de referência do objetivo, só no computador (`dados/fotos/`) |
 | `engine/objetivo.ts` | Faixa saudável, proteína por dia, sugestão de objetivo e progresso até a meta (decisões 47 e 53) |

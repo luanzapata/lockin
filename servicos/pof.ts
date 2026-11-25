@@ -9,7 +9,19 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import SELECAO_JSON from "../config/pof-selecao.json";
+import { misturaPor100g } from "../engine/alimentos";
 import type { AlimentoTaco, BaseTaco } from "./taco";
+
+export interface SelecaoPof {
+  fonte: string;
+  criterio: string;
+  itens: { codigo: number; preparacao?: number; nome?: string; basico?: boolean }[];
+  misturas?: { id: number; nome: string; basico?: boolean; partes: { id: number; gramas: number }[] }[];
+}
+
+/** Decisão 84: só os itens do IBGE que a TACO não tem (config/pof-selecao.json). */
+export const SELECAO_POF = SELECAO_JSON as SelecaoPof;
 
 export const FONTE_POF =
   "IBGE. Pesquisa de Orçamentos Familiares 2008-2009: Tabelas de Composição Nutricional dos Alimentos Consumidos no Brasil. Rio de Janeiro: IBGE, 2011. Tabela 1.";
@@ -68,10 +80,23 @@ export function converterPof(texto: string): AlimentoTaco[] {
   return alimentos;
 }
 
-/** Carrega `dados/pof.json`; devolve null se a tabela ainda não foi importada. */
+/**
+ * Decisão 84: fica só o que está na seleção (alimentos que a TACO não tem), na ordem dela, com o nome mais claro
+ * quando a seleção dá um. Item da seleção que não está na tabela é ignorado (o importador avisa).
+ */
+export function selecionarPof(alimentos: AlimentoTaco[], selecao: SelecaoPof = SELECAO_POF): AlimentoTaco[] {
+  const porId = new Map(alimentos.map((a) => [a.id, a]));
+  return selecao.itens.flatMap((i) => {
+    const a = porId.get(idPof(i.codigo, i.preparacao ?? 99));
+    return a ? [{ ...a, ...(i.nome ? { nome: i.nome } : {}), ...(i.basico ? { basico: true } : {}) }] : [];
+  });
+}
+
+/** Carrega `dados/pof.json` já com a seleção aplicada; devolve null se a tabela ainda não foi importada. */
 export function carregarBasePof(caminho: string = CAMINHO_POF): BaseTaco | null {
   if (!existsSync(caminho)) return null;
-  return JSON.parse(readFileSync(caminho, "utf8")) as BaseTaco;
+  const base = JSON.parse(readFileSync(caminho, "utf8")) as BaseTaco;
+  return { ...base, alimentos: selecionarPof(base.alimentos) };
 }
 
 /**
@@ -86,6 +111,24 @@ export function juntarBases(taco: BaseTaco | null, pof: BaseTaco | null): BaseTa
     fonte: `${taco.fonte} | ${pof.fonte}`,
     arquivoOrigem: `${taco.arquivoOrigem} + ${pof.arquivoOrigem}`,
     sha256Origem: taco.sha256Origem,
-    alimentos: [...taco.alimentos, ...pof.alimentos],
+    alimentos: comMisturas([...taco.alimentos, ...pof.alimentos]),
   };
+}
+
+/**
+ * Decisão 87: acrescenta as misturas da seleção (café com leite com açúcar ou com adoçante), calculadas pelo motor
+ * a partir das partes. Mistura com alguma parte ausente fica de fora.
+ */
+export function comMisturas(alimentos: AlimentoTaco[], selecao: SelecaoPof = SELECAO_POF): AlimentoTaco[] {
+  const porId = new Map(alimentos.map((a) => [a.id, a]));
+  const extras = (selecao.misturas ?? []).flatMap((m) => {
+    const partes = m.partes.map((p) => ({ a: porId.get(p.id), gramas: p.gramas }));
+    if (partes.some((p) => !p.a)) return [];
+    const v = misturaPor100g(partes.map((p) => ({ por100g: p.a!, gramas: p.gramas })));
+    return [{
+      id: m.id, nome: m.nome, categoria: CATEGORIA_POF, kcal: v.kcal, proteinaG: v.proteinaG, lipidiosG: v.lipidiosG,
+      carboidratoG: v.carboidratoG, fibraG: null, ...(m.basico ? { basico: true } : {}),
+    }];
+  });
+  return [...alimentos, ...extras];
 }

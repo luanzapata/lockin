@@ -1,0 +1,383 @@
+{
+  "fonte": "IBGE. Pesquisa de Orçamentos Familiares 2008-2009: Tabelas de Composição Nutricional dos Alimentos Consumidos no Brasil. Rio de Janeiro: IBGE, 2011. Tabela 1.",
+  "criterio": "Decisões 84 e 86: da tabela do IBGE entram só alimentos e pratos que a TACO não tem (fast food, salgados de lanchonete, pizzas, doces de confeitaria, sobremesas, bebidas alcoólicas e pratos prontos). Quando os dois têm o mesmo alimento, fica o da TACO. Preparação 99 = 'Não se aplica' (o prato pronto). 'nome' troca o nome mostrado na busca quando o do IBGE confunde; 'basico' (leite líquido, café) aparece primeiro na busca. 'misturas' são itens feitos de partes com fonte (decisão 87): o café com leite do IBGE é sem açúcar (o IBGE soma o açúcar à parte), então 'com açúcar' junta 1 colher de chá cheia de açúcar refinado da TACO (5 g, tabela de medidas do IBGE) a 1 xícara de chá (200 ml); 'com adoçante' é o café com leite sem açúcar, porque o adoçante quase não tem calorias.",
+  "itens": [
+    {
+      "codigo": 8500302
+    },
+    {
+      "codigo": 8500303,
+      "nome": "Hambúrguer de lanchonete (sanduíche)"
+    },
+    {
+      "codigo": 8500304,
+      "nome": "Cheeseburger (sanduíche)"
+    },
+    {
+      "codigo": 8500305,
+      "nome": "Eggsburger (sanduíche com ovo)"
+    },
+    {
+      "codigo": 8500322,
+      "nome": "X-tudo (cheese tudo)"
+    },
+    {
+      "codigo": 8500307,
+      "nome": "Bauru (sanduíche)"
+    },
+    {
+      "codigo": 8500313
+    },
+    {
+      "codigo": 8500323
+    },
+    {
+      "codigo": 8500316
+    },
+    {
+      "codigo": 8500317
+    },
+    {
+      "codigo": 8500318
+    },
+    {
+      "codigo": 8500903,
+      "nome": "Pizza (sabor não informado)"
+    },
+    {
+      "codigo": 8500914,
+      "nome": "Pizza de calabresa"
+    },
+    {
+      "codigo": 8500915,
+      "nome": "Pizza de muçarela"
+    },
+    {
+      "codigo": 8500916,
+      "nome": "Pizza de presunto"
+    },
+    {
+      "codigo": 8500917,
+      "nome": "Pizza portuguesa"
+    },
+    {
+      "codigo": 8500910
+    },
+    {
+      "codigo": 8504201
+    },
+    {
+      "codigo": 8500222,
+      "nome": "Esfirra (esfiha)"
+    },
+    {
+      "codigo": 8500223,
+      "nome": "Esfirra de carne (esfiha)"
+    },
+    {
+      "codigo": 8500224,
+      "nome": "Esfirra de queijo (esfiha)"
+    },
+    {
+      "codigo": 8500226,
+      "nome": "Esfirra de frango (esfiha)"
+    },
+    {
+      "codigo": 8500206,
+      "nome": "Empada"
+    },
+    {
+      "codigo": 8500207,
+      "nome": "Rissole"
+    },
+    {
+      "codigo": 8500227
+    },
+    {
+      "codigo": 8500228
+    },
+    {
+      "codigo": 8500232
+    },
+    {
+      "codigo": 8500210
+    },
+    {
+      "codigo": 8501502,
+      "nome": "Batata frita (palito)"
+    },
+    {
+      "codigo": 8501503
+    },
+    {
+      "codigo": 8002227,
+      "nome": "Salgadinho de pacote (chips)"
+    },
+    {
+      "codigo": 8506501,
+      "nome": "Ovo mexido ou omelete simples"
+    },
+    {
+      "codigo": 7900101,
+      "nome": "Leite integral (líquido)",
+      "basico": true
+    },
+    {
+      "codigo": 7903601,
+      "nome": "Leite desnatado (líquido)",
+      "basico": true
+    },
+    {
+      "codigo": 7903702,
+      "nome": "Leite semidesnatado (líquido)",
+      "basico": true
+    },
+    {
+      "codigo": 8501303,
+      "nome": "Café com leite (sem açúcar)",
+      "basico": true
+    },
+    {
+      "codigo": 8501304,
+      "nome": "Café expresso",
+      "basico": true
+    },
+    {
+      "codigo": 8102801,
+      "nome": "Peito de peru fatiado (frios, blanquet)"
+    },
+    {
+      "codigo": 7701901
+    },
+    {
+      "codigo": 8503801
+    },
+    {
+      "codigo": 8501004
+    },
+    {
+      "codigo": 8506101
+    },
+    {
+      "codigo": 8506301
+    },
+    {
+      "codigo": 8507001
+    },
+    {
+      "codigo": 8506401
+    },
+    {
+      "codigo": 8505601
+    },
+    {
+      "codigo": 8502701
+    },
+    {
+      "codigo": 8505401
+    },
+    {
+      "codigo": 8505901,
+      "nome": "Empadão"
+    },
+    {
+      "codigo": 8506801
+    },
+    {
+      "codigo": 8500906
+    },
+    {
+      "codigo": 8500907
+    },
+    {
+      "codigo": 8500909
+    },
+    {
+      "codigo": 8500913
+    },
+    {
+      "codigo": 8500919
+    },
+    {
+      "codigo": 8507301
+    },
+    {
+      "codigo": 8504501,
+      "nome": "Sopa (legumes, carne etc.)"
+    },
+    {
+      "codigo": 8504401
+    },
+    {
+      "codigo": 8507801
+    },
+    {
+      "codigo": 6902601,
+      "nome": "Pudim"
+    },
+    {
+      "codigo": 6900501,
+      "nome": "Sorvete"
+    },
+    {
+      "codigo": 6900502,
+      "nome": "Picolé"
+    },
+    {
+      "codigo": 6901002,
+      "nome": "Mousse"
+    },
+    {
+      "codigo": 6904202,
+      "nome": "Pavê"
+    },
+    {
+      "codigo": 6903601
+    },
+    {
+      "codigo": 6900901,
+      "nome": "Bombom"
+    },
+    {
+      "codigo": 6900904
+    },
+    {
+      "codigo": 6900706
+    },
+    {
+      "codigo": 6900603
+    },
+    {
+      "codigo": 6903701,
+      "nome": "Bomba (doce)"
+    },
+    {
+      "codigo": 6903801
+    },
+    {
+      "codigo": 6905001,
+      "nome": "Churros"
+    },
+    {
+      "codigo": 6902701
+    },
+    {
+      "codigo": 6906001
+    },
+    {
+      "codigo": 6907501
+    },
+    {
+      "codigo": 6907201
+    },
+    {
+      "codigo": 6901203
+    },
+    {
+      "codigo": 6905801
+    },
+    {
+      "codigo": 6908501
+    },
+    {
+      "codigo": 8003501,
+      "nome": "Torta doce"
+    },
+    {
+      "codigo": 8003601,
+      "nome": "Torta salgada"
+    },
+    {
+      "codigo": 8003701
+    },
+    {
+      "codigo": 8002502
+    },
+    {
+      "codigo": 8000234
+    },
+    {
+      "codigo": 8000237
+    },
+    {
+      "codigo": 8000240
+    },
+    {
+      "codigo": 8003902
+    },
+    {
+      "codigo": 8004001
+    },
+    {
+      "codigo": 8004201
+    },
+    {
+      "codigo": 8010601
+    },
+    {
+      "codigo": 8004809
+    },
+    {
+      "codigo": 8006101
+    },
+    {
+      "codigo": 8200801,
+      "nome": "Refrigerante de cola diet ou zero"
+    },
+    {
+      "codigo": 8205901
+    },
+    {
+      "codigo": 8501305
+    },
+    {
+      "codigo": 8302415
+    },
+    {
+      "codigo": 8300801
+    },
+    {
+      "codigo": 8301002
+    },
+    {
+      "codigo": 8303101
+    },
+    {
+      "codigo": 8301201
+    },
+    {
+      "codigo": 8300501
+    },
+    {
+      "codigo": 8301901
+    }
+  ],
+  "misturas": [
+    {
+      "id": 850130390,
+      "nome": "Café com leite com açúcar (1 colher de chá por xícara)",
+      "basico": true,
+      "partes": [
+        {
+          "id": 850130399,
+          "gramas": 200
+        },
+        {
+          "id": 494,
+          "gramas": 5
+        }
+      ]
+    },
+    {
+      "id": 850130391,
+      "nome": "Café com leite com adoçante",
+      "basico": true,
+      "partes": [
+        {
+          "id": 850130399,
+          "gramas": 200
+        }
+      ]
+    }
+  ]
+}

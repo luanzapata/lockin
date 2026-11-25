@@ -1,0 +1,34 @@
+{
+  "criterio": "Decisão 86: nomes mais claros na busca para alguns itens da TACO cujo nome técnico confunde (por exemplo, 'Café, infusão 10%' é o café coado sem açúcar). Muda só o nome mostrado; os valores e o número do alimento continuam os da TACO. 'basicos' são itens do dia a dia (café coado, chás) que aparecem primeiro na busca.",
+  "nomes": {
+    "471": "Café coado (sem açúcar)",
+    "511": "Café em pó (torrado, antes de passar)",
+    "455": "Leite achocolatado (pronto para beber)",
+    "459": "Leite integral em pó",
+    "456": "Leite desnatado em pó",
+    "491": "Achocolatado em pó",
+    "453": "Leite condensado",
+    "454": "Leite de cabra",
+    "460": "Leite fermentado",
+    "523": "Leite de coco",
+    "475": "Chá de erva-doce (sem açúcar)",
+    "476": "Chá mate (sem açúcar)",
+    "477": "Chá preto (sem açúcar)",
+    "478": "Água de coco",
+    "473": "Caldo de cana",
+    "472": "Cachaça (aguardente)",
+    "474": "Cerveja",
+    "470": "Isotônico (bebida isotônica)",
+    "479": "Refrigerante tipo água tônica",
+    "480": "Refrigerante de cola",
+    "481": "Refrigerante de guaraná",
+    "482": "Refrigerante de laranja",
+    "483": "Refrigerante de limão"
+  },
+  "basicos": [
+    "471",
+    "475",
+    "476",
+    "477"
+  ]
+}

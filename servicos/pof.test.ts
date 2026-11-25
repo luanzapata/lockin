@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { CARDAPIO } from "../engine/config";
-import { CATEGORIA_POF, converterPof, idPof, juntarBases } from "./pof";
-import { type AlimentoTaco, type BaseTaco, buscarAlimentos, porcaoTaco } from "./taco";
+import { existsSync } from "node:fs";
+import { misturaPor100g } from "../engine/alimentos";
+import { CAMINHO_POF, CATEGORIA_POF, carregarBasePof, comMisturas, converterPof, idPof, juntarBases, SELECAO_POF, selecionarPof } from "./pof";
+import { type AlimentoTaco, type BaseTaco, buscarAlimentos, CAMINHO_TACO, carregarBaseTaco, comNomesClaros, normalizar, porcaoTaco } from "./taco";
 
 // Linhas como saem do PDF oficial com `pdftotext -raw` (Tabela 1 do IBGE, POF 2008-2009).
 const TEXTO = [
@@ -54,5 +56,83 @@ describe("tabela do IBGE, POF 2008-2009 (decisão 80)", () => {
     for (const [codigo, singular] of [[8500914, "fatia"], [8504201, "peça"], [6902601, "fatia média"], [8500303, "unidade"]] as const) {
       expect(CARDAPIO.medidas[String(idPof(codigo, 99))]?.singular).toBe(singular);
     }
+  });
+});
+
+describe("só o que a TACO não tem (decisão 84)", () => {
+  it("a seleção filtra e dá nomes mais claros; o que não está nela (como queijo e ovo cru) fica de fora", () => {
+    const lista: AlimentoTaco[] = [
+      { id: idPof(8500914, 99), nome: "Pizza calabreza", categoria: CATEGORIA_POF, kcal: 284.72, proteinaG: 13.74, lipidiosG: 12.21, carboidratoG: 29.51, fibraG: 1.75 },
+      { id: idPof(7905101, 99), nome: "Queijo muçarela", categoria: CATEGORIA_POF, kcal: 330, proteinaG: 22, lipidiosG: 25, carboidratoG: 3, fibraG: null },
+      { id: idPof(8506501, 99), nome: "Omelete", categoria: CATEGORIA_POF, kcal: 241.62, proteinaG: 11.04, lipidiosG: 18, carboidratoG: 2, fibraG: null },
+    ];
+    expect(selecionarPof(lista).map((a) => a.nome)).toEqual(["Pizza de calabresa", "Ovo mexido ou omelete simples"]);
+    expect(buscarAlimentos(selecionarPof(lista), "ovo mexido").map((a) => a.nome)).toEqual(["Ovo mexido ou omelete simples"]);
+  });
+
+  it("a seleção não repete códigos, e toda medida caseira do IBGE é de um item selecionado", () => {
+    const ids = SELECAO_POF.itens.map((i) => idPof(i.codigo, i.preparacao ?? 99));
+    expect(new Set(ids).size).toBe(ids.length);
+    const misturas = (SELECAO_POF.misturas ?? []).map((m) => m.id);
+    for (const id of Object.keys(CARDAPIO.medidas).map(Number).filter((x) => x > 100000)) expect([...ids, ...misturas]).toContain(id);
+    expect(CARDAPIO.medidas[String(idPof(8506501, 99))]?.singular).toBe("ovo");
+    // Peito de peru fatiado (frios): o IBGE registra como blanquet de peru; fatia de 17 g.
+    expect(CARDAPIO.medidas[String(idPof(8102801, 99))]).toMatchObject({ singular: "fatia", gramas: 17 });
+  });
+
+  it.skipIf(!existsSync(CAMINHO_TACO) || !existsSync(CAMINHO_POF))("com as tabelas instaladas, nenhum nome do IBGE repete um da TACO", () => {
+    const taco = new Set(carregarBaseTaco()!.alimentos.map((a) => normalizar(a.nome)));
+    const pof = carregarBasePof()!.alimentos;
+    expect(pof.length).toBe(SELECAO_POF.itens.length);
+    expect(pof.filter((a) => taco.has(normalizar(a.nome))).map((a) => a.nome)).toEqual([]);
+  });
+});
+
+describe("bebidas: nomes claros, leite líquido e medidas em ml (decisão 86)", () => {
+  const item = (id: number, nome: string, extra: Partial<AlimentoTaco> = {}): AlimentoTaco =>
+    ({ id, nome, categoria: "t", kcal: 10, proteinaG: 1, lipidiosG: 0, carboidratoG: 1, fibraG: null, ...extra });
+
+  it("troca só o nome mostrado da TACO e marca os básicos", () => {
+    const [cafe, outro] = comNomesClaros([item(471, "Café, infusão 10%"), item(1, "Arroz, integral, cozido")]);
+    expect(cafe).toMatchObject({ id: 471, nome: "Café coado (sem açúcar)", kcal: 10, basico: true });
+    expect(outro).toEqual(item(1, "Arroz, integral, cozido"));
+  });
+
+  it("na busca, os básicos vêm primeiro, depois a TACO e por fim os pratos do IBGE", () => {
+    const lista = [
+      item(459, "Leite integral em pó"),
+      item(idPof(7900101, 99), "Leite integral (líquido)", { basico: true }),
+      item(idPof(6907501, 99), "Leite batido de lanchonete"),
+    ];
+    expect(buscarAlimentos(lista, "leite").map((a) => a.nome)).toEqual(["Leite integral (líquido)", "Leite integral em pó", "Leite batido de lanchonete"]);
+  });
+
+  it("café, leite e refrigerantes têm medida em xícara, copo ou lata, mostrada em ml", () => {
+    expect(CARDAPIO.medidas["471"]).toMatchObject({ singular: "xícara de café (50 ml)", gramas: 50, ml: true });
+    expect(CARDAPIO.medidas[String(idPof(7900101, 99))]).toMatchObject({ singular: "copo americano (150 ml)", gramas: 150, ml: true });
+    expect(CARDAPIO.medidas["480"]).toMatchObject({ gramas: 350, ml: true });
+  });
+});
+
+describe("café com leite com açúcar ou com adoçante (decisão 87)", () => {
+  const cafeComLeite: AlimentoTaco = { id: idPof(8501303, 99), nome: "Café com leite (sem açúcar)", categoria: CATEGORIA_POF, kcal: 31.44, proteinaG: 1.72, lipidiosG: 1.69, carboidratoG: 2.57, fibraG: 0.24 };
+  const acucar: AlimentoTaco = { id: 494, nome: "Açúcar, refinado", categoria: "t", kcal: 386.6, proteinaG: 0.3, lipidiosG: 0, carboidratoG: 99.5, fibraG: null };
+
+  it("a mistura é a média ponderada das partes", () => {
+    const v = misturaPor100g([{ por100g: cafeComLeite, gramas: 200 }, { por100g: acucar, gramas: 5 }]);
+    expect(v.kcal).toBeCloseTo((31.44 * 200 + 386.6 * 5) / 205, 6);
+    expect(v.carboidratoG).toBeCloseTo((2.57 * 200 + 99.5 * 5) / 205, 6);
+  });
+
+  it("com açúcar soma 1 colher de chá por xícara; com adoçante fica igual ao sem açúcar; sem as partes, fica de fora", () => {
+    const lista = comMisturas([cafeComLeite, acucar]);
+    const comAcucar = lista.find((a) => a.id === 850130390)!;
+    const comAdocante = lista.find((a) => a.id === 850130391)!;
+    expect(comAcucar.kcal * 2.05).toBeCloseTo(31.44 * 2 + 386.6 * 0.05, 6); // 1 xícara (205 g)
+    expect(comAdocante.kcal).toBeCloseTo(31.44, 6);
+    expect(comAcucar.basico).toBe(true);
+    expect(comMisturas([acucar]).some((a) => a.id === 850130390)).toBe(false);
+    expect(CARDAPIO.medidas["850130390"]).toMatchObject({ singular: "xícara de chá (200 ml)", gramas: 205 });
+    expect(CARDAPIO.medidas["494"]).toMatchObject({ singular: "colher de chá", gramas: 5 });
   });
 });

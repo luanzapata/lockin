@@ -216,6 +216,8 @@ export interface MedidaCaseira {
   plural: string;
   gramas: number;
   passo: number;
+  /** Bebida: mostra "ml" em vez de "g" (decisão 86); 1 ml conta como 1 g. */
+  ml?: boolean;
   referencia: string;
 }
 

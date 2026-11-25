@@ -8,6 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import NOMES_TACO from "../config/nomes-taco.json";
 import { kcalDaPorcao } from "../engine/alimentos";
 import { ErroMotor } from "../engine/erros";
 
@@ -27,6 +28,8 @@ export interface AlimentoTaco {
   lipidiosG: number | null;
   carboidratoG: number | null;
   fibraG: number | null;
+  /** Item do dia a dia (leite líquido, café coado, chás): aparece primeiro na busca (decisão 86). */
+  basico?: boolean;
 }
 
 export interface BaseTaco {
@@ -82,7 +85,19 @@ export function converterTaco(linhas: string[][]): AlimentoTaco[] {
 /** Carrega `dados/taco.json`; devolve null se a tabela ainda não foi importada. */
 export function carregarBaseTaco(caminho: string = CAMINHO_TACO): BaseTaco | null {
   if (!existsSync(caminho)) return null;
-  return JSON.parse(readFileSync(caminho, "utf8")) as BaseTaco;
+  const base = JSON.parse(readFileSync(caminho, "utf8")) as BaseTaco;
+  return { ...base, alimentos: comNomesClaros(base.alimentos) };
+}
+
+/** Decisão 86: troca só o nome mostrado de alguns itens da TACO (config/nomes-taco.json); valores e número ficam. */
+export function comNomesClaros(
+  alimentos: AlimentoTaco[], nomes: Record<string, string> = NOMES_TACO.nomes, basicos: string[] = NOMES_TACO.basicos,
+): AlimentoTaco[] {
+  return alimentos.map((a) => ({
+    ...a,
+    ...(nomes[String(a.id)] ? { nome: nomes[String(a.id)]! } : {}),
+    ...(basicos.includes(String(a.id)) ? { basico: true } : {}),
+  }));
 }
 
 /** Minúsculas e sem acentos, para buscar "acucar" e achar "Açúcar". */
@@ -104,6 +119,11 @@ const SINONIMOS: string[][] = [
   ["acai", "assai"],
   ["strogonoff", "estrogonofe", "stroganoff", "estrogonoff"],
   ["sorvete", "picole"],
+  ["cachaca", "aguardente", "pinga"],
+  ["mexido", "omelete"],
+  ["blanquet", "peito de peru"],
+  ["coado", "infusao"],
+  ["cafezinho", "cafe"],
 ];
 const ALTERNATIVAS = new Map(SINONIMOS.flatMap((grupo) => grupo.map((p) => [p, grupo] as const)));
 
@@ -123,7 +143,12 @@ export function buscarAlimentos(alimentos: AlimentoTaco[], termo: string, limite
   achados.sort((x, y) => {
     const px = comeca(x.n);
     const py = comeca(y.n);
-    return px - py || x.n.length - y.n.length || x.a.id - y.a.id;
+    // Decisões 84 e 86: com o mesmo começo, primeiro os básicos (leite líquido, café, chás), depois a TACO
+    // (tabela principal) e por fim os pratos do IBGE.
+    const ordem = (a: AlimentoTaco) => (a.basico ? 0 : a.id > 100000 ? 2 : 1);
+    const ix = ordem(x.a);
+    const iy = ordem(y.a);
+    return px - py || ix - iy || x.n.length - y.n.length || x.a.id - y.a.id;
   });
   return achados.slice(0, limite).map(({ a }) => a);
 }

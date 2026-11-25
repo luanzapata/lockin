@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CAMINHO_POF, converterPof, FONTE_POF } from "../servicos/pof";
+import { CAMINHO_POF, converterPof, FONTE_POF, SELECAO_POF, selecionarPof, idPof } from "../servicos/pof";
 import type { BaseTaco } from "../servicos/taco";
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -25,7 +25,10 @@ const base: BaseTaco = {
   fonte: FONTE_POF,
   arquivoOrigem: basename(origem),
   sha256Origem: createHash("sha256").update(texto).digest("hex"),
-  alimentos: converterPof(texto),
+  // Decisão 84: só os alimentos da seleção (os que a TACO não tem).
+  alimentos: selecionarPof(converterPof(texto)),
 };
+const faltam = SELECAO_POF.itens.filter((i) => !base.alimentos.some((a) => a.id === idPof(i.codigo, i.preparacao ?? 99)));
+if (faltam.length) console.warn(`Itens da seleção que não estão na tabela: ${faltam.map((i) => i.codigo).join(", ")}`);
 writeFileSync(CAMINHO_POF, JSON.stringify(base));
-console.log(`Tabela do IBGE importada: ${base.alimentos.length} alimentos e preparações → ${CAMINHO_POF}`);
+console.log(`Tabela do IBGE importada: ${base.alimentos.length} alimentos e pratos que a TACO não tem → ${CAMINHO_POF}`);

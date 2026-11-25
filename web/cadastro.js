@@ -774,7 +774,7 @@ function medidaDoItem(medidas, i) {
   if (!m) return null;
   // Decisão 67: sempre na medida caseira, mesmo quando a porção salva não cai numa meia medida (ex.: 1,3 unidade).
   const quantidade = Math.round((i.quantidade / m.gramas) * 100) / 100;
-  return { quantidade, singular: m.singular, plural: m.plural, gramasPorMedida: m.gramas, passo: m.passo };
+  return { quantidade, singular: m.singular, plural: m.plural, gramasPorMedida: m.gramas, passo: m.passo, ml: Boolean(m.ml) };
 }
 
 /** Cardápio já salvo no plano, no mesmo formato da proposta do servidor. */
@@ -837,7 +837,7 @@ function cardapio(cartao, estado, avancar, proposta, ir) {
                             aria-label="Quantidade de ${i.nome} em ${i.medida.plural}" data-r="${ri}" data-o="${oi}" data-i="${ii}">
                           <span class="medida" id="m-${ri}-${oi}-${ii}">${nomeMedida(i.medida)}</span>
                         </span>
-                        <small class="suave porcao-extra" id="k-${ri}-${oi}-${ii}">≈ ${nf(i.gramas)} g · ${nf(i.kcal)} kcal</small>` : html`
+                        <small class="suave porcao-extra" id="k-${ri}-${oi}-${ii}">≈ ${nf(i.gramas)} ${i.medida?.ml ? "ml" : "g"} · ${nf(i.kcal)} kcal</small>` : html`
                         <span class="porcao">
                           <input type="number" min="1" step="5" inputmode="numeric" value="${i.gramas}" aria-label="Gramas de ${i.nome}"
                             data-r="${ri}" data-o="${oi}" data-i="${ii}"> <span class="medida">g</span>
@@ -944,7 +944,7 @@ function cardapio(cartao, estado, avancar, proposta, ir) {
     item.macros = porcao?.macros ?? null;
     cartao.querySelector(`#mo-${r}-${o}`).textContent = macrosTexto(refeicoes[r].opcoes[o]);
     cartao.querySelector(`#k-${r}-${o}-${i}`).textContent =
-      item.kcal === "" ? "—" : item.medida ? `≈ ${nf(item.gramas)} g · ${nf(item.kcal)} kcal` : `${nf(item.kcal)} kcal`;
+      item.kcal === "" ? "—" : item.medida ? `≈ ${nf(item.gramas)} ${item.medida.ml ? "ml" : "g"} · ${nf(item.kcal)} kcal` : `${nf(item.kcal)} kcal`;
     cartao.querySelector(`#t-${r}-${o}`).textContent = `${nf(kcalOpcao(refeicoes[r].opcoes[o]))} kcal`;
     mostrarTotal();
   }, 250);

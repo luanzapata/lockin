@@ -2,7 +2,7 @@
  * Calorias de uma porção a partir do valor por 100 g de uma base nutricional (SPEC 3.5 e decisão 28).
  * A base (TACO) fornece os valores; o motor só faz a proporção.
  */
-import { exigirNumeroFinito, exigirPositivo } from "./erros";
+import { ErroMotor, exigirNumeroFinito, exigirPositivo } from "./erros";
 
 export function kcalDaPorcao(kcalPor100g: number, gramas: number): number {
   exigirNumeroFinito(kcalPor100g, "calorias por 100 g");
@@ -54,4 +54,20 @@ export function compararComAsOpcoes(
   if (comida.kcal < menorKcal * (1 - fracao)) avisos.push("muito_abaixo");
   if (menorProteinaG !== null && comida.proteinaG !== null && comida.proteinaG < menorProteinaG * (1 - fracao)) avisos.push("pouca_proteina");
   return { avisos, menorKcal, maiorKcal, menorProteinaG };
+}
+
+/**
+ * Decisão 87: valores por 100 g de uma mistura feita de partes com fonte (por exemplo, café com leite + açúcar).
+ * Cada parte entra com os seus gramas; o resultado é a média ponderada. Macro desconhecido (null) em alguma parte
+ * conta como zero, como em `somarMacros`.
+ */
+export function misturaPor100g(partes: { por100g: Macros & { kcal: number }; gramas: number }[]): Macros & { kcal: number } {
+  if (partes.length === 0) throw new ErroMotor("ENTRADA_INVALIDA", "Mistura sem partes.");
+  partes.forEach((p) => {
+    exigirNumeroFinito(p.por100g.kcal, "calorias por 100 g");
+    exigirPositivo(p.gramas, "gramas da parte");
+  });
+  const total = partes.reduce((t, p) => t + p.gramas, 0);
+  const media = (f: (m: Macros & { kcal: number }) => number | null) => partes.reduce((t, p) => t + (f(p.por100g) ?? 0) * p.gramas, 0) / total;
+  return { kcal: media((m) => m.kcal), proteinaG: media((m) => m.proteinaG), carboidratoG: media((m) => m.carboidratoG), lipidiosG: media((m) => m.lipidiosG) };
 }
