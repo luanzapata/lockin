@@ -1,8 +1,8 @@
-# Lock IN — Especificação do projeto
+# lockin — Especificação do projeto
 
 Versão 0.7 · 24 de novembro de 2026 · Rascunho para validação
 
-Lock IN é um aplicativo de uso pessoal (com potencial de abrir para outras pessoas no futuro) para controlar treinos e dieta com precisão. Ele calcula gasto calórico e déficit, mostra o quanto o usuário está perto ou longe da meta e entrega resumos diários, semanais e mensais.
+lockin (escrito assim, tudo minúsculo; decisão 48) é um aplicativo de uso pessoal (com potencial de abrir para outras pessoas no futuro) para controlar treinos e dieta com precisão. Ele calcula gasto calórico e déficit, mostra o quanto o usuário está perto ou longe da meta e entrega resumos diários, semanais e mensais.
 
 Este arquivo é a fonte de verdade do projeto. Substitui a versão 0.1 do documento criado na conversa.
 
@@ -12,7 +12,7 @@ Este arquivo é a fonte de verdade do projeto. Substitui a versão 0.1 do docume
 
 **Mudanças da v0.6:** além de acompanhar o plano que o usuário já tem, o app passa a oferecer **montar a dieta e o treino junto com o usuário** (fase 6, depois do uso real). A base nutricional é a TACO, já na fase 4. Novas decisões fechadas 27 a 44 e novos itens em aberto 9 a 11.
 
-**Mudanças da v0.7:** a pedido do usuário, o **montador de dieta** entra já na fase 4, no cadastro, antes do uso real: perguntas simples (quantas refeições, estilo, alergias, o que não come) e opções prontas para cada refeição (decisão 45). O montador de treino segue o mesmo modelo e vem em seguida.
+**Mudanças da v0.7:** a pedido do usuário, o **montador de dieta** entra já na fase 4, no cadastro, antes do uso real: perguntas simples (quantas refeições, estilo, alergias, o que não come) e opções prontas para cada refeição (decisão 45). O **montador de treino** entra junto, no mesmo modelo: "já tenho minha ficha" (só dias e duração) ou "monte para mim" (cinco perguntas e ficha de academia pronta com regras do ACSM) (decisões 46 e 49). A meta vira **objetivo**: emagrecer ou definir o corpo (decisão 49), com ajuda para quem não sabe escolher, o destino desenhado (faixa saudável, IMC, proteína, chegada) e fotos de referência guardadas só no computador (decisão 47). Nova identidade: nome lockin, logo de fechadura com forma de pessoa, cor vermelha e visual escuro (decisões 48 e 53). A rotina passa a ser por perguntas (decisão 50), as porções da dieta em medidas caseiras do IBGE (decisão 51) e a etapa de preferências sai (decisão 52). A meta só recebe veredito depois de rotina e treinos (decisão 54); a alimentação mostra a conta do gasto, os macros e a meta de proteína, e o painel acompanha a proteína do dia (decisões 55 a 57). Rotina em blocos condicionais, painel com menu lateral, páginas de Dieta e Treino e revisão em três blocos (decisões 58 a 62).
 
 ---
 
@@ -67,17 +67,21 @@ O cadastro é dividido em etapas curtas, com progresso salvo. Perguntas opcionai
 
 O peso não é um campo fixo do perfil: é uma **série de registros com data**.
 
-### 3.2 Meta
+### 3.2 Objetivo e meta
 
-- Peso-alvo.
+- **Objetivo (decisões 47 e 49):** emagrecer, ou definir o corpo (manter o peso, perder gordura e ganhar músculo: a recomposição). Ganhar massa aparece como "em breve" (item em aberto 10). Quem não sabe escolher recebe uma sugestão pelo IMC e, se informar, pela cintura, com o motivo.
+- **Destino:** a tela mostra onde a pessoa está e onde quer chegar: peso e IMC de hoje e do destino, a faixa de peso saudável para a altura, a data de chegada (emagrecer), a proteína por dia, as calorias (quando a rotina estiver preenchida) e o papel do treino.
+- **Fotos (opcional):** uma de hoje e uma do corpo desejado, guardadas só no computador, como referência visual. Sem análise por IA por enquanto (item em aberto 9).
+- **Emagrecer** tem peso-alvo.
 - O usuário escolhe **definir por data** (quero chegar a X kg até o dia Y) **ou por ritmo** (quero perder Z% do peso por semana). O semáforo de segurança aparece em tempo real enquanto ele ajusta.
 - **Validação:** se o peso-alvo resultar em IMC abaixo de 18,5, o app bloqueia antes de gerar qualquer plano (decisão 17).
 - **No cadastro**, a etapa da meta mostra uma prévia; a meta é salva na revisão final, depois da rotina e dos treinos, quando o semáforo completo está disponível (decisão 32).
-- **Futuro (em aberto, item 9):** ajudar a definir o objetivo a partir de uma foto ou descrição do corpo desejado.
+- **Definir o corpo** não tem peso-alvo nem data: o peso de referência é o peso tendência do dia em que a meta é definida, e o déficit é zero (a meta calórica é o gasto do dia com TEF).
+- **Futuro (em aberto, item 9):** análise da foto por IA, só para descrever e classificar o objetivo.
 
 ### 3.3 Rotina fora do treino: orçamento de 24 horas
 
-O usuário distribui as 24 horas de um dia típico nas categorias abaixo. O app valida que a soma fecha em 24 h e mostra quanto falta distribuir. Existem **dois perfis de dia: dia útil e dia de folga**, cada um com seu orçamento, e o usuário escolhe quais dias da semana usam cada perfil.
+**Por perguntas (decisão 50):** o usuário não distribui as 24 horas à mão. Ele responde o que mais pesa no gasto: horas de sono, o tipo de trabalho (sentado no escritório, estudando, dirigindo, em pé com pouco ou muito movimento, trabalho físico moderado ou pesado) e as horas, o deslocamento (dirigindo, de ônibus ou a pé) e o tempo, e as tarefas de casa. O app monta o orçamento de 24 h com as categorias abaixo e põe o resto do dia em "Sentado, descanso ou TV" (o lado conservador). Existem **dois perfis de dia: dia útil e dia de folga**, cada um com seu orçamento, e o usuário escolhe quais dias da semana usam cada perfil.
 
 Os valores MET abaixo vêm do Compendium of Physical Activities 2024 (ver Apêndice A):
 
@@ -99,7 +103,7 @@ Os valores MET abaixo vêm do Compendium of Physical Activities 2024 (ver Apênd
 | Trabalho físico, esforço vigoroso | 11477 | 6,5 |
 | Carregando cargas pesadas | 11050 | 8,0 |
 
-Perguntas complementares: profissão e o que ela exige fisicamente (para sugerir uma distribuição inicial que o usuário ajusta), deslocamento (meio e tempo), turnos ou rotina irregular, horas de sono e, opcionalmente, passos por dia (apenas como conferência).
+Turnos ou rotina irregular e passos por dia (como conferência) ficam para depois.
 
 ### 3.4 Rotina de treino planejada
 
@@ -114,7 +118,7 @@ Para cada treino: atividade (da tabela do Apêndice A), dias da semana, duraçã
 
 Essa rotina forma o **plano**. O que o usuário registra no dia a dia forma o **realizado**.
 
-**Duas formas de preencher (decisão 27):** o usuário insere o treino que já faz ou, a partir da fase 6, pede que o app **monte o treino com ele** (ver 3.8).
+**Duas formas de preencher (decisão 27):** o usuário insere o treino que já faz (só atividade, dias e duração; os exercícios da ficha não entram na conta) ou pede que o app **monte o treino com ele** (ver 3.8 e decisão 46). Na musculação, a opção comum (02054) já vem escolhida e as outras ficam em "meu treino é diferente", com explicação em português simples.
 
 ### 3.5 Plano alimentar
 
@@ -133,7 +137,7 @@ A triagem entra já na v1.
 
 ### 3.7 Preferências
 
-Unidade (kg ou lb), fuso horário (define quando o dia fecha) e idioma.
+Não há etapa de preferências no cadastro (decisão 52): vale o padrão do Brasil, horário de Brasília (define quando o dia fecha), peso em kg e português.
 
 ### 3.8 Montar junto com o usuário (fase 6)
 
@@ -142,13 +146,13 @@ Os montadores são opcionais: a opção "já tenho minha dieta / meu treino" con
 **Montador de dieta (decisão 29):**
 
 - O usuário responde quatro perguntas: quantas refeições faz por dia (3, 4 ou 5), como come (de tudo, vegetariano ou vegano), alergias ou intolerâncias e o que não come ou não gosta (decisão 45).
-- O app propõe **3 opções para cada refeição**, com alimentos da TACO e quantidades que somam a meta calórica do motor, sem nunca ficar abaixo do piso calórico. As opções de uma refeição são equivalentes em calorias: no dia a dia o usuário come qualquer uma, e o plano conta a maior delas.
+- O app propõe **3 opções para cada refeição**, com alimentos da TACO e quantidades em medidas caseiras (2 ovos, 1 pão francês, 1 concha de feijão), com as gramas aproximadas ao lado (decisão 51), que somam a meta calórica do motor, sem nunca ficar abaixo do piso calórico. As opções de uma refeição são equivalentes em calorias: no dia a dia o usuário come qualquer uma, e o plano conta a maior delas.
 - Metas de macronutrientes (por exemplo, proteína por kg de peso) só entram com fonte publicada, em `config/`.
-- O usuário troca alimentos e ajusta quantidades; o app recalcula o total na hora.
+- O usuário troca alimentos e ajusta quantidades; o app recalcula o total na hora, com proteína, carboidrato e gordura de cada opção e a meta de proteína do dia (decisão 56).
 
 **Montador de treino (decisão 30):**
 
-- O usuário informa objetivo, nível de experiência, dias por semana na academia, tempo por sessão, equipamento disponível e divisão preferida (ou deixa o app sugerir).
+- O usuário informa os dias em que pode treinar, quantos dias quer treinar, o tempo por sessão, o nível de experiência e a divisão preferida (ou deixa o app escolher) (decisão 46). O objetivo é emagrecer, o único que o motor trata hoje (item em aberto 10).
 - O app propõe divisão (por exemplo, corpo inteiro, superior/inferior, ABC), exercícios, séries e repetições a partir de referências publicadas (por exemplo, posicionamentos do ACSM), guardadas em `config/` com a fonte. Nenhuma regra sem fonte.
 - As calorias do treino continuam vindo do MET do catálogo (seção 4.2). O grupo muscular passa a servir para equilibrar a semana.
 - O usuário troca exercícios e ajusta a proposta; o treino montado vira o treino planejado da seção 3.4.
@@ -210,7 +214,7 @@ A meta calórica é **fixa dentro da semana (de segunda a domingo)**, calculada 
 
 - **Gasto total real do dia** = G real (com os treinos efetivamente feitos) + t × ingestão real.
 - **Déficit realizado** = gasto total real − ingestão real.
-- **Saldo do dia** = déficit realizado − D (positivo: adiantou; negativo: atrasou).
+- **Saldo do dia** = déficit realizado − D (positivo: déficit maior que o planejado; negativo: déficit menor que o planejado; decisão 78).
 - Dias presumidos usam a ingestão do plano; dias com alteração usam a ingestão registrada.
 - O saldo acumulado alimenta os fluxos da seção 6.
 
@@ -449,6 +453,63 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
     - **Plano:** cada refeição guarda as opções (migração 4); as calorias da refeição no plano são as da **maior** opção, o lado conservador para o déficit. O usuário pode mudar gramas e tirar opções; o total passa pela mesma conferência do plano informado (decisão 14). Mesmo cardápio para dia útil e folga, porque a meta diária é a mesma.
     - **Macronutrientes** (por exemplo proteína por kg) ainda não entram: só com fonte publicada em configuração.
     - O editor "já tenho minha dieta" continua disponível; ao salvar por ele, fica só a primeira opção de cada refeição.
+46. Montador de treino (complementa as decisões 27 e 30), pedido pelo usuário em 24/11/2026 e trazido para a fase 4, no cadastro:
+    - **Primeira pergunta:** "você já tem uma ficha?". Sim: o formulário de treinos (3.4), sem pedir exercícios. Não: o montador. Há também "não treino por enquanto".
+    - **Perguntas do montador:** dias livres, quantos dias treinar (1 a 6), tempo por treino, local (academia ou em casa), nível (iniciante, intermediário, avançado) e divisão (corpo inteiro, AB, ABC, ABCD, ABCDE ou "o app escolhe").
+    - **Regras** (em `config/treino.json`, com fonte): séries e repetições por nível (ACSM 2009: iniciante 2 × 8 a 12, intermediário 3 × 8 a 12, avançado 4 × 6 a 12, descanso de 1 a 2 min); divisão recomendada por dias e nível (ACSM 2009), preferindo divisões em que cada grupo cai ao menos 2 vezes por semana (ACSM 2011), por isso 5 dias usam AB; pelo menos 48 h entre sessões do mesmo treino (ACSM 2011). Divisão escolhida pela pessoa que quebraria as 48 h é recusada com explicação; com "o app escolhe", o app passa para a próxima divisão que funciona e avisa.
+    - **Dias:** os treinos são espalhados entre os dias livres, com o maior intervalo possível; as letras seguem em rodízio (ABCAB...).
+    - **Quantidade de exercícios:** cabe no tempo da sessão, estimado por séries × (repetições máximas × 4 s + 2 min de descanso), os limites maiores do ACSM 2009 (velocidade moderada e descanso de 1 a 2 min). Provisório.
+    - **Avisos neutros:** grupo treinado menos de 2 vezes por semana (por exemplo, ABCDE) e iniciante com mais de 3 dias (ACSM 2009: 2 a 3 dias). A ficha continua sendo montada; a escolha é da pessoa.
+    - **Calorias:** cada treino vira um treino planejado com a atividade do local (academia 02054, musculação; em casa 02022, calistenia moderada), o MET do catálogo e a duração informada. O esforço guardado é o limite da faixa moderada (as cargas do ACSM para 8 a 12 repetições são moderadas); como essas atividades têm um MET só, o esforço não muda a conta. Os exercícios ficam em `ficha_exercicio` (migração 5) e não entram no cálculo.
+    - **Trocar e refazer:** cada exercício pode ser trocado por outro do mesmo grupo e local. Montar de novo substitui só a ficha montada anterior; atividades informadas à mão (corrida, futebol...) continuam. Tudo passa pela conferência de que o treino cabe na rotina (decisão 8).
+
+47. Objetivo da meta (pedido do usuário em 24/11/2026; resolve parte do item em aberto 10):
+    - **Três objetivos:** emagrecer (como antes); trocar gordura por músculo (recomposição) e manter o peso, os dois com déficit zero e o peso tendência do dia como peso de referência. Ganhar massa fica para depois: superávit precisa de regras e limites próprios, com fonte.
+    - **Sugestão para quem não sabe:** IMC a partir de 25 (sobrepeso, OMS 2000) ou cintura de risco aumentado (OMS 2008: 94 cm homens, 80 cm mulheres) sugerem emagrecer; com peso saudável, quem faz ou topa treino de força recebe recomposição, e quem não topa, manter. A pessoa escolhe; a sugestão só explica o motivo. A cintura informada fica guardada (`medida_cintura`) para acompanhar a recomposição.
+    - **Faixa de peso saudável:** IMC de 18,5 até antes de 25 (OMS), mostrada como uma faixa com o peso de hoje e o da meta.
+    - **Proteína por dia** (ISSN 2017, Jäger et al.): 2,0 g/kg para emagrecer e para recomposição (com Barakat et al. 2020); 1,4 g/kg para manter. Para emagrecer, a conta usa o menor entre o peso atual e o peso-alvo. Provisório. Por enquanto é informação na tela; o montador de dieta ainda não persegue a proteína.
+    - **Fotos:** a pessoa escolheu "foto sem IA": as fotos (de hoje e do objetivo) ficam em `dados/fotos/`, fora do git, reduzidas no navegador para JPEG; a do objetivo é uma só (a nova substitui a anterior). O servidor só entrega a foto ao próprio computador.
+    - **Banco:** migração 6 refaz a tabela `meta` com a coluna `objetivo` e o modo `manter`; metas antigas viram "emagrecer". Antes de aplicar no banco real, foi feita uma cópia em `dados/lockin-copia-antes-da-migracao-6.sqlite`.
+    - **Painel:** com objetivo de manter, mostra o peso de referência e a diferença do peso tendência, sem projeção de chegada.
+48. Identidade visual (escolha do usuário em 24/11/2026): o nome passa a ser escrito **lockin**, tudo minúsculo, com letras desenhadas em SVG (sem depender de fonte da internet). Logo: fechadura cujo buraco tem a forma de uma pessoa (corpo + foco), branca sobre quadrado vermelho. Cor de destaque vermelha (`#a32d2d` no tema claro, `#f09595` no escuro) no lugar do verde-azulado. As cores do semáforo continuam com o seu sentido (verde, amarelo e vermelho) e vêm sempre com o texto da cor.
+
+49. Ajustes pedidos pelo usuário em 24/11/2026 antes do commit: "manter o peso" e "trocar gordura por músculo" eram ambíguos e viraram um objetivo só, **definir o corpo** (recomposição, déficit zero, proteína de 2,0 g/kg). A ajuda para escolher usa só o IMC e a cintura (peso saudável sugere definir o corpo). Metas e rascunhos antigos com "manter" são lidos como definir o corpo. O montador de treino não pergunta mais o local: parte do princípio de que a pessoa treina em academia (musculação 02054).
+50. Rotina por perguntas (substitui a distribuição manual das 24 h no cadastro): sono, tipo de trabalho e horas, deslocamento (meio e tempo) e tarefas de casa por dia; o motor monta o orçamento de 24 h (`rotinaDasRespostas`), soma tempos do mesmo código e põe o resto em "Sentado, descanso ou TV", de onde saem os treinos (decisão 8). Cada resposta aponta para um item da rotina do Compendium (`perguntasRotina` em `config/catalogo.json`). Deslocamento a pé usa a caminhada lenta (o lado conservador). As respostas ficam em `preferencia_rotina` (migração 7) para refazer.
+51. Porções do montador de dieta em medidas caseiras, com as gramas aproximadas ao lado. Fonte: IBGE, POF 2008-2009, Tabela de Medidas Referidas para os Alimentos Consumidos no Brasil (2011); cada medida guarda a referência da tabela (ex.: pão francês, unidade, 50 g; ovo cozido, unidade média, 45 g; feijão, concha média cheia, 140 g, pela referência de feijão da tabela). A porção anda em medidas inteiras ou meias. Para chegar à parte da meta, o motor testa as combinações em volta da porção proporcional (um passo abaixo até dois acima) e fica com a de menor custo: o afastamento da receita em calorias mais o excesso sobre a meta, sem nunca ficar abaixo. Opções que passariam mais que o limite do aviso do plano (10%, decisão 14) ficam de fora quando há outras. Com a TACO real, o excesso do dia ficou em 4,4% na média e 8,8% no pior caso testado. Alimentos sem medida na tabela (tapioca, tofu, coxa de frango, lombo, sardinha, omelete) continuam em gramas.
+52. Sem etapa de preferências no cadastro: horário de Brasília e kg são o padrão (o app é para o Brasil). Quem estava nessa etapa segue direto para a revisão.
+53. Visual "escuro e forte" (escolha do usuário entre três estilos): fundo quase preto, vermelho da marca nos destaques, números grandes, cartões sem borda, botões e menu em pílula. O painel abre com um anel (no centro, a meta de calorias de hoje; em volta, o caminho até o peso-alvo ou, para definir o corpo, os dias registrados), o quanto já foi ("−3,2 kg de 10 kg") e uma barra de progresso, calculados no serviço (`progressoDaMeta`). Tema único, escuro.
+
+54. A meta não tem veredito na etapa 3 (pedido do usuário em 24/11/2026): se ela é tranquila ou agressiva depende também do gasto com a rotina e os treinos (academia, luta, cardio). A etapa mostra só o ritmo, a chegada e o déficit, e qualquer data vira rascunho (o peso-alvo com IMC abaixo de 18,5 continua bloqueado). O semáforo completo aparece na alimentação, com as datas seguras quando vermelho, e a revisão continua sem salvar meta vermelha (princípio 6). O critério de ritmo (% do peso por semana) não depende do treino; o piso de calorias e o limite de 25% do gasto, sim. Exemplo testado: 85 kg até 25/01/2027 é vermelho só com trabalho sentado e verde com jiu-jitsu 6 vezes por semana.
+55. A alimentação abre com a conta do gasto: basal + dia a dia (rotina) + treinos (média por dia, o que somam acima de ficar sentado) = gasto médio; a meta de calorias sai do objetivo e da data (gasto − déficit, com a digestão) e a meta de proteína do objetivo. É a mesma conta de antes, agora visível (`composicao` em `gastoDaSemana`).
+56. Macronutrientes: cada alimento da TACO mostra proteína, carboidrato e gordura da porção (mesma proporção das calorias); cada opção de refeição mostra a soma, e o cardápio mostra a faixa de proteína do dia (das opções com menos às com mais proteína) contra a meta, com uma dica neutra quando não alcança. O montador ainda escolhe as porções pelas calorias; a proteína é informação.
+57. Proteína do dia no painel: a pessoa marca a opção do plano que comeu em cada refeição (`opcao_comida`, migração 8) e vê quanto comeu e quanto falta para a meta. Refeições registradas fora do plano entram com a proteína dos alimentos da TACO (guardada em `refeicao_item.proteina_g`); alimento digitado à mão aparece como "sem informação". Marcar a opção não muda as calorias do dia (as opções de uma refeição são equivalentes em calorias, decisão 45).
+
+58. Rotina em blocos (trabalho; ida e volta; sono e casa; folga), com perguntas que aparecem só quando fazem sentido: quem trabalha dirigindo não responde o deslocamento (já passa o tempo dirigindo no trabalho), quem não trabalha fora não responde horas nem deslocamento, e o tempo de ida e volta só aparece depois de escolher como vai.
+59. Editar o plano alimentar mantém os ids das refeições por posição (a 1ª refeição continua sendo a 1ª), em vez de apagar e recriar. Assim, refeições registradas que substituem uma do plano e a opção marcada como comida continuam ligadas a ela. Resolve o cuidado anotado para o bloco F.
+60. Painel no estilo B (escolha do usuário): menu fixo à esquerda (Hoje, Dieta, Treino, Resumos), que no celular vira uma barra embaixo. A tela Hoje tem o dia por extenso, quatro números (calorias de hoje, proteína, quanto falta ou a diferença do peso de referência, saldo da semana), a "linha do dia" (refeições com as opções para marcar o que comeu, a proteína e o treino de hoje com a ficha) e, ao lado, o anel de progresso, as bolinhas da semana e o peso com um mini gráfico dos últimos 30 dias.
+61. Páginas Dieta e Treino depois do cadastro: as mesmas telas da alimentação (com o quadro do gasto, o cardápio e os macros) e dos treinos (ficha, cardio e esportes), para ver e mudar o plano a qualquer momento. Fora do cadastro não aparece o atalho para ajustar a meta.
+62. Revisão em três blocos (objetivo, calorias, plano), cada um com o essencial à vista e os detalhes ao tocar: o destino; a conta basal + dia a dia + treinos e o semáforo; a dieta comparada à meta e os treinos da semana. Meta vermelha continua sem ser salva, com o motivo escrito.
+
+63. Ajustar a refeição comida no painel ("comi 3 ovos em vez de 1", ou um alimento a mais da TACO): a refeição passa a ser registrada com o que foi comido (substitui a do plano, em medidas caseiras), o dia vira "alterado" e é refechado com o real; as outras exceções do dia continuam. "Voltar ao plano" desfaz; sem nenhuma exceção, o dia volta a confirmado (decisão 41). Vale a conferência de plausibilidade (decisão 39).
+64. A linha do dia mostra, além da proteína, as calorias do que foi marcado e registrado contra a meta do dia ("415 de 1.987 kcal"). É acompanhamento: a conta do saldo continua a do dia (plano por padrão, exceções registradas).
+
+65. O cardápio mira a meta em vez de sempre passar dela (pedido do usuário: a dieta montada estava ~200 kcal acima da meta). Cada opção busca a sua parte da meta e pode ficar até 3% abaixo (`toleranciaPorcaoAbaixo`, provisório), nunca abaixo da sua parte do piso de calorias; entre as combinações de porções, fica a de menor afastamento da receita mais distância do alvo. Só entram as opções a até 3% da parte da refeição (se houver suficientes), porque o plano conta a maior opção. Com a TACO real, quem come de tudo fica a até 2,7% da meta (média de 1,3%); cardápios bem restritos (vegano, 5 refeições, meta baixa) ainda podem passar um pouco. Substitui o "nunca abaixo do alvo" da decisão 45.
+66. "Ajustar o cardápio à meta": a meta muda com o peso, os treinos e a data, e o cardápio salvo ficava parado. Quando o cardápio se afasta mais de 3% da meta, o painel e a página Dieta mostram o aviso com o botão; ajustar mantém a proporção entre as refeições, os alimentos e as opções, e muda só as porções (em medidas caseiras), como o montador (`reescalarOpcao`). Salada, legumes e azeite ficam fixos; itens digitados à mão ficam como estão.
+67. Medidas caseiras sempre: alimento com medida na tabela do IBGE aparece sempre nela, mesmo quando a porção salva não cai numa meia medida ("1,3 unidade (65 g)"), com as gramas ao lado; no editor, a quantidade é digitada na medida.
+68. O acompanhamento começa na primeira meta, não na atual: mudar a meta não apaga o histórico do painel e dos resumos. Os dias já fechados guardam o saldo com o déficit que valia neles.
+69. Página Perfil (menu lateral): dados da pessoa (sexo, idade, altura, peso, IMC, cintura, basal, gasto), a meta atual com o destino e o semáforo, o histórico de metas e "Mudar a meta" (mesmo objetivo e semáforo completo do cadastro; meta vermelha não é salva). Depois de mudar, o app oferece ajustar o cardápio. Outra pessoa usa o app instalando no próprio computador; vários perfis no mesmo app ficam para as contas (fase 9).
+
+70. O cardápio é ajustado à mesma meta de calorias que o painel mostra (a da semana, calculada com o peso tendência de segunda-feira). Antes, o botão "Ajustar o cardápio à meta" usava a meta calculada com o peso de hoje; se o peso tinha mudado na semana, o ajuste ia para outro número e o aviso continuava. O botão agora mostra "Ajustando…" e, depois, a confirmação com o antes e o depois.
+71. O montador e o ajuste buscam a meta de proteína: cada refeição tem uma parte da meta (proporcional às calorias). Dentro da faixa de calorias da refeição, a escolha das porções segue esta ordem: alcançar a parte da proteína; se não der, a de mais proteína; por fim, a mais fiel à receita. A faixa de porções testada é mais larga, para trocar carboidrato por proteína (mais frango, menos arroz). Entre as opções, primeiro as que alcançam a sua parte. Com a TACO real, 1.792 kcal e meta de 142 g em 4 refeições dão de 134 a 160 g (antes, de 88 a 137 g). Um cardápio antigo com poucas opções pode continuar abaixo; a página Dieta indica refazer as perguntas.
+72. Os quadrados do topo do painel mostram o que foi comido (marcado ou registrado) contra a meta de hoje: "Calorias comidas 1.898 de 1.888 kcal" e "Proteína comida 141 g de 160 g". Antes, "Calorias hoje" mostrava a meta, e o cardápio aparecia como "plano".
+73. Os números do quadro de gasto e meta (Dieta e revisão) mostram a unidade "kcal" ao lado. No painel, um lápis (✎) ao lado da opção marcada abre o editor da refeição: a pessoa muda as quantidades (em medida caseira, com os gramas ao lado), tira ou acrescenta alimentos da TACO e salva o que comeu de fato. As calorias e a proteína do dia são atualizadas na hora.
+74. O resto do dia se ajusta ao que já foi comido. O que falta para a meta de calorias (meta da semana menos o que foi marcado ou registrado) e para a meta de proteína é dividido entre as refeições ainda não comidas, na proporção do plano, e as porções delas são reajustadas só para hoje, com as mesmas regras do montador (medidas caseiras, proteína primeiro). O cardápio salvo não muda. Comeu menos: as próximas refeições aumentam; comeu mais: diminuem. A soma do dia nunca passa da meta (que já respeita o piso e o semáforo). Fica igual ao plano quando a diferença está dentro da tolerância (3%). Se a meta já foi alcançada, o painel avisa sem bronca.
+75. A ficha de treino pode ser montada pela própria pessoa: ela escolhe a divisão (AB, ABC...), recebe um modelo com séries e repetições do ACSM (`modeloDeFicha`) e muda o que quiser: nome do treino, dias, duração, exercícios (da lista ou digitados), séries, repetições e descanso; pode acrescentar ou tirar treinos. A ficha sugerida pelas perguntas abre no mesmo editor, e a ficha salva pode ser editada depois. Salvar substitui a ficha anterior; cardio, luta e esporte ficam à parte (formulário antigo). O gasto de cada treino da ficha usa a musculação comum (código 02054, esforço moderado), como antes.
+76. Progressão de carga: em cada treino da ficha, a pessoa registra as repetições e o peso de cada série (tela pensada para o celular, já preenchida com a última vez). Fica guardado por dia e treino (migração 9, `serie_registrada`); registrar o mesmo dia de novo substitui. A comparação usa só contas simples: maior peso da sessão e, com o mesmo peso, mais repetições nele (subiu, manteve, caiu). Não há estimativa de força máxima, porque exigiria fórmula com fonte. O registro de cargas não muda as calorias (o gasto vem do MET).
+77. No lápis do painel dá para trocar um alimento por outro da TACO (por exemplo, ovo cozido por ovo frito), mantendo mais ou menos os mesmos gramas, convertidos para a medida caseira do novo alimento, além de tirar (✕) e acrescentar. Enquanto edita, a tela mostra as calorias e a proteína da refeição ao lado da faixa das opções da dieta. Se a refeição passar de 25% acima da maior opção, ficar 25% abaixo da menor ou tiver 25% menos proteína que a opção com menos proteína, aparece um aviso neutro (no editor e depois na refeição registrada). O aviso só informa; nada é bloqueado e o resto do dia se ajusta (decisão 74). A fração de 25% é provisória (`avisoRefeicaoForaDoPlanoFracao`).
+78. O saldo aparece como "déficit X kcal maior (ou menor) que o planejado", no lugar de "adiantou" e "atrasou", que eram confusos. Nas listas de dias, a forma curta ("déficit 79 kcal menor"). Os resumos têm "O que é o saldo?", que explica a conta em palavras simples e lembra que o número de dias a mais ou a menos na chegada é uma estimativa.
+79. Em vez do saldo, a tela mostra o resultado do dia: "déficit de 402 kcal" (comeu menos do que gastou) ou "superávit de 120 kcal" (comeu mais), com o planejado ao lado ("planejado: déficit de 481 kcal") e quantos dias isso muda na chegada. O número é o déficit planejado mais o saldo (`deficitFeito`); na semana e no mês, a soma dos dias contabilizados (`deficitDoPeriodo`). O saldo continua igual por dentro (seção 4.4) e segue valendo para a meta da semana, a aderência e o bloco E. Dia presumido tem o saldo positivo limitado a zero (regra 9), então aparece com o déficit planejado.
+80. Pratos prontos e comida de fora entram pela tabela oficial do IBGE: Pesquisa de Orçamentos Familiares 2008-2009, Tabelas de Composição Nutricional dos Alimentos Consumidos no Brasil, Tabela 1 (energia, proteína, lipídios, carboidrato e fibra por 100 g; cerca de 1.960 itens, entre eles pizza, sanduíche, cachorro-quente, sushi, pudim, esfirra, coxinha, cerveja e açaí). Ela é lida do PDF oficial (`npm run pof`, `dados/pof.json`, fora do git como a TACO) e buscada junto com a TACO. O traço da tabela é "sem informação", não zero (nota 2 da Tabela 1). Os pratos mais comuns ganham medida caseira da Tabela de Medidas Referidas do mesmo IBGE (pizza em fatias, sushi em peças, pudim em fatias, lata de 350 ml etc.), e o registro de refeição extra passa a aceitar essas medidas. Marcas (Big Mac, por exemplo), brownie e cookie não estão na tabela: entram à mão com as calorias da embalagem ou do site da marca, até haver fonte para incluí-los.
 
 **Em aberto**
 
@@ -460,8 +521,8 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
 6. ~~Base nutricional~~: resolvido pela decisão 28 (TACO; alimento fora dela entra à mão).
 7. Hospedagem na nuvem e formato para celular, depois da validação local (preferência por opções gratuitas).
 8. Divergência entre o ritmo real do peso e o previsto que gera aviso (6.2): definir durante o uso real, junto com a calibração.
-9. Definir o objetivo por foto ou descrição do corpo desejado. A IA só ajudaria a descrever e classificar o objetivo (por exemplo, perder gordura, ganhar massa, definir); o peso-alvo continua escolhido pelo usuário e validado pelo motor, porque a IA não gera números. Cuidar da precisão e do efeito na imagem corporal (seção 12).
-10. Objetivos além de emagrecer (ganho de massa com superávit, recomposição corporal): o motor hoje trata só déficit. Necessário para os montadores serem assertivos com esses objetivos; regras e limites só com fonte.
+9. Análise por IA da foto do corpo desejado (a foto em si já entra sem IA, decisão 47; a IA depende de API paga, que o usuário preferiu não usar por enquanto). A IA só ajudaria a descrever e classificar o objetivo (por exemplo, perder gordura, ganhar massa, definir); o peso-alvo continua escolhido pelo usuário e validado pelo motor, porque a IA não gera números. Cuidar da precisão e do efeito na imagem corporal (seção 12).
+10. Ganho de massa com superávit (recomposição e manter já entraram, decisão 47): o motor trata só déficit ou déficit zero. Necessário para os montadores serem assertivos com esses objetivos; regras e limites só com fonte.
 11. Sugestão de distribuição inicial da rotina de 24 h pela profissão (seção 3.3): só com valores de fonte confiável.
 
 ## 12. Riscos e limitações
@@ -484,7 +545,7 @@ O questionário e as tabelas MET dão apenas um **ponto de partida**, porque pes
 3. **Banco de dados local (SQLite) e registros:** peso, plano alimentar, refeições (entrada manual), treinos, dias.
 4. **Telas no computador (navegador):** cadastro, check-in do dia, registro de alterações, resumos diário, semanal e mensal.
 5. **Uso real por algumas semanas:** ajustar regras e iniciar a calibração.
-6. **Montar junto com o usuário:** montador de treino (seção 3.8) e objetivos além de emagrecer (item em aberto 10). O montador de dieta já entrou na fase 4 (decisão 45).
+6. **Montar junto com o usuário:** objetivos além de emagrecer (item em aberto 10) e o que o uso real pedir nos montadores. Os montadores de dieta e de treino já entraram na fase 4 (decisões 45 e 46).
 7. **Publicação na nuvem e versão para celular (PWA)**, preferindo opções gratuitas.
 8. **Camada de IA e Telegram:** registro de refeições por texto ou foto, lembretes, explicações das recomendações e, se aprovado, objetivo por foto ou descrição (item em aberto 9).
 9. **Contas de usuário, proteção de dados e abertura a outras pessoas;** só então avaliar app nativo e WhatsApp.

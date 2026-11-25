@@ -1,7 +1,7 @@
-# Lock IN: estado do projeto
+# lockin: estado do projeto
 
 App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e projeção de chegada à meta.
-**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 45 na seção 11). Leia-o antes de propor mudanças.
+**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 80 na seção 11). Leia-o antes de propor mudanças.
 
 ## Sobre o usuário
 
@@ -41,7 +41,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 - **Fase 3, serviços** (`servicos/`): plano da semana, regras do cadastro (rotina que fecha, treino que cabe,
   meta segura) e o dia a dia ("algo mudou", "segui o plano", detalhar, fechar o dia).
 - **Fase 4, bloco A:** servidor local, atalho na área de trabalho e casca visual.
-- **Fase 4, bloco B:** cadastro em 8 etapas no navegador (`servicos/fluxoCadastro.ts` + `web/cadastro.js`).
+- **Fase 4, bloco B:** cadastro em 7 etapas no navegador (corpo, saúde, objetivo, rotina, treinos, alimentação, revisão) (`servicos/fluxoCadastro.ts` + `web/cadastro.js`).
   A meta fica em `rascunho_meta` (migração 2) até a revisão final, que só salva se não estiver vermelha.
 - **TACO** (decisões 28 e 37): busca de alimentos no plano alimentar; calorias pela quantidade em gramas,
   calculadas no motor (`kcalDaPorcao`). Planilha oficial em `dados/taco-original/`, convertida para
@@ -57,22 +57,51 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
   (`engine/cardapio.ts`, `montarCardapio`) divide a meta entre as refeições (pesos do PAT em `parametros.json`) e
   ajusta as porções do cardápio base (`config/cardapio.json`, alimentos da TACO) em 3 opções por refeição. O plano
   guarda as opções (`plano_item.opcao`, migração 4) e conta a maior; as respostas ficam em `preferencia_dieta`.
+- **Montador de treino** (decisão 46): na etapa de treinos, "já tenho meu treino" (formulário antigo, com a musculação comum
+  já escolhida) ou "monte para mim" (6 perguntas). O motor (`engine/treino.ts`, `montarTreino`) escolhe a divisão, espalha
+  os dias com 48 h entre treinos iguais e monta exercícios, séries e repetições pelas regras do ACSM em `config/treino.json`.
+  Cada treino (A, B...) vira um treino planejado; os exercícios ficam em `ficha_exercicio` (migração 5).
+- **Objetivo** (decisão 47): a etapa da meta pergunta o objetivo (emagrecer, trocar gordura por músculo, manter), com
+  "não sei, me ajude" (`sugerirObjetivo`, IMC e cintura da OMS), o destino desenhado (faixa saudável, IMC, proteína da
+  ISSN, chegada) e fotos de referência locais (`servicos/fotos.ts`, pasta `dados/fotos/`, sem IA). Manter e recomposição
+  usam o modo `manter` (déficit zero, `deficitManutencao`); migração 6 refez a tabela `meta` com `objetivo`.
+- **Ajustes de 24/11** (decisões 49 a 53): objetivo único "definir o corpo" no lugar de manter/recomposição; treino
+  sem a pergunta do local (sempre academia); rotina por perguntas (`engine/rotinaSimples.ts`, migração 7); porções da
+  dieta em medidas caseiras do IBGE (`medidas` em `config/cardapio.json`); sem etapa de preferências; visual escuro.
+- **Gasto, macros e proteína** (decisões 54 a 57): a meta não dá veredito na etapa 3; a alimentação abre com o
+  quadro basal + dia a dia + treinos, a meta de calorias, o semáforo completo e a meta de proteína
+  (`balancoDoPlano`); cada opção mostra os macros (`macrosDaPorcao` em `engine/alimentos.ts`); o painel tem
+  "Proteína de hoje" (`proteinaDoDia`, `marcarComida`, migração 8).
+- **Painel e páginas** (decisões 58 a 62): menu lateral (`web/index.html`), painel B (`telaPainel` em `web/dia.js`),
+  páginas Dieta e Treino (`telaPlano` em `web/cadastro.js`, reaproveitando as etapas), revisão em três blocos, rotina em
+  blocos condicionais. Editar o plano alimentar mantém os ids das refeições (`salvarPlanoAlimentar`).
+- **Ajustar o que comeu** (decisões 63 e 64): na linha do dia, "Ajustar quantidades" registra a refeição com o real
+  (`ajustarRefeicaoDoDia`, rota `/api/dia/refeicao`); calorias marcadas ao lado da proteína.
+- **Cardápio na meta e Perfil** (decisões 65 a 69): o montador mira a meta (até 3% abaixo, nunca abaixo do piso);
+  "Ajustar o cardápio à meta" (`ajustarCardapioAMeta`, rota `/api/dieta/ajustar-a-meta`); medidas caseiras sempre;
+  página Perfil (`web/perfil.js`, `perfilDoUsuario`, `mudarMeta`); o acompanhamento começa na primeira meta.
+- **Lápis, resto do dia e ficha própria** (decisões 73 a 76): ✎ ao lado da opção marcada edita o que foi comido; as
+  refeições que faltam se reajustam só para hoje (`restoDoDia` em `proteinaDoDia`); a pessoa monta a própria ficha
+  (divisão → `modeloDeFicha` → `editorFicha`, `salvarFichaPropria`); registro de cargas por série (`servicos/cargas.ts`,
+  `engine/progressao.ts`, migração 9, rotas `/api/cargas`). No lápis dá para trocar o alimento, e a refeição longe das
+  opções da dieta gera aviso (`compararComAsOpcoes`, `previaRefeicaoDoDia`, decisão 77).
+- **Déficit e pratos prontos** (decisões 78 a 80): a tela mostra "déficit de X kcal" ou "superávit de X kcal" com o
+  planejado ao lado (`deficitFeito`, `deficitDoPeriodo` em `engine/resumo.ts`). Pratos prontos (pizza, sushi, pudim,
+  sanduíche...) vêm da tabela do IBGE, POF 2008-2009 (`servicos/pof.ts`, `npm run pof`, `dados/pof.json`), buscada junto
+  com a TACO (ids = código × 100 + preparação); medidas caseiras do IBGE para os mais comuns.
+- **Identidade** (decisão 48): nome "lockin" minúsculo desenhado em SVG no cabeçalho (`web/marca.svg`), logo de
+  fechadura-pessoa (`web/icone.svg`), destaque vermelho em `web/estilo.css`.
 
 ### O que falta
 
 - **Fase 4:** telas no navegador, em blocos: A (servidor, atalho, casca) ✅ → B cadastro ✅ → C dia a dia ✅ →
   D resumos ✅ → E deslize e saldo → F ajustes.
   - telas de escolha de deslize e de saldo, que precisam gravar com `registrarEscolha`;
-  - **Montador de treino** (próximo pedido do usuário, mesmo modelo do montador de dieta): primeira pergunta "já tem
-    ficha?"; se sim, só dias e duração, com a musculação comum (02054) sem as 4 variantes confusas; se não, perguntas
-    (dias livres, quantos dias, tempo, local, experiência, divisão ABC/ABCDE/corpo inteiro) e ficha pronta com
-    séries e repetições de fonte publicada (ACSM) em `config/`.
-  - Refazer a dieta depois do cadastro (bloco F), com o cuidado abaixo sobre os ids das refeições.
+  - Registrar a cintura e novas fotos no dia a dia (hoje só no cadastro), para acompanhar a recomposição.
+  - Ganhar massa (superávit), item em aberto 10. Análise da foto por IA, item 9 (API paga; o usuário adiou).
+  - O atalho da área de trabalho ainda se chama "Lock IN"; renomear junto com `Abrir Lock IN.cmd` exige refazer o atalho.
   - Montador de dieta, depois: medidas caseiras (colher, concha) além de gramas, e meta de proteína, ambas só com fonte.
-  - **Cuidado no bloco F:** `salvarPlanoAlimentar` apaga e recria as refeições do plano (ids novos). Refeições
-    registradas que substituem uma refeição do plano perdem a referência (`ON DELETE SET NULL`) e passariam a
-    contar como extra. Editar o plano depois do cadastro precisa preservar os ids ou versionar o plano.
-- **Ainda não implementado:** o fluxo que dispara deslize e saldo a partir do saldo acumulado (bloco E). O motor já tem os cálculos (`opcoesDeslize`, `opcoesSaldoPositivo`).
+  - ~~Cuidado no bloco F (ids das refeições do plano)~~: resolvido pela decisão 59.
 - **Em aberto no SPEC:** o limiar do aviso de divergência entre o peso real e o previsto (decidir na fase 5,
   junto com a calibração); objetivo por foto ou descrição do corpo desejado (item 9); objetivos além de
   emagrecer, como ganho de massa (item 10); sugestão da rotina pela profissão (item 11); a LGPD antes de
@@ -86,6 +115,10 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `config/parametros.json` | Todos os parâmetros numéricos, com fonte e status |
 | `config/catalogo.json` | Rotina (§3.3) e atividades (Apêndice A), Compendium 2024 |
 | `config/cardapio.json` | Cardápio base do montador de dieta: refeições com alimentos da TACO e restrições (decisão 45) |
+| `servicos/fotos.ts` | Fotos de referência do objetivo, só no computador (`dados/fotos/`) |
+| `engine/objetivo.ts` | Faixa saudável, proteína por dia, sugestão de objetivo e progresso até a meta (decisões 47 e 53) |
+| `engine/rotinaSimples.ts` | Monta as 24 h a partir das perguntas da rotina (decisão 50) |
+| `config/treino.json` | Regras do montador de treino (ACSM), divisões e exercícios por grupo e local (decisão 46) |
 | `engine/` | Motor de cálculo: funções puras, sem banco, telas ou IA. `engine/index.ts` exporta tudo |
 | `engine/config.ts` | Carrega e valida parâmetros e catálogo (`PARAMETROS`, `CATALOGO`) |
 | `db/migracoes.ts` | Estrutura do banco. Nunca altere uma migração já usada; acrescente outra |
@@ -97,13 +130,14 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `servicos/registroDia.ts` | Painel, check-in, "algo mudou", detalhes do dia, peso e fechamento automático |
 | `servicos/resumos.ts` | `resumoDiario()`, `resumoSemanal()`, `resumoMensal()` |
 | `servicos/apoioTestes.ts` | `cadastroCompleto()`: usuário pronto para testes de serviço |
+| `servicos/pof.ts`, `scripts/importar-pof.ts` | Pratos prontos do IBGE (POF 2008-2009): `npm run pof` lê `dados/pof-original/tabela1.txt` (texto do PDF) e gera `dados/pof.json` |
 | `servicos/taco.ts` | Base TACO: conversão da planilha, carga de `dados/taco.json`, busca e porção |
 | `scripts/importar-taco.ts`, `scripts/xlsx.ts` | `npm run taco`: lê o .xlsx oficial (sem pacotes) e gera `dados/taco.json` |
 | `servicos/fluxoCadastro.ts` | Etapas do cadastro para as telas: validação de entrada, rascunho da meta, revisão |
 | `servidor/app.ts` | Servidor local (`node:http`, só 127.0.0.1): entrega `web/` e as operações `/api/...` |
 | `servidor/iniciar.ts` | Liga o servidor e abre o navegador (`npm start`) |
 | `servidor/carregador.mjs` | Deixa o Node rodar o TypeScript do projeto sem pacotes extras |
-| `web/` | Telas em JS puro, sem cálculo (pedem tudo à `/api`): `app.js` (rotas), `ui.js` (utilidades), `cadastro.js` (inclui o montador de dieta), `dia.js` (painel e dia), `resumos.js`, `alimentos.js` (busca TACO) |
+| `web/` | Telas em JS puro, sem cálculo (pedem tudo à `/api`): `app.js` (rotas), `ui.js` (utilidades), `cadastro.js` (inclui os montadores de dieta e de treino), `dia.js` (painel e dia), `resumos.js`, `alimentos.js` (busca TACO) |
 | `Abrir Lock IN.cmd` | O que o atalho da área de trabalho executa |
 | `scripts/criar-atalho.mjs` | Cria o atalho "Lock IN" na área de trabalho (`npm run atalho`) |
 | `*.test.ts` | Testes, ao lado de cada arquivo |
@@ -120,6 +154,7 @@ npm run typecheck    # checa os tipos do TypeScript
 npm start            # abre o app (servidor local + navegador em http://localhost:4321)
 npm run atalho       # cria o atalho "Lock IN" na área de trabalho
 npm run taco         # converte a planilha da TACO (dados/taco-original/) em dados/taco.json
+npm run pof          # converte a tabela do IBGE (dados/pof-original/) em dados/pof.json
 ```
 
 **Abrir o app:** dois cliques no atalho "Lock IN" da área de trabalho. A janela preta abre minimizada e
