@@ -17,6 +17,7 @@ import * as resumos from "../servicos/resumos";
 import * as cargas from "../servicos/cargas";
 import * as fotos from "../servicos/fotos";
 import * as semanaPassada from "../servicos/semanaPassada";
+import * as zerar from "../servicos/zerar";
 import { type BaseTaco, buscarAlimentos, porcaoTaco } from "../servicos/taco";
 
 export const PASTA_WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..", "web");
@@ -43,6 +44,8 @@ export interface OpcoesServidor {
   taco?: BaseTaco | null;
   /** Pasta das fotos de referência do objetivo (decisão 47); fica ao lado do banco, fora do git. */
   pastaFotos?: string;
+  /** Pasta onde fica a cópia do banco antes de zerar (decisão 83); null no banco de teste em memória. */
+  pastaCopias?: string | null;
 }
 
 function exigirPastaFotos(o: OpcoesServidor): string {
@@ -177,6 +180,9 @@ const ROTAS: Record<string, Rota> = {
       margemDaSemana: semanaPassada.margemDaSemana(o.db, o.usuarioId, hoje),
     };
   },
+  "POST /api/zerar": (o, c, hoje) => zerar.zerarDados(o.db, c, o.pastaCopias ?? null, hoje),
+  "POST /api/cintura": (o, c, hoje) => cadastro.registrarCinturaDoDia(o.db, o.usuarioId, c.cm, hoje),
+  "POST /api/rotina": (o, c, hoje) => cadastro.mudarRotina(o.db, o.usuarioId, c, hoje),
   "POST /api/semana/escolha": (o, c, hoje) => semanaPassada.escolherDaSemanaPassada(o.db, o.usuarioId, c, hoje),
   "POST /api/dia/refeicao": (o, c, hoje) => dia.ajustarRefeicaoDoDia(o.db, o.usuarioId, c.data, c.refeicaoId, c.itens ?? null, hoje, o.taco?.alimentos ?? null),
   "POST /api/dia/refeicao/previa": (o, c, hoje) => dia.previaRefeicaoDoDia(o.db, o.usuarioId, c.data, c.refeicaoId, c.itens, hoje, o.taco?.alimentos ?? null),

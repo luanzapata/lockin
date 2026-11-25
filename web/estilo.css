@@ -666,3 +666,16 @@ form.linha .campo { flex: 1; }
 .semana-passada .usar-margem { cursor: default; display: flex; flex-direction: column; gap: 8px; }
 .semana-passada .usar-margem .campo.linha { display: flex; align-items: center; gap: 10px; margin: 0; }
 .semana-passada .usar-margem input { width: 110px; }
+
+/* Perfil: cintura, fotos de progresso e começar do zero (decisões 82 e 83) */
+form.linha-form { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; gap: 10px 14px; margin: 8px 0; }
+.linha-form .campo { margin: 0; }
+.itens.compacta li { padding: 6px 0; }
+.galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin: 8px 0 12px; }
+.galeria figure { margin: 0; }
+.galeria img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--raio-pequeno); background: var(--superficie-2); }
+.galeria figcaption { display: flex; justify-content: space-between; align-items: center; font-size: .85rem; margin-top: 4px; }
+.galeria .objetivo img { outline: 2px dashed var(--destaque); outline-offset: -2px; }
+.botao.arquivo { cursor: pointer; display: inline-block; }
+.botao.perigo { background: transparent; border: 1px solid var(--destaque); color: var(--destaque); }
+.botao.perigo:hover, .botao.perigo:focus-visible { background: var(--destaque); color: #fff; }

@@ -1,6 +1,6 @@
 // Perfil (decisões 68 e 69): os dados da pessoa, a meta atual e a opção de mudar a meta.
 // A tela só mostra e envia: o servidor (motor) avalia a meta nova com o semáforo completo.
-import { destinoHtml, mensagemMeta, OBJETIVOS, previaHtml, ritmoHtml } from "./cadastro.js";
+import { destinoHtml, mensagemMeta, OBJETIVOS, previaHtml, reduzirFoto, ritmoHtml } from "./cadastro.js";
 import { aoParar, api, dataBr, html, mostrarErro, nf, numero, SEMAFORO } from "./ui.js";
 
 const METODOS = { dexa: "DEXA", bioimpedancia_clinica: "bioimpedância clínica", dobras_profissional: "dobras cutâneas (profissional)" };
@@ -47,6 +47,44 @@ export async function telaPerfil(alvo) {
         </section>
 
         <section class="cartao">
+          <h2>Sua rotina</h2>
+          <p class="suave">O trabalho, o deslocamento, o sono e as tarefas somam cerca de <strong>${nf(p.composicao.rotina)} kcal</strong>
+            por dia ao basal. Mudou de emprego, de horário ou de jeito de ir ao trabalho? Atualize aqui.</p>
+          <div class="acoes esquerda"><a class="botao secundario" href="#/rotina">Mudar a rotina</a></div>
+        </section>
+
+        <section class="cartao" id="corpo">
+          <h2>Acompanhar o corpo</h2>
+          <p class="suave">${manter
+            ? "Para definir o corpo, o peso muda pouco: a cintura e as fotos mostram melhor o progresso."
+            : "A balança é o principal, mas a cintura e as fotos ajudam a ver a mudança."}</p>
+          <form id="fCintura" class="linha-form" novalidate>
+            <label class="campo curto">Cintura hoje (cm)
+              <input type="number" name="cm" min="1" step="0.5" inputmode="decimal" placeholder="ex.: 90">
+            </label>
+            <button class="botao secundario" type="submit">Registrar</button>
+          </form>
+          ${p.cinturas?.length ? html`<ul class="itens compacta">${[...p.cinturas].reverse().map((c) => html`<li><span>${dataBr(c.data)}</span><strong>${nf(c.cm, 1)} cm</strong></li>`)}</ul>
+            ${p.cinturas.length >= 2 ? html`<p class="suave">Desde ${dataBr(p.cinturas[0].data)}: ${sinalCm(p.cinturas.at(-1).cm - p.cinturas[0].cm)} cm.</p>` : ""}` : ""}
+          <p class="aviso erro" role="alert" hidden id="erroCintura"></p>
+          <h3>Fotos de progresso</h3>
+          <div id="galeria"></div>
+        </section>
+
+        <section class="cartao zerar">
+          <h2>Começar do zero</h2>
+          <p class="suave">Apaga o cadastro, as metas, os dias, as refeições, os treinos, os pesos e as escolhas, e volta para o cadastro.
+            Antes de apagar, o app guarda uma cópia de tudo na pasta <code>dados</code>.</p>
+          <form id="fZerar" class="linha-form" novalidate>
+            <label class="campo curto">Digite ZERAR para confirmar
+              <input type="text" name="confirmacao" autocomplete="off" placeholder="ZERAR">
+            </label>
+            <button class="botao perigo" type="submit">Apagar e recomeçar</button>
+          </form>
+          <p class="aviso erro" role="alert" hidden id="erroZerar"></p>
+        </section>
+
+        <section class="cartao">
           <h2>Histórico de metas</h2>
           <ol class="itens historico-metas">
             ${[...p.historicoDeMetas].reverse().map((h, i) => html`
@@ -65,6 +103,84 @@ export async function telaPerfil(alvo) {
     </div>`;
 
   alvo.querySelector("#mudarMeta").addEventListener("click", () => editorMeta(alvo.querySelector("#editorMeta"), p, () => telaPerfil(alvo)));
+
+  // Cintura (decisão 82): uma medida por dia.
+  alvo.querySelector("#fCintura").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const erro = alvo.querySelector("#erroCintura");
+    try {
+      const cm = numero(ev.currentTarget.cm.value);
+      if (!(cm > 0)) throw new Error("Informe a cintura em cm.");
+      await api("cintura", { body: { cm } });
+      await telaPerfil(alvo);
+      alvo.querySelector("#corpo")?.scrollIntoView({ block: "start" });
+    } catch (e) {
+      mostrarErro(erro, e);
+    }
+  });
+  galeria(alvo.querySelector("#galeria"));
+
+  // Começar do zero (decisão 83): exige ZERAR digitado; o servidor guarda uma cópia antes de apagar.
+  alvo.querySelector("#fZerar").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const erro = alvo.querySelector("#erroZerar");
+    const botao = ev.currentTarget.querySelector("button");
+    try {
+      const confirmacao = ev.currentTarget.confirmacao.value;
+      if (confirmacao.trim().toUpperCase() !== "ZERAR") throw new Error("Digite ZERAR para confirmar.");
+      botao.disabled = true;
+      await api("zerar", { body: { confirmacao } });
+      location.hash = "#/";
+      location.reload();
+    } catch (e) {
+      mostrarErro(erro, e);
+      botao.disabled = false;
+    }
+  });
+}
+
+const sinalCm = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${nf(Math.abs(v), 1)}`;
+
+/** Fotos de progresso (decisão 82): todas as fotos "atual", com a data; ficam só neste computador. */
+async function galeria(caixa) {
+  const fotos = await api("fotos").catch(() => null);
+  if (!fotos) {
+    caixa.innerHTML = html`<p class="suave">As fotos não estão disponíveis neste modo.</p>`;
+    return;
+  }
+  const atuais = fotos.filter((f) => f.tipo === "atual");
+  const objetivo = fotos.find((f) => f.tipo === "objetivo");
+  caixa.innerHTML = html`
+    <div class="galeria">
+      ${atuais.map((f) => html`<figure><img src="/api/fotos/${f.id}" alt="Foto de ${dataBr(f.data)}" loading="lazy">
+        <figcaption>${dataBr(f.data)} <button type="button" class="link" data-remover="${f.id}" aria-label="Apagar a foto de ${dataBr(f.data)}">✕</button></figcaption></figure>`)}
+      ${objetivo ? html`<figure class="objetivo"><img src="/api/fotos/${objetivo.id}" alt="Onde quero chegar" loading="lazy"><figcaption>Onde quero chegar</figcaption></figure>` : ""}
+    </div>
+    ${atuais.length === 0 ? html`<p class="suave">Nenhuma foto ainda. Uma por mês, sempre no mesmo lugar e com a mesma luz, já ajuda a comparar.</p>` : ""}
+    <label class="botao secundario pequeno arquivo">+ Foto de hoje<input type="file" accept="image/*" hidden></label>
+    <p class="suave dica">As fotos ficam só neste computador.</p>
+    <p class="aviso erro" role="alert" hidden></p>`;
+  const erro = caixa.querySelector(".aviso.erro");
+  caixa.querySelector("input[type=file]").addEventListener("change", async (ev) => {
+    const arquivo = ev.currentTarget.files?.[0];
+    if (!arquivo) return;
+    try {
+      await api("fotos", { body: { tipo: "atual", dataUrl: await reduzirFoto(arquivo) } });
+      await galeria(caixa);
+    } catch (e) {
+      mostrarErro(erro, e);
+    }
+  });
+  caixa.querySelectorAll("[data-remover]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      try {
+        await api("fotos/remover", { body: { id: Number(b.dataset.remover) } });
+        await galeria(caixa);
+      } catch (e) {
+        mostrarErro(erro, e);
+      }
+    }),
+  );
 }
 
 /** Editor da meta: objetivo, peso-alvo e data ou ritmo, com o semáforo completo ao vivo (decisão 69). */

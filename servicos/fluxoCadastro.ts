@@ -906,6 +906,8 @@ export function perfilDoUsuario(db: Banco, usuarioId: number, hoje: Data, P: Par
     },
     peso: { tendencia, ultimo: pesos.at(-1) ?? null, primeiro: pesos[0] ?? null },
     cintura: listarCinturas(db, usuarioId).at(-1) ?? null,
+    // Decisão 82: as últimas medidas, para acompanhar a cintura no Perfil.
+    cinturas: listarCinturas(db, usuarioId).slice(-8),
     tmb: gasto.tmb,
     composicao: gasto.composicao,
     meta,
@@ -914,6 +916,30 @@ export function perfilDoUsuario(db: Banco, usuarioId: number, hoje: Data, P: Par
     historicoDeMetas: historicoDeMetas(db, usuarioId).map((m) => ({ objetivo: m.objetivo, modo: m.modo, pesoAlvoKg: m.pesoAlvoKg, criadaEm: m.criadaEm })),
     corpoAtual: tendencia ? { pesoKg: tendencia.kg, imc: imc(tendencia.kg, corpo.alturaCm), faixaSaudavel: faixaPesoSaudavel(corpo.alturaCm, P) } : null,
   };
+}
+
+/**
+ * Registrar a cintura no acompanhamento (decisão 82): uma medida por dia (a do mesmo dia é substituída). Serve para
+ * acompanhar quem define o corpo, em que o peso muda pouco. Devolve as medidas, da mais antiga à mais recente.
+ */
+export function registrarCinturaDoDia(db: Banco, usuarioId: number, cm: unknown, hoje: Data) {
+  registrarCintura(db, usuarioId, hoje, numeroPositivo(cm, "a cintura em cm"));
+  return listarCinturas(db, usuarioId);
+}
+
+/**
+ * Mudar a rotina depois do cadastro (bloco F, decisão 82): as mesmas perguntas do cadastro. Devolve o gasto e a meta
+ * de calorias antes e depois, e o semáforo novo. A rotina é a realidade da pessoa, então é salva mesmo que a meta
+ * atual fique no vermelho com ela; nesse caso a tela avisa para mudar a meta (meta vermelha continua sem ser salva).
+ */
+export function mudarRotina(db: Banco, usuarioId: number, e: Record<string, unknown>, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO) {
+  const resumo = () => {
+    const p = planoDaSemana(db, usuarioId, hoje, P, C);
+    return { gastoMedio: p.gMedio, metaCalorica: p.metaCalorica, cor: p.semaforo.cor, motivos: p.semaforo.motivos };
+  };
+  const antes = resumo();
+  salvarRotinaPorPerguntas(db, usuarioId, e, hoje, P, C);
+  return { antes, depois: resumo() };
 }
 
 /**

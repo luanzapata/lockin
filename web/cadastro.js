@@ -273,7 +273,7 @@ const ETAPAS = {
           </section>` : ""}
 
         ${erroBox}
-        <div class="acoes"><button class="botao" id="continuar" type="button">Continuar</button></div>`;
+        <div class="acoes"><button class="botao" id="continuar" type="button">${estado.foraDoCadastro ? "Salvar a rotina" : "Continuar"}</button></div>`;
 
       cartao.querySelectorAll("[data-dia]").forEach((b) =>
         b.addEventListener("click", () => {
@@ -312,7 +312,10 @@ const ETAPAS = {
           if (usados().includes("util") && r.util.trabalho && !(numero(r.util.trabalhoHoras) > 0)) throw new Error("Informe quantas horas você trabalha.");
           if (temDeslocamento() && r.util.deslocamento && !(numero(r.util.deslocamentoMinutos) > 0)) throw new Error("Informe o tempo de ida e volta.");
           for (const t of usados()) if (!(numero(r[t].sonoHoras) > 0)) throw new Error(`Informe as horas de sono do ${NOME_TIPO[t]}.`);
-          await api("cadastro/rotina/perguntas", { body: { tipos, util: dia("util"), folga: dia("folga") } });
+          const corpo = { tipos, util: dia("util"), folga: dia("folga") };
+          // Decisão 82: depois do cadastro, salva e mostra o que mudou no gasto e na meta de calorias.
+          if (estado.foraDoCadastro) return avancar(await api("rotina", { body: corpo }));
+          await api("cadastro/rotina/perguntas", { body: corpo });
           avancar();
         }),
       );
@@ -1650,7 +1653,7 @@ export function destinoHtml(p) {
 }
 
 /** Reduz a foto no próprio navegador (lado maior até 1080 px, JPEG) antes de guardar. */
-async function reduzirFoto(arquivo) {
+export async function reduzirFoto(arquivo) {
   const imagem = await createImageBitmap(arquivo);
   for (const [lado, qualidade] of [[1080, 0.85], [900, 0.75], [720, 0.7]]) {
     const escala = Math.min(1, lado / Math.max(imagem.width, imagem.height));
@@ -1908,11 +1911,32 @@ function desenharBalanco(quadro, b, recarregar, podeAjustarMeta = true) {
 // ---------- Páginas de Dieta e Treino, depois do cadastro (decisão 61) ----------
 
 /** Mostra a etapa de alimentação ou de treinos fora do cadastro, para ver e mudar o plano a qualquer momento. */
-export async function telaPlano(alvo, etapa) {
+/** O que mudou ao salvar a rotina depois do cadastro (decisão 82). Os números vêm do servidor. */
+function avisoRotina(r) {
+  const a = r.antes;
+  const d = r.depois;
+  const mudou = (x, y) => (Math.round(x) === Math.round(y) ? `${nf(y)} kcal (igual)` : `${nf(x)} → ${nf(y)} kcal`);
+  return html`<section class="cartao" role="status">
+    <h2>Rotina salva</h2>
+    <dl class="numeros compacto">
+      <div><dt>Gasto médio por dia</dt><dd class="texto">${mudou(a.gastoMedio, d.gastoMedio)}</dd></div>
+      <div><dt>Meta de calorias</dt><dd class="texto">${mudou(a.metaCalorica, d.metaCalorica)}</dd></div>
+    </dl>
+    ${d.cor === "vermelho"
+      ? html`<p class="aviso erro">Com essa rotina, a meta atual ficou no vermelho (${d.motivos.map((m) => MOTIVOS_SEMAFORO[m] ?? m).join("; ")}).
+          Mude a meta para uma data mais distante. <a href="#/perfil">Ir ao Perfil</a></p>`
+      : d.cor === "amarelo" ? html`<p class="aviso atencao">A meta ficou no amarelo com essa rotina. Dá para seguir, ou pôr uma data mais distante no <a href="#/perfil">Perfil</a>.</p>` : ""}
+    ${Math.round(a.metaCalorica) !== Math.round(d.metaCalorica)
+      ? html`<p class="suave">Se o cardápio ficou longe da meta nova, o painel mostra o botão "Ajustar o cardápio à meta".</p>` : ""}
+  </section>`;
+}
+
+export async function telaPlano(alvo, etapa, aviso = null) {
   const estado = await api("cadastro");
   estado.foraDoCadastro = true;
-  alvo.innerHTML = html`<section class="cartao" id="etapa"></section>`;
+  alvo.innerHTML = html`${aviso ?? ""}<section class="cartao" id="etapa"></section>`;
   const cartao = alvo.querySelector("#etapa");
-  const recarregar = () => telaPlano(alvo, etapa);
+  // Rotina (decisão 82): depois de salvar, mostra o antes e o depois do gasto e da meta.
+  const recarregar = (r) => telaPlano(alvo, etapa, etapa === "rotina" && r?.depois ? avisoRotina(r) : null);
   await ETAPAS[etapa](cartao, estado, recarregar);
 }

@@ -46,7 +46,8 @@ const taco = juntarBases(carregarBaseTaco(), carregarBasePof());
 const pastaFotos = CAMINHO_BANCO === ":memory:" ? mkdtempSync(join(tmpdir(), "lockin-fotos-")) : join(dirname(CAMINHO_BANCO), "fotos");
 // Data fixa só para testes (nunca no banco real): meio-dia em Brasília do dia informado.
 const dataFixa = process.env.LOCKIN_BANCO && /^\d{4}-\d{2}-\d{2}$/.test(process.env.LOCKIN_DATA ?? "") ? process.env.LOCKIN_DATA : null;
-const servidor = criarServidor({ db, usuarioId, taco, pastaFotos, ...(dataFixa ? { agora: () => new Date(`${dataFixa}T15:00:00Z`) } : {}) });
+const pastaCopias = CAMINHO_BANCO === ":memory:" ? null : dirname(CAMINHO_BANCO);
+const servidor = criarServidor({ db, usuarioId, taco, pastaFotos, pastaCopias, ...(dataFixa ? { agora: () => new Date(`${dataFixa}T15:00:00Z`) } : {}) });
 
 servidor.on("error", async (e: NodeJS.ErrnoException) => {
   if (e.code === "EADDRINUSE" && (await jaEstaAberto())) {

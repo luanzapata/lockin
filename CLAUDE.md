@@ -1,7 +1,7 @@
 # lockin: estado do projeto
 
 App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e projeção de chegada à meta.
-**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 81 na seção 11). Leia-o antes de propor mudanças.
+**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 83 na seção 11). Leia-o antes de propor mudanças.
 
 ## Sobre o usuário
 
@@ -21,7 +21,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | 1. Validação por profissional | Opcional; não bloqueia nada |
 | 2. Motor de cálculo + testes | ✅ Pronta |
 | 3. Banco de dados local + registros | ✅ Pronta |
-| 4. Telas no computador (navegador) | ⏳ **Em andamento** (blocos A a E prontos: servidor, cadastro, dia a dia, resumos, deslize e saldo) |
+| 4. Telas no computador (navegador) | ⏳ **Em andamento** (blocos A a F prontos: servidor, cadastro, dia a dia, resumos, deslize e saldo, ajustes) |
 | 5. Uso real por algumas semanas + calibração | Pendente |
 | 6. Montar dieta e treino junto com o usuário (SPEC §3.8) | Pendente |
 | 7. Nuvem e versão para celular (PWA), opções gratuitas | Pendente |
@@ -93,15 +93,16 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
   manter a data) ou saldo positivo (manter o plano ou usar parte da margem). `servicos/semanaPassada.ts`
   (`decisaoDaSemanaPassada`, `escolherDaSemanaPassada`, `margemDaSemana`), rota `/api/semana/escolha`, margem descontada
   da dívida por `saldoParaDecisao`. Teste da virada da semana: configurações `lockin-teste-semana-1` e `-2` (`LOCKIN_DATA`).
+- **Fase 4, bloco F** (decisões 82 e 83): no Perfil, "Mudar a rotina" (rota `#/rotina`, `mudarRotina`, `/api/rotina`, mostra
+  gasto e meta antes e depois), cintura e fotos de progresso (`registrarCinturaDoDia`, `/api/cintura`) e "Apagar e
+  recomeçar" (`servicos/zerar.ts`, `/api/zerar`, exige ZERAR e guarda uma cópia do banco em `dados/` antes).
 - **Identidade** (decisão 48): nome "lockin" minúsculo desenhado em SVG no cabeçalho (`web/marca.svg`), logo de
   fechadura-pessoa (`web/icone.svg`), destaque vermelho em `web/estilo.css`.
 
 ### O que falta
 
 - **Fase 4:** telas no navegador, em blocos: A (servidor, atalho, casca) ✅ → B cadastro ✅ → C dia a dia ✅ →
-  D resumos ✅ → E deslize e saldo ✅ → F ajustes.
-  - um jeito simples de zerar os dados antes do uso real (os dados atuais são de teste);
-  - Registrar a cintura e novas fotos no dia a dia (hoje só no cadastro), para acompanhar a recomposição.
+  D resumos ✅ → E deslize e saldo ✅ → F ajustes ✅. Antes do uso real (fase 5): zerar os dados de teste no Perfil.
   - Ganhar massa (superávit), item em aberto 10. Análise da foto por IA, item 9 (API paga; o usuário adiou).
   - O atalho da área de trabalho ainda se chama "Lock IN"; renomear junto com `Abrir Lock IN.cmd` exige refazer o atalho.
   - Montador de dieta, depois: medidas caseiras (colher, concha) além de gramas, e meta de proteína, ambas só com fonte.
@@ -133,6 +134,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `servicos/diaADia.ts` | `algoMudou()`, `seguiOPlano()`, `alteracaoDetalhada()`, `fecharDia()` |
 | `servicos/registroDia.ts` | Painel, check-in, "algo mudou", detalhes do dia, peso e fechamento automático |
 | `servicos/resumos.ts` | `resumoDiario()`, `resumoSemanal()`, `resumoMensal()` |
+| `servicos/zerar.ts` | Começar do zero: cópia do banco e limpeza dos dados (decisão 83) |
 | `servicos/semanaPassada.ts` | Bloco E: decisão da semana passada (deslize ou saldo positivo) e margem liberada |
 | `servicos/apoioTestes.ts` | `cadastroCompleto()`: usuário pronto para testes de serviço |
 | `servicos/pof.ts`, `scripts/importar-pof.ts` | Pratos prontos do IBGE (POF 2008-2009): `npm run pof` lê `dados/pof-original/tabela1.txt` (texto do PDF) e gera `dados/pof.json` |

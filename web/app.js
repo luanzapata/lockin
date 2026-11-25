@@ -40,6 +40,8 @@ const telas = {
   "/treino": () => telaPlano(conteudo, "treinos"),
   // Decisões 68 e 69: dados da pessoa e mudar a meta depois do cadastro.
   "/perfil": () => telaPerfil(conteudo),
+  // Decisão 82: mudar a rotina depois do cadastro (a partir do Perfil).
+  "/rotina": () => telaPlano(conteudo, "rotina"),
 };
 
 /** "#/cadastro/meta" → { rota: "/cadastro", resto: "meta" } */
@@ -66,7 +68,7 @@ async function mostrar() {
     if (!estado.cadastroConcluido && rota !== "/" && rota !== "/cadastro") rota = "/";
     if (rota === "/dia" && !resto) rota = "/";
     if (estado.cadastroConcluido && rota === "/cadastro") rota = "/";
-    marcarMenu(rota === "/cadastro" || rota === "/dia" ? "/" : rota);
+    marcarMenu(rota === "/cadastro" || rota === "/dia" ? "/" : rota === "/rotina" ? "/perfil" : rota);
     await telas[rota](resto);
     window.scrollTo({ top: 0 });
   } catch (e) {
