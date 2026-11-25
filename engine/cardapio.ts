@@ -81,6 +81,8 @@ const kcalItem = (kcal100: number, gramas: number) => Math.round(kcalDaPorcao(kc
  * podendo ficar abaixo até `minimo` (sem `minimo`, nunca abaixo do alvo, como na decisão 45).
  * Decisão 71: com `proteinaAlvo` (gramas), dentro da faixa de calorias a opção busca alcançar essa proteína,
  * aumentando os alimentos com mais proteína e diminuindo os outros; as calorias continuam na faixa.
+ * Decisão 88: e sem passar muito dela. A ordem é: alcançar a proteína sem passar da folga (`proteinaFolgaAcimaFracao`),
+ * com o menor custo; se não der, alcançar passando o mínimo; se nem isso, a de mais proteína.
  */
 export function ajustarPorcoes(
   modelo: RefeicaoModelo,
@@ -125,7 +127,7 @@ export function ajustarPorcoes(
     const ideal = (i.gramas * fator) / passo;
     const base = Math.floor(ideal);
     // Buscando proteína, a faixa de porções é mais larga, para dar espaço a trocar carboidrato por proteína.
-    const faixa = buscaProteina ? [base - 2, base - 1, base, base + 1, base + 2, base + 3, base + 4] : [base - 1, base, base + 1, base + 2];
+    const faixa = buscaProteina ? [base - 4, base - 3, base - 2, base - 1, base, base + 1, base + 2, base + 3, base + 4] : [base - 1, base, base + 1, base + 2];
     return [...new Set(faixa.filter((q) => q >= 1))].map((q) => ({
       gramas: q * passo, kcal: kcalItem(k(i.tacoId), q * passo), desvio: Math.abs(q - ideal) * kcalDaPorcao(k(i.tacoId), passo),
       proteina: proteina(i.tacoId, q * passo),
@@ -136,7 +138,8 @@ export function ajustarPorcoes(
   const maximo = alvo * (1 + P.toleranciaPorcaoAbaixo);
   type Achado = { escolha: number[]; total: number; custo: number; prot: number };
   let melhor: Achado | null = null; // menor custo, alcançando o mínimo (sem olhar a proteína)
-  let comProteina: Achado | null = null; // na faixa de calorias e com a proteína alcançada: menor custo
+  let naFaixa: Achado | null = null; // proteína entre a parte da meta e a folga acima: menor custo
+  let comProteina: Achado | null = null; // proteína alcançada, passando o mínimo possível da parte da meta
   let maisProteina: Achado | null = null; // na faixa de calorias: a de mais proteína
   let maior: { escolha: number[]; total: number } = { escolha: opcoes.map((o) => o.length - 1), total: -1 };
   const escolha: number[] = [];
@@ -147,7 +150,8 @@ export function ajustarPorcoes(
       const achado: Achado = { escolha: [...escolha], total, custo: desvio + Math.abs(total - alvo), prot };
       if (total >= alvoInteiro && menorCusto(melhor, achado)) melhor = achado;
       if (buscaProteina && total >= alvoInteiro && total <= maximo) {
-        if (prot >= proteinaAlvo! && menorCusto(comProteina, achado)) comProteina = achado;
+        if (prot >= proteinaAlvo! && prot <= proteinaAlvo! * (1 + P.proteinaFolgaAcimaFracao) && menorCusto(naFaixa, achado)) naFaixa = achado;
+        if (prot >= proteinaAlvo! && (!comProteina || prot < comProteina.prot - 1e-9 || (Math.abs(prot - comProteina.prot) <= 1e-9 && menorCusto(comProteina, achado)))) comProteina = achado;
         if (!maisProteina || prot > maisProteina.prot + 1e-9 || (Math.abs(prot - maisProteina.prot) <= 1e-9 && menorCusto(maisProteina, achado))) maisProteina = achado;
       }
       return;
@@ -158,7 +162,7 @@ export function ajustarPorcoes(
     });
   };
   percorrer(0, kcalFixos, 0, protFixos);
-  const final = ((comProteina ?? maisProteina ?? melhor) as Achado | null)?.escolha ?? maior.escolha;
+  const final = ((naFaixa ?? comProteina ?? maisProteina ?? melhor) as Achado | null)?.escolha ?? maior.escolha;
   const gramasDe = new Map(ajust.map(({ n }, j) => [n, opcoes[j]![final[j]!]!.gramas]));
   const itens = modelo.itens.map((i, n) => {
     const gramas = i.fixo ? i.gramas : gramasDe.get(n)!;
@@ -212,19 +216,27 @@ export function montarCardapio(
     const ajustadas = candidatas.map((m) => ajustarPorcoes(m, alvos[i]!, kcalPor100g, P, C, macrosPor100g, minimo, proteinaAlvo));
     const excesso = (o: OpcaoProposta) => (o.kcal - alvos[i]!) / alvos[i]!;
     let lista = ajustadas.filter((o) => Math.abs(excesso(o)) <= P.toleranciaPorcaoAbaixo);
-    // Decisão 71: entre as que cabem nas calorias, primeiro as que alcançam a sua parte da proteína.
+    let equilibradas = 0; // quantas opções no começo da lista ficam na faixa da proteína (decisão 88)
+    // Decisões 71 e 88: entre as que cabem nas calorias, primeiro as que alcançam a sua parte da proteína sem passar
+    // da folga; depois as que alcançam passando menos; por fim as que não alcançam (as de mais proteína antes).
     if (proteinaAlvo !== null) {
-      const alcanca = (o: OpcaoProposta) => (o.macros?.proteinaG ?? 0) >= proteinaAlvo - 1e-9;
-      const boas = lista.filter(alcanca);
-      if (boas.length >= Math.min(porPagina, lista.length)) lista = boas;
-      else lista = [...boas, ...lista.filter((o) => !alcanca(o)).sort((a, b) => (b.macros?.proteinaG ?? 0) - (a.macros?.proteinaG ?? 0))];
+      const prot = (o: OpcaoProposta) => o.macros?.proteinaG ?? 0;
+      const alcanca = (o: OpcaoProposta) => prot(o) >= proteinaAlvo - 1e-9;
+      const naFaixa = (o: OpcaoProposta) => alcanca(o) && prot(o) <= proteinaAlvo * (1 + P.proteinaFolgaAcimaFracao) + 1e-9;
+      const dentro = lista.filter(naFaixa);
+      const acima = lista.filter((o) => alcanca(o) && !naFaixa(o)).sort((a, b) => prot(a) - prot(b));
+      const abaixo = lista.filter((o) => !alcanca(o)).sort((a, b) => prot(b) - prot(a));
+      lista = [...dentro, ...acima, ...abaixo];
+      equilibradas = dentro.length;
     }
     if (lista.length < Math.min(porPagina, ajustadas.length)) {
       const sobras = ajustadas.filter((o) => !lista.includes(o)).sort((a, b) => Math.abs(excesso(a)) - Math.abs(excesso(b)));
       lista = [...lista, ...sobras.slice(0, Math.min(porPagina, ajustadas.length) - lista.length)];
     }
     // Refeições do mesmo momento (almoço e jantar, os dois lanches) começam em páginas diferentes.
-    const ordem = lugares.slice(0, i).filter((l) => l.momento === lugar.momento).length;
+    // Decisão 88: com opções equilibradas suficientes, almoço e jantar começam nelas (podem repetir); as outras
+    // continuam acessíveis em "outras opções".
+    const ordem = equilibradas >= porPagina ? 0 : lugares.slice(0, i).filter((l) => l.momento === lugar.momento).length;
     const pagina = ordem + Math.max(0, Math.trunc(e.deslocamentos?.[i] ?? 0));
     const quantas = Math.min(porPagina, lista.length);
     const inicio = (pagina * porPagina) % lista.length;

@@ -612,7 +612,6 @@ form.linha .campo { flex: 1; }
 .ajuste-dia { flex-basis: 100%; font-size: 0.88rem; }
 .ajuste-dia summary { font-size: 0.85rem; color: var(--amarelo); }
 .ajuste-dia ul { margin: 6px 0 0; padding-left: 18px; color: var(--texto-suave); }
-.chip[data-ajustada] { border-style: dashed; }
 
 /* ---------- Editor da ficha e cargas (decisões 75 e 76) ---------- */
 .treino-topo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -684,3 +683,9 @@ form.linha-form { display: flex; flex-direction: row; flex-wrap: wrap; align-ite
 .comido-real.escolhida { flex-direction: column; align-items: flex-start; gap: 2px; }
 .comido-real.escolhida strong { font-size: .95rem; }
 .comido-real.escolhida .acoes-mini { margin-top: 4px; }
+
+/* Sugestão do resto do dia (decisão 89) */
+.aviso.info p { margin: 0 0 6px; }
+.aviso.info p:last-child { margin-bottom: 0; }
+.ajuste-dia li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.ajuste-dia > p { margin: 6px 0; font-size: .88rem; }

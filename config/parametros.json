@@ -1,5 +1,5 @@
 {
-  "versao": "2026-11-24.5",
+  "versao": "2026-11-25.1",
   "parametros": {
     "tef": { "valor": 0.10, "unidade": "fração da ingestão", "fonte": "SPEC v0.4 §4.3; decisão fechada 2", "status": "provisório (referência geral; revisão profissional opcional)" },
     "kcalPorKgGordura": { "valor": 7700, "unidade": "kcal/kg", "fonte": "SPEC v0.4 §4.3 e §5", "status": "provisório (referência geral; revisão profissional opcional)" },
@@ -34,6 +34,7 @@
     "proteinaRecomposicaoGPorKg": { "valor": 2.0, "unidade": "g por kg por dia", "fonte": "Jäger R et al., ISSN 2017 (1,4 a 2,0 g/kg/dia) e Barakat C et al., Body recomposition, Strength Cond J 2020;42(5):7-21 (proteína alta com treino de força). SPEC decisão 47", "status": "provisório (referência geral; revisão profissional opcional)" },
     "opcoesPorRefeicao": { "valor": 3, "unidade": "opções", "fonte": "Preferência do usuário em 24/11/2026 (SPEC decisão 45)", "status": "definido" },
     "toleranciaPorcaoAbaixo": { "valor": 0.03, "unidade": "fração da parte da meta de cada refeição", "fonte": "Padrão do app (decisão 65): com porções em medidas caseiras, cada opção mira a sua parte da meta e pode ficar até 3% abaixo, em vez de sempre passar; o dia nunca fica abaixo do piso de calorias", "status": "provisório" },
+    "proteinaFolgaAcimaFracao": { "valor": 0.2, "unidade": "fração da parte da meta de proteína de cada refeição", "fonte": "Padrão do app (decisão 88): o montador mira a meta de proteína dos dois lados; cada opção alcança a sua parte e passa dela no máximo 20%, para o dia não ficar muito acima da meta (ISSN: 1,4 a 2,0 g/kg). Valor conservador, sem fonte numérica específica", "status": "provisório" },
     "avisoRefeicaoForaDoPlanoFracao": { "valor": 0.25, "unidade": "fração das calorias ou da proteína das opções da refeição", "fonte": "Padrão do app (decisão 77): a refeição comida que passa de 25% acima da maior opção do plano, fica 25% abaixo da menor ou tem 25% menos proteína que a opção com menos proteína gera um aviso neutro. Valor conservador, sem fonte numérica específica", "status": "provisório" },
     "arredondamentoPorcaoGramas": { "valor": 5, "unidade": "g", "fonte": "Padrão do app para porções fáceis de medir; arredonda sempre para cima, para o cardápio nunca ficar abaixo da meta (SPEC decisão 45)", "status": "definido" }
   }

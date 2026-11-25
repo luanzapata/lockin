@@ -9,7 +9,7 @@ import { type Data, diaDaSemana, somarDias, validarData } from "../engine/datas"
 import { type StatusDia, prazoDetalhamento, prazoExpirado } from "../engine/dia";
 import { deficitDoPeriodo, deficitFeito } from "../engine/resumo";
 import { ErroMotor } from "../engine/erros";
-import { buscarAtividade, faixaDeEsforco } from "../engine/gasto";
+import { buscarAtividade, faixaDeEsforco, gastoDoDia } from "../engine/gasto";
 import { projecaoChegada, ritmoReal } from "../engine/peso";
 import { progressoDaMeta, proteinaDiaria } from "../engine/objetivo";
 import { compararComAsOpcoes, macrosDaPorcao } from "../engine/alimentos";
@@ -22,7 +22,7 @@ import {
 } from "../db/dias";
 import { historicoDeMetas, obterMetaAtiva } from "../db/metas";
 import { listarPesos, registrarPeso } from "../db/pesos";
-import { fichasDosTreinos, obterDiasDaSemana, tipoDoDia, treinosDoDiaDaSemana } from "../db/rotina";
+import { fichasDosTreinos, obterBlocosDoPerfil, obterDiasDaSemana, tipoDoDia, treinosDoDiaDaSemana } from "../db/rotina";
 import { obterPerfil } from "../db/usuarios";
 import { algoMudou, alteracaoDetalhada, deveriaPedirConfirmacao, fecharDia, type ResultadoFechamento, seguiOPlano } from "./diaADia";
 import { hojeNoFuso } from "./fluxoCadastro";
@@ -330,17 +330,32 @@ export function proteinaDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
   // Decisão 74: o resto do dia se ajusta ao que já foi comido. O que falta para a meta de calorias e de proteína
   // é dividido entre as refeições ainda não comidas, na proporção do plano, e as porções delas são reajustadas
   // só para hoje (o cardápio salvo não muda). Fica igual ao plano quando a diferença está dentro da tolerância.
-  const metaKcal = planoDaSemana(db, usuarioId, data, P).metaCalorica;
+  const semana = planoDaSemana(db, usuarioId, data, P);
+  const metaKcal = semana.metaCalorica;
+  // Decisão 90: treino planejado que a pessoa marcou como não feito hoje. O gasto do dia fica menor no que esse
+  // treino gastaria a mais do que ficar sentado; a sugestão do resto do dia desconta isso (opcional).
+  const naoFeitos = new Set(listarAjustesTreino(db, usuarioId, data).filter((a) => a.tipo === "nao_feito").map((a) => a.treinoPlanejadoId));
+  const treinosNaoFeitos = treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(data)).filter((t) => naoFeitos.has(t.id));
+  const semTreinoKcal = treinosNaoFeitos.length
+    ? gastoDoDia({ tmb: semana.tmb.tmb, orcamento: obterBlocosDoPerfil(db, usuarioId, tipo), treinos: treinosNaoFeitos.map((t) => ({ codigo: t.codigo, minutos: t.minutos })) }, CATALOGO, P).kcalTreinoLiquido
+    : 0;
+  const alvoDoDia = metaKcal - semTreinoKcal;
   const faltam = refeicoes.filter((r) => !r.substituida && r.marcada === null);
   const comida = refeicoes.length - faltam.length + fora.filter((f) => f.substituiPlanoRefeicaoId === null).length > 0;
   const planoQueFalta = faltam.reduce((s, r) => s + Math.max(...r.opcoes.map((o) => o.kcal)), 0);
-  const restoKcal = metaKcal - kcalMarcada;
+  const restoKcal = alvoDoDia - kcalMarcada;
   const restoProteina = Math.max(alvo.gramas - consumidaG, 0);
-  let restoDoDia: { metaKcal: number; restoKcal: number; ajustado: boolean; metaAlcancada: boolean } = {
-    metaKcal, restoKcal, ajustado: false, metaAlcancada: comida && restoKcal <= 0,
+  // Decisão 89: o ajuste é só sugestão. Seguindo o plano normal nas refeições que faltam, o dia fecha com
+  // kcalMarcada + planoQueFalta; a diferença para a meta (positiva = acima) aparece para a pessoa decidir.
+  let restoDoDia: {
+    metaKcal: number; restoKcal: number; ajustado: boolean; metaAlcancada: boolean; planoQueFalta: number; seguindoOPlano: number;
+    semTreinoKcal: number;
+  } = {
+    metaKcal, restoKcal, ajustado: false, metaAlcancada: comida && restoKcal <= 0, planoQueFalta,
+    seguindoOPlano: kcalMarcada + planoQueFalta - alvoDoDia, semTreinoKcal,
   };
   const ajustes = new Map<number, { alvoKcal: number; planoKcal: number; opcoes: { numero: number; kcal: number; proteinaG: number | null; itens: { tacoId: number | null; alimento: string; quantidade: number; kcal: number }[] }[] }>();
-  if (comida && taco && faltam.length > 0 && planoQueFalta > 0 && restoKcal > 0 && Math.abs(restoKcal - planoQueFalta) / planoQueFalta > P.toleranciaPorcaoAbaixo) {
+  if ((comida || semTreinoKcal > 0) && taco && faltam.length > 0 && planoQueFalta > 0 && restoKcal > 0 && Math.abs(restoKcal - planoQueFalta) / planoQueFalta > P.toleranciaPorcaoAbaixo) {
     const kcalMap = new Map(taco.map((a) => [a.id, a.kcal]));
     const macros = new Map(taco.map((a) => [a.id, { proteinaG: a.proteinaG, carboidratoG: a.carboidratoG, lipidiosG: a.lipidiosG }]));
     for (const r of faltam) {
@@ -433,6 +448,36 @@ export function previaRefeicaoDoDia(
     proteinaG += alimento.proteinaG === null ? 0 : macrosDaPorcao(alimento, i.quantidade).proteinaG!;
   }
   return { kcal, proteinaG, comparacao: compararComAsOpcoes({ kcal, proteinaG }, refeicao!.opcoes, P.avisoRefeicaoForaDoPlanoFracao) };
+}
+
+/**
+ * Decisão 90: "Não treinei hoje" direto no painel (ou desfaz). Substitui só o ajuste desse treino; as refeições
+ * registradas e os outros ajustes do dia continuam. O dia é refechado, e a proteína do dia volta com a sugestão.
+ */
+export function marcarTreinoNaoFeito(
+  db: Banco, usuarioId: number, data: unknown, treinoPlanejadoId: unknown, naoFeito: unknown, hoje: Data,
+  taco: AlimentoTaco[] | null, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO,
+) {
+  const d = exigirDiaValido(db, usuarioId, data, hoje);
+  const treino = treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(d)).find((t) => t.id === treinoPlanejadoId);
+  if (!treino) invalido("Esse treino não está planejado para esse dia.", { treinoPlanejadoId });
+  if (typeof naoFeito !== "boolean") invalido("Diga se o treino foi feito ou não.");
+  const registro = obterDia(db, usuarioId, d);
+  const refeicoes = listarRefeicoes(db, usuarioId, d).map((x) => ({
+    nome: x.nome,
+    substituiPlanoRefeicaoId: x.substituiPlanoRefeicaoId,
+    itens: x.itens.map((i) =>
+      i.tacoId && i.quantidade
+        ? { tacoId: i.tacoId, quantidade: i.quantidade, apelido: i.alimento }
+        : { alimento: i.alimento, quantidade: i.quantidade, unidade: i.unidade, kcal: i.kcal, estimativa: i.origem === "estimativa" },
+    ),
+  }));
+  const ajustes = listarAjustesTreino(db, usuarioId, d)
+    .filter((a) => !("treinoPlanejadoId" in a) || a.treinoPlanejadoId !== treino!.id)
+    .map((a) => ({ ...a }));
+  if (naoFeito) ajustes.push({ tipo: "nao_feito", treinoPlanejadoId: treino!.id } as unknown as (typeof ajustes)[number]);
+  const fechamento = salvarDetalhesDoDia(db, usuarioId, d, { refeicoes, ajustes, estimativa: registro?.estimativa ?? false }, hoje, taco, P, C);
+  return { fechamento, proteina: proteinaDoDia(db, usuarioId, d, hoje, taco, P) };
 }
 
 /** "Comi esta opção" (ou desmarca, com `opcao` null). Só serve para acompanhar a proteína. */
@@ -529,6 +574,8 @@ export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros =
         P.toleranciaPorcaoAbaixo,
       // Decisão 60: o painel mostra o treino de hoje com a ficha (quando montada pelo app).
       treinos: treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(hoje)).map((t) => ({
+        id: t.id,
+        naoFeito: listarAjustesTreino(db, usuarioId, hoje).some((a) => a.tipo === "nao_feito" && a.treinoPlanejadoId === t.id),
         nome: t.aproximado && t.atividadeReal ? t.atividadeReal : nomeAtividade(t.codigo),
         titulo: t.grupoMuscular,
         minutos: t.minutos,

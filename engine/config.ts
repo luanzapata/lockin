@@ -42,6 +42,7 @@ export interface Parametros {
   opcoesPorRefeicao: number;
   toleranciaPorcaoAbaixo: number;
   avisoRefeicaoForaDoPlanoFracao: number;
+  proteinaFolgaAcimaFracao: number;
   imcSobrepeso: number;
   cinturaRiscoMasculino: number;
   cinturaRiscoFeminino: number;
@@ -70,7 +71,7 @@ const NUMERICOS = [
   "deslizesRepetidosJanelaDias", "presumidosSeguidosParaConfirmacao", "prazoDetalhamentoDias",
   "lembretesMaximoPorDiaPendente", "fracaoMaximaMargemConsumo", "plausibilidadeFracaoBasal",
   "avisoPlanoAlimentarFracao", "pesoRefeicaoGrande", "pesoRefeicaoPequena", "arredondamentoPorcaoGramas",
-  "opcoesPorRefeicao", "toleranciaPorcaoAbaixo", "avisoRefeicaoForaDoPlanoFracao", "imcSobrepeso", "cinturaRiscoMasculino", "cinturaRiscoFeminino", "proteinaEmagrecerGPorKg",
+  "opcoesPorRefeicao", "toleranciaPorcaoAbaixo", "avisoRefeicaoForaDoPlanoFracao", "proteinaFolgaAcimaFracao", "imcSobrepeso", "cinturaRiscoMasculino", "cinturaRiscoFeminino", "proteinaEmagrecerGPorKg",
   "proteinaRecomposicaoGPorKg",
 ] as const;
 

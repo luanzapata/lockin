@@ -1,7 +1,7 @@
 # lockin: estado do projeto
 
 App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e projeção de chegada à meta.
-**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 87 na seção 11). Leia-o antes de propor mudanças.
+**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 90 na seção 11). Leia-o antes de propor mudanças.
 
 ## Sobre o usuário
 

@@ -192,11 +192,23 @@ describe("proteína no montador (decisão 71)", () => {
     for (const n of [3, 4, 5]) {
       const sem = montarCardapio({ metaKcal: 1800, refeicoesPorDia: n, excluir: [], pisoKcal: 1500 }, C, FALSA, P, MACROS);
       const com = montarCardapio({ metaKcal: 1800, refeicoesPorDia: n, excluir: [], pisoKcal: 1500, proteinaG: 150 }, C, FALSA, P, MACROS);
-      expect(dia(com, (xs) => Math.max(...xs))).toBeGreaterThanOrEqual(dia(sem, (xs) => Math.max(...xs)));
+      // Decisão 88: a proteína sobe até a meta, mas o dia não passa da folga acima dela (nem do que já passava sem meta).
+      expect(dia(com, (xs) => Math.max(...xs))).toBeLessThanOrEqual(Math.max(dia(sem, (xs) => Math.max(...xs)), 150 * (1 + P.proteinaFolgaAcimaFracao)) + 1e-9);
       expect(dia(com, (xs) => Math.min(...xs))).toBeGreaterThanOrEqual(dia(sem, (xs) => Math.min(...xs)) - 1e-9);
       expect(com.totalKcal).toBeGreaterThanOrEqual(Math.floor(1800 * (1 - P.toleranciaPorcaoAbaixo)));
       expect(Math.abs(com.totalKcal - 1800) / 1800).toBeLessThanOrEqual(0.06);
     }
+  });
+
+  it("decisão 88: com uma meta de proteína baixa, a opção não passa muito dela", () => {
+    const modelo = C.refeicoes.find((r) => r.id === "principal-frango-arroz-feijao")!;
+    const sem = ajustarPorcoes(modelo, 700, FALSA, P, C, MACROS, 700 * 0.97);
+    const alvo = sem.macros!.proteinaG! * 0.7;
+    const com = ajustarPorcoes(modelo, 700, FALSA, P, C, MACROS, 700 * 0.97, alvo);
+    expect(com.macros!.proteinaG!).toBeLessThan(sem.macros!.proteinaG!);
+    expect(com.macros!.proteinaG!).toBeGreaterThanOrEqual(alvo - 1e-9);
+    expect(com.kcal).toBeGreaterThanOrEqual(Math.ceil(700 * 0.97));
+    expect(com.kcal).toBeLessThanOrEqual(700 * (1 + P.toleranciaPorcaoAbaixo));
   });
 
   it("dentro da faixa de calorias, a opção alcança a sua parte da proteína quando dá", () => {

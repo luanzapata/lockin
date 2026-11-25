@@ -101,7 +101,7 @@ async function telaDiario(alvo, abas, data) {
 
       ${n ? html`
         <dl class="numeros">
-          <div><dt>Comeu</dt><dd>${nf(n.ingestao)} kcal</dd><small>meta do dia: ${nf(r.metaCalorica)} kcal</small></div>
+          <div><dt>Comeu</dt><dd>${nf(n.ingestao)} kcal</dd><small>meta do dia: ${nf(r.metaCalorica)} kcal${Math.round(n.comeuMenosMeta) > 0 ? ` · ${nf(n.comeuMenosMeta)} kcal acima` : Math.round(n.comeuMenosMeta) < 0 ? ` · ${nf(-n.comeuMenosMeta)} kcal abaixo` : " · na meta"}</small></div>
           <div><dt>Gastou (estimado)</dt><dd>${nf(n.gastoTotal)} kcal</dd><small>${nf(n.gastoSemDigestao)} kcal + digestão</small></div>
           <div><dt>Resultado do dia</dt><dd>${textoDeficit(n.deficitFeito)}</dd><small>planejado: déficit de ${nf(n.deficitPlanejado)} kcal · ${textoImpacto(n.impactoDias)}</small></div>
         </dl>

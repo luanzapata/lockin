@@ -101,6 +101,8 @@ export function resumoDiario(db: Banco, usuarioId: number, data: unknown, hoje: 
       saldo: r!.saldo!,
       deficitFeito: deficitFeito(r!.saldo!, r!.deficitPlanejado!),
       impactoDias: impactoEmDias(r!.saldo!, r!.deficitPlanejado!),
+      // Decisão 89: quanto o que foi comido ficou acima (positivo) ou abaixo da meta de calorias do dia.
+      comeuMenosMeta: r!.ingestao! - plano.metaCalorica,
     };
   }
   return {

@@ -130,10 +130,13 @@ export async function telaPainel(alvo, irPara) {
         <div id="proteina"></div>
         <ol class="linha-treinos">
           ${h.treinos.map((t) => html`
-            <li class="linha-item treino">
+            <li class="linha-item treino ${t.naoFeito ? "descanso" : ""}">
               <span class="marcador" aria-hidden="true"></span>
               <div>
-                <strong>${t.titulo ?? t.nome}</strong> <span class="suave">· ${t.minutos} min</span>
+                <strong>${t.titulo ?? t.nome}</strong> <span class="suave">· ${t.minutos} min${t.naoFeito ? " · não treinei hoje" : ""}</span>
+                ${t.naoFeito
+                  ? html`<button type="button" class="link" data-treino-feito="${t.id}">Desfazer</button>`
+                  : html`<button type="button" class="link" data-nao-treinei="${t.id}">Não vou treinar hoje</button>`}
                 ${t.exercicios.length ? html` <a class="link" href="#/treino">Registrar cargas</a>` : ""}
                 ${t.exercicios.length ? html`<details><summary>${t.exercicios.length} exercícios</summary>
                   <ul class="ficha-mini">${t.exercicios.map((x) => html`<li><span>${x.nome}</span><span class="suave">${x.series} × ${x.repeticoes}</span></li>`)}</ul>
@@ -221,6 +224,20 @@ export async function telaPainel(alvo, irPara) {
     avisoSemana = texto;
     irPara("/");
   });
+
+  // ----- treino não feito (decisão 90) -----
+  const marcarTreino = (id, naoFeito) => async (ev) => {
+    ev.currentTarget.disabled = true;
+    try {
+      await api("dia/treino", { body: { data: p.hoje, treinoPlanejadoId: id, naoFeito } });
+      irPara("/");
+    } catch (e) {
+      avisoPainel = `Não foi possível marcar o treino: ${e.message}`;
+      irPara("/");
+    }
+  };
+  alvo.querySelectorAll("[data-nao-treinei]").forEach((b) => b.addEventListener("click", marcarTreino(Number(b.dataset.naoTreinei), true)));
+  alvo.querySelectorAll("[data-treino-feito]").forEach((b) => b.addEventListener("click", marcarTreino(Number(b.dataset.treinoFeito), false)));
 
   // ----- ações de hoje -----
   const cartaoHoje = alvo.querySelector("#hoje");
@@ -790,9 +807,7 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
         <span>Seu cardápio tem ${nf(ctx.planoKcal)} kcal e a meta de hoje é ${nf(metaKcal)} kcal (a meta muda com o peso e os treinos).</span>
         <button type="button" class="botao pequeno" id="ajustarCardapio">Ajustar o cardápio à meta</button>
       </div>` : ""}
-    ${pr.restoDoDia?.ajustado ? html`<p class="aviso info">O resto do dia foi ajustado ao que você já comeu: as refeições que faltam
-      somam cerca de ${nf(pr.restoDoDia.restoKcal)} kcal para fechar a meta. O cardápio salvo não muda.</p>` : ""}
-    ${pr.restoDoDia?.metaAlcancada ? html`<p class="aviso info">Você já chegou à meta de calorias de hoje.</p>` : ""}
+    ${avisoRestoDoDia(pr.restoDoDia)}
     <p class="suave dica">Toque no que você comeu em cada refeição. Comeu diferente? Toque no lápis (✎) para editar.</p>
     <ol class="comidas">
       ${pr.refeicoes.map((r) => {
@@ -824,20 +839,21 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
                 </span>
               </div>`
             : html`<span class="chips">${r.opcoes.map((o) => {
-                // Decisão 74: refeição que falta, ajustada ao resto do dia (só hoje).
-                const aj = r.ajuste?.opcoes.find((x) => x.numero === o.numero);
-                const prot = aj ? aj.proteinaG : o.proteinaG;
+                // Decisão 89: a opção é sempre a do plano; a versão ajustada é só sugestão (abaixo).
+                const prot = o.proteinaG;
                 return html`
                 <span class="chip-grupo">
-                  <button type="button" class="chip" aria-pressed="${r.marcada === o.numero}" data-comi="${r.id}:${o.numero}" ${aj ? html`data-ajustada="1"` : ""}>
+                  <button type="button" class="chip" aria-pressed="${r.marcada === o.numero}" data-comi="${r.id}:${o.numero}">
                     ${o.nome}${prot !== null ? html` <small>${nf(prot)} g</small>` : ""}
                   </button>
                   ${r.marcada === o.numero ? html`<button type="button" class="lapis" data-ajustar="${r.id}" aria-label="Editar o que comi em ${r.nome}" title="Editar">✎</button>` : ""}
                 </span>`;
               })}</span>
-              ${r.ajuste ? html`<details class="ajuste-dia"><summary>Ajustada para fechar o dia: cerca de ${nf(r.ajuste.alvoKcal)} kcal (no plano, ${nf(r.ajuste.planoKcal)})</summary>
-                <ul>${r.ajuste.opcoes.map((a) => html`<li><strong>${r.opcoes.find((o) => o.numero === a.numero)?.nome}</strong>:
-                  ${resumoItens(a.itens)} · ${nf(a.kcal)} kcal</li>`)}</ul></details>` : ""}
+              ${r.ajuste ? html`<details class="ajuste-dia"><summary>Sugestão para fechar o dia na meta: cerca de ${nf(r.ajuste.alvoKcal)} kcal (no plano, ${nf(r.ajuste.planoKcal)})</summary>
+                <p class="suave">Opcional. Se comer como no plano, é só tocar na opção acima.</p>
+                <ul>${r.ajuste.opcoes.map((a) => html`<li><span><strong>${r.opcoes.find((o) => o.numero === a.numero)?.nome}</strong>:
+                  ${resumoItens(a.itens)} · ${nf(a.kcal)} kcal</span>
+                  <button type="button" class="link" data-usar-ajuste="${r.id}:${a.numero}">Comi esta versão</button></li>`)}</ul></details>` : ""}
               ${marcada ? html`<div class="comido-real"><span class="suave">${resumoItens(marcada.itens)} · ${nf(marcada.kcal)} kcal</span></div>` : ""}`}
           <div class="editor-refeicao" hidden></div>
         </li>`;
@@ -875,23 +891,27 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
       const [refeicaoId, opcao] = b.dataset.comi.split(":").map(Number);
       const jaMarcada = b.getAttribute("aria-pressed") === "true";
       abertas.delete(refeicaoId); // escolheu: a refeição volta a ficar fechada
-      const ajuste = pr.refeicoes.find((x) => x.id === refeicaoId)?.ajuste?.opcoes.find((x) => x.numero === opcao);
-      if (ajuste && !jaMarcada) {
-        try {
-          const itens = ajuste.itens.map((i) =>
-            i.tacoId ? { tacoId: i.tacoId, quantidade: i.quantidade, apelido: i.alimento } : { alimento: i.alimento, quantidade: i.quantidade, unidade: "porção", kcal: i.kcal },
-          );
-          await api("dia/refeicao", { body: { data: pr.data, refeicaoId, itens } });
-          recarregar();
-        } catch (e) {
-          mostrarErro(erro(), e);
-        }
-        return;
-      }
       try {
         const novo = await api("dia/comi", { body: { data: pr.data, refeicaoId, opcao: jaMarcada ? null : opcao } });
         desenharProteina(caixa, novo, aoMudar, ctx);
         aoMudar(novo);
+      } catch (e) {
+        mostrarErro(erro(), e);
+      }
+    }),
+  );
+  // Decisão 89: a versão ajustada só é registrada quando a pessoa diz que comeu ela.
+  caixa.querySelectorAll("[data-usar-ajuste]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const [refeicaoId, opcao] = b.dataset.usarAjuste.split(":").map(Number);
+      const ajuste = pr.refeicoes.find((x) => x.id === refeicaoId)?.ajuste?.opcoes.find((x) => x.numero === opcao);
+      if (!ajuste) return;
+      try {
+        const itens = ajuste.itens.map((i) =>
+          i.tacoId ? { tacoId: i.tacoId, quantidade: i.quantidade, apelido: i.alimento } : { alimento: i.alimento, quantidade: i.quantidade, unidade: "porção", kcal: i.kcal },
+        );
+        await api("dia/refeicao", { body: { data: pr.data, refeicaoId, itens } });
+        recarregar();
       } catch (e) {
         mostrarErro(erro(), e);
       }
@@ -920,6 +940,42 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
       }, (itens) => api("dia/refeicao/previa", { body: { data: pr.data, refeicaoId: id, itens } }));
     }),
   );
+}
+
+/**
+ * Aviso do resto do dia (decisões 74 e 89): o ajuste é só uma sugestão. Mostra também quanto o dia fecha acima ou
+ * abaixo da meta se a pessoa seguir o plano normal; isso entra no resumo do dia e da semana.
+ */
+function avisoRestoDoDia(rd) {
+  if (!rd) return "";
+  // Decisão 90: treino planejado que não aconteceu hoje.
+  const semTreino = Math.round(rd.semTreinoKcal ?? 0);
+  if (semTreino > 0) {
+    const semana = "Sem problema: a diferença entra na conta da semana. Se quiser, dá para treinar outro dia e registrar como treino extra.";
+    if (!rd.ajustado) {
+      return html`<div class="aviso info"><p>Sem o treino de hoje, o gasto do dia fica cerca de ${nf(semTreino)} kcal menor.</p><p>${semana}</p></div>`;
+    }
+    const dif = Math.round(rd.seguindoOPlano ?? 0);
+    return html`<div class="aviso info">
+      <p>Sem o treino de hoje, o gasto do dia fica cerca de ${nf(semTreino)} kcal menor.</p>
+      <p><strong>Sugestão (opcional):</strong> para manter o déficit planejado, as refeições que faltam somariam cerca de
+        ${nf(rd.restoKcal)} kcal. Veja em "Sugestão para fechar o dia" em cada refeição.</p>
+      ${dif > 0 ? html`<p>Se preferir seguir o plano normal, tudo bem: o déficit de hoje fica cerca de ${nf(dif)} kcal menor e entra na conta da semana.</p>` : ""}
+    </div>`;
+  }
+  if (!rd.ajustado && !rd.metaAlcancada) return "";
+  const dif = Math.round(rd.seguindoOPlano ?? 0);
+  const seguir = dif > 0
+    ? `Se preferir seguir o plano normal, tudo bem: o dia fecha cerca de ${nf(dif)} kcal acima da meta, e isso aparece no resumo do dia e da semana.`
+    : dif < 0 ? `Seguindo o plano normal, o dia fecha cerca de ${nf(-dif)} kcal abaixo da meta.` : "";
+  if (rd.metaAlcancada) {
+    return html`<div class="aviso info"><p>Você já chegou à meta de calorias de hoje.</p>${rd.planoQueFalta > 0 && seguir ? html`<p>${seguir}</p>` : ""}</div>`;
+  }
+  return html`<div class="aviso info">
+    <p><strong>Sugestão (opcional):</strong> para fechar o dia na meta, as refeições que faltam somariam cerca de
+      ${nf(rd.restoKcal)} kcal. Veja em "Sugestão para fechar o dia" em cada refeição.</p>
+    ${seguir ? html`<p>${seguir}</p>` : ""}
+  </div>`;
 }
 
 /**
