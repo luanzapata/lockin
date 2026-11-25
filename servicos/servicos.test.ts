@@ -58,7 +58,7 @@ function cadastroCompleto(): void {
     { nome: "Jantar", itens: [item("Jantar", 700)] },
   ]);
   salvarPlanoAlimentar(db, u, "folga", [{ nome: "Dia todo", itens: [item("Refeições de folga", 2300)] }]);
-  definirMeta(db, u, { pesoAlvoKg: 75, modo: "data", dataAlvo: "2026-05-25" }, SEGUNDA);
+  definirMeta(db, u, { objetivo: "emagrecer" as const, pesoAlvoKg: 75, modo: "data", dataAlvo: "2026-05-25" }, SEGUNDA);
 }
 
 beforeEach(() => {
@@ -101,25 +101,25 @@ describe("cadastro: meta", () => {
   it("sem triagem respondida, não gera meta", () => {
     salvarDadosCorpo(db, u, { sexo: "masculino", nascimento: "1996-01-10", alturaCm: 180 });
     registrarPeso(db, u, SEGUNDA, 80);
-    expect(() => previaDaMeta(db, u, { pesoAlvoKg: 75, modo: "data", dataAlvo: "2026-05-25" }, SEGUNDA)).toThrow(erroCom("CADASTRO_INCOMPLETO"));
+    expect(() => previaDaMeta(db, u, { objetivo: "emagrecer" as const, pesoAlvoKg: 75, modo: "data", dataAlvo: "2026-05-25" }, SEGUNDA)).toThrow(erroCom("CADASTRO_INCOMPLETO"));
   });
   it("triagem com restrição bloqueia o plano", () => {
     cadastroBasico();
     salvarTriagem(db, u, { gravidezOuAmamentacao: false, historicoTranstornoAlimentar: true, condicaoQueExigeAcompanhamento: false });
-    expect(() => previaDaMeta(db, u, { pesoAlvoKg: 75, modo: "data", dataAlvo: "2026-05-25" }, SEGUNDA)).toThrow(erroCom("TRIAGEM_BLOQUEIA"));
+    expect(() => previaDaMeta(db, u, { objetivo: "emagrecer" as const, pesoAlvoKg: 75, modo: "data", dataAlvo: "2026-05-25" }, SEGUNDA)).toThrow(erroCom("TRIAGEM_BLOQUEIA"));
   });
   it("menor de idade é bloqueado pela triagem", () => {
     cadastroBasico();
     salvarDadosCorpo(db, u, { sexo: "masculino", nascimento: "2010-01-01", alturaCm: 180 });
-    expect(() => previaDaMeta(db, u, { pesoAlvoKg: 75, modo: "data", dataAlvo: "2026-05-25" }, SEGUNDA)).toThrow(erroCom("TRIAGEM_BLOQUEIA"));
+    expect(() => previaDaMeta(db, u, { objetivo: "emagrecer" as const, pesoAlvoKg: 75, modo: "data", dataAlvo: "2026-05-25" }, SEGUNDA)).toThrow(erroCom("TRIAGEM_BLOQUEIA"));
   });
   it("peso-alvo com IMC abaixo de 18,5 é recusado", () => {
     cadastroBasico();
-    expect(() => definirMeta(db, u, { pesoAlvoKg: 55, modo: "data", dataAlvo: "2026-12-01" }, SEGUNDA)).toThrow(erroCom("META_INSEGURA"));
+    expect(() => definirMeta(db, u, { objetivo: "emagrecer" as const, pesoAlvoKg: 55, modo: "data", dataAlvo: "2026-12-01" }, SEGUNDA)).toThrow(erroCom("META_INSEGURA"));
   });
   it("antes da rotina, a prévia usa só o ritmo", () => {
     cadastroBasico();
-    const p = previaDaMeta(db, u, { pesoAlvoKg: 75, modo: "data", dataAlvo: "2026-05-25" }, SEGUNDA);
+    const p = previaDaMeta(db, u, { objetivo: "emagrecer" as const, pesoAlvoKg: 75, modo: "data", dataAlvo: "2026-05-25" }, SEGUNDA);
     expect(p).toMatchObject({ cor: "verde", semaforoCompleto: false, metaCalorica: null });
     expect(p.deficit.D).toBeCloseTo(275, 9);
   });
@@ -127,7 +127,7 @@ describe("cadastro: meta", () => {
     cadastroBasico();
     let erro: unknown;
     try {
-      definirMeta(db, u, { pesoAlvoKg: 70, modo: "data", dataAlvo: "2026-02-04" }, SEGUNDA);
+      definirMeta(db, u, { objetivo: "emagrecer" as const, pesoAlvoKg: 70, modo: "data", dataAlvo: "2026-02-04" }, SEGUNDA);
     } catch (e) {
       erro = e;
     }
@@ -137,7 +137,7 @@ describe("cadastro: meta", () => {
     expect(detalhes.sugestao.primeiraVerde >= detalhes.sugestao.primeiraSegura).toBe(true);
     expect(historicoDeMetas(db, u)).toHaveLength(0);
     // a data sugerida é aceita
-    expect(() => definirMeta(db, u, { pesoAlvoKg: 70, modo: "data", dataAlvo: detalhes.sugestao.primeiraVerde }, SEGUNDA)).not.toThrow();
+    expect(() => definirMeta(db, u, { objetivo: "emagrecer" as const, pesoAlvoKg: 70, modo: "data", dataAlvo: detalhes.sugestao.primeiraVerde }, SEGUNDA)).not.toThrow();
   });
 });
 

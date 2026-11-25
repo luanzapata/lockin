@@ -6,7 +6,7 @@ import { historicoDeMetas, obterMetaAtiva } from "../db/metas";
 import { obterPerfil, usuarioPrincipal } from "../db/usuarios";
 import {
   adicionarTreinoDoCadastro, concluirCadastro, concluirEtapa, estadoDoCadastro, guardarRascunhoMeta, hojeNoFuso, obterRascunhoMeta,
-  previaMeta, proporDieta, responderTriagem, revisaoDoCadastro, salvarCorpo, salvarDiasDoCadastro, salvarPlanoDoDia, salvarPreferenciasDoCadastro,
+  previaMeta, proporDieta, proporTreino, responderTriagem, salvarRotinaPorPerguntas, salvarTreinoMontado, sugerirObjetivoDoCadastro, revisaoDoCadastro, salvarCorpo, salvarDiasDoCadastro, salvarPlanoDoDia, salvarPreferenciasDoCadastro,
   salvarRotinaDoCadastro,
 } from "./fluxoCadastro";
 
@@ -16,8 +16,8 @@ let u: number;
 
 const CORPO = { sexo: "masculino" as const, nascimento: "1995-05-10", alturaCm: 178, pesoKg: 90 };
 const SEM_RISCO = { gravidezOuAmamentacao: false, historicoTranstornoAlimentar: false, condicaoQueExigeAcompanhamento: false };
-const META_VERDE = { pesoAlvoKg: 80, modo: "data", dataAlvo: "2027-06-01" };
-const META_VERMELHA = { pesoAlvoKg: 80, modo: "data", dataAlvo: "2026-12-20" };
+const META_VERDE = { objetivo: "emagrecer" as const, pesoAlvoKg: 80, modo: "data", dataAlvo: "2027-06-01" };
+const META_VERMELHA = { objetivo: "emagrecer" as const, pesoAlvoKg: 80, modo: "data", dataAlvo: "2026-12-20" };
 const ROTINA_UTIL = [
   { codigo: "07030", minutos: 480 }, { codigo: "11582", minutos: 480 }, { codigo: "07020", minutos: 300 },
   { codigo: "16015", minutos: 60 }, { codigo: "07040", minutos: 120 },
@@ -77,7 +77,7 @@ describe("cadastro em etapas (SPEC 3, decisões 23 e 32)", () => {
     const r = concluirCadastro(db, u, HOJE);
     expect(r?.previa.cor).toBe("verde");
     expect(obterPerfil(db, u).etapaCadastro).toBe("concluido");
-    expect(obterMetaAtiva(db, u)).toMatchObject({ pesoAlvoKg: 80, modo: "data", dataAlvo: "2027-06-01" });
+    expect(obterMetaAtiva(db, u)).toMatchObject({ objetivo: "emagrecer" as const, pesoAlvoKg: 80, modo: "data", dataAlvo: "2027-06-01" });
     expect(obterRascunhoMeta(db, u)).toBeNull();
   });
 
@@ -117,19 +117,23 @@ describe("cadastro em etapas (SPEC 3, decisões 23 e 32)", () => {
     expect(p.cor).toBe("verde");
   });
 
-  it("meta: vermelha não vira rascunho e traz as datas seguras", () => {
-    salvarCorpo(db, u, CORPO, HOJE);
-    responderTriagem(db, u, SEM_RISCO, HOJE);
+  it("meta (decisão 54): sem veredito na etapa; a vermelha vira rascunho, mas a revisão não salva e traz as datas seguras", () => {
+    ateRotina();
+    guardarRascunhoMeta(db, u, META_VERMELHA, HOJE);
+    expect(obterRascunhoMeta(db, u)).toMatchObject({ dataAlvo: META_VERMELHA.dataAlvo });
+    concluirEtapa(db, u, "treinos", HOJE);
+    salvarPlanoDoDia(db, u, "util", PLANO);
+    salvarPlanoDoDia(db, u, "folga", PLANO);
+    concluirEtapa(db, u, "alimentacao", HOJE);
     try {
-      guardarRascunhoMeta(db, u, META_VERMELHA, HOJE);
+      concluirCadastro(db, u, HOJE);
       expect.unreachable();
     } catch (e) {
       expect(e).toBeInstanceOf(ErroMotor);
       expect((e as ErroMotor).codigo).toBe("META_INSEGURA");
-      expect((e as ErroMotor).detalhes.sugestao).toMatchObject({ primeiraSegura: expect.any(String), primeiraVerde: expect.any(String) });
+      expect((e as ErroMotor).detalhes.sugestao).toMatchObject({ primeiraSegura: expect.any(String) });
     }
-    expect(obterRascunhoMeta(db, u)).toBeNull();
-    expect(obterPerfil(db, u).etapaCadastro).toBe("meta");
+    expect(obterMetaAtiva(db, u)).toBeNull();
   });
 
   it("meta: peso-alvo com IMC abaixo de 18,5 é bloqueado", () => {
@@ -169,7 +173,7 @@ describe("cadastro em etapas (SPEC 3, decisões 23 e 32)", () => {
     salvarPlanoDoDia(db, u, "util", PLANO);
     expect(codigo(() => concluirEtapa(db, u, "alimentacao", HOJE))).toBe("CADASTRO_INCOMPLETO");
     salvarPlanoDoDia(db, u, "folga", PLANO);
-    expect(concluirEtapa(db, u, "alimentacao", HOJE)).toBe("preferencias");
+    expect(concluirEtapa(db, u, "alimentacao", HOJE)).toBe("revisao"); // decisão 52: sem etapa de preferências
   });
 
   it("preferências: recusa fuso desconhecido", () => {
@@ -194,7 +198,7 @@ describe("cadastro em etapas (SPEC 3, decisões 23 e 32)", () => {
     salvarCorpo(db, u, CORPO, HOJE);
     responderTriagem(db, u, SEM_RISCO, HOJE);
     // Verde/amarela só pelo ritmo, mas com uma rotina muito parada o déficit passa do limite.
-    guardarRascunhoMeta(db, u, { pesoAlvoKg: 80, modo: "ritmo", ritmo: { unidade: "percentual", valor: 1 } }, HOJE);
+    guardarRascunhoMeta(db, u, { objetivo: "emagrecer" as const, pesoAlvoKg: 80, modo: "ritmo", ritmo: { unidade: "percentual", valor: 1 } }, HOJE);
     salvarRotinaDoCadastro(db, u, "util", [{ codigo: "07030", minutos: 720 }, { codigo: "07020", minutos: 720 }]);
     salvarDiasDoCadastro(db, u, Array(7).fill("util"));
     concluirEtapa(db, u, "rotina", HOJE);
@@ -301,4 +305,148 @@ describe("montador de dieta (SPEC 3.8, decisão 45)", () => {
   function revisaoParcial() {
     return previaMeta(db, u, META_VERDE, HOJE);
   }
+});
+
+describe("montador de treino (SPEC 3.8, decisão 46)", () => {
+  const RESPOSTAS = { diasDisponiveis: [0, 1, 2, 3, 4], diasPorSemana: 3, minutos: 60, local: "academia", nivel: "intermediario", divisao: "ABC" };
+
+  function ateTreinos() {
+    ateRotina();
+  }
+
+  it("propõe a ficha e guarda as respostas", () => {
+    ateTreinos();
+    const f = proporTreino(db, u, RESPOSTAS);
+    expect(f.treinos.map((t) => t.letra)).toEqual(["A", "B", "C"]);
+    expect(estadoDoCadastro(db, u, HOJE).montadorTreino.respostas).toEqual(RESPOSTAS);
+  });
+
+  it("salvar: cada treino vira um treino planejado com a musculação do catálogo e a ficha de exercícios", () => {
+    ateTreinos();
+    adicionarTreinoDoCadastro(db, u, { codigo: "12050", esforco: 7, minutos: 30, diasDaSemana: [5] }); // corrida à mão
+    salvarTreinoMontado(db, u, RESPOSTAS);
+    const e = estadoDoCadastro(db, u, HOJE);
+    const montados = e.treinos.filter((t) => e.fichas[t.id]);
+    expect(montados.map((t) => [t.codigo, t.minutos, t.diasDaSemana, t.grupoMuscular])).toEqual([
+      ["02054", 60, [0], "Treino A: Peito, ombros e tríceps"],
+      ["02054", 60, [2], "Treino B: Costas, bíceps e abdômen"],
+      ["02054", 60, [4], "Treino C: Pernas e glúteos"],
+    ]);
+    expect(e.fichas[montados[0]!.id]![0]).toMatchObject({ nome: "Supino reto com barra", series: 3, repeticoes: "8 a 12" });
+
+    // Montar de novo substitui a ficha anterior; o treino informado à mão continua.
+    salvarTreinoMontado(db, u, { ...RESPOSTAS, divisao: "auto", nivel: "iniciante" });
+    const depois = estadoDoCadastro(db, u, HOJE);
+    expect(depois.treinos.filter((t) => depois.fichas[t.id]).map((t) => t.grupoMuscular)).toEqual(["Treino A: Corpo inteiro"]);
+    expect(depois.treinos.some((t) => t.codigo === "12050")).toBe(true);
+  });
+
+  it("treino que não cabe na rotina não é salvo (nem apaga a ficha anterior)", () => {
+    ateTreinos();
+    salvarTreinoMontado(db, u, RESPOSTAS);
+    expect(codigo(() => salvarTreinoMontado(db, u, { ...RESPOSTAS, minutos: 400 }))).toBe("TREINO_NAO_CABE");
+    const e = estadoDoCadastro(db, u, HOJE);
+    expect(e.treinos.filter((t) => e.fichas[t.id])).toHaveLength(3);
+  });
+
+  it("antes da etapa ou com respostas inválidas, não monta", () => {
+    expect(codigo(() => proporTreino(db, u, RESPOSTAS))).toBe("CADASTRO_INCOMPLETO");
+    ateTreinos();
+    expect(codigo(() => proporTreino(db, u, { ...RESPOSTAS, diasDisponiveis: "seg" }))).toBe("ENTRADA_INVALIDA");
+    expect(codigo(() => proporTreino(db, u, { ...RESPOSTAS, local: "praia" }))).toBe("ENTRADA_INVALIDA");
+  });
+});
+
+describe("objetivo (SPEC 3.2, decisão 47)", () => {
+  function ateMeta() {
+    salvarCorpo(db, u, CORPO, HOJE);
+    responderTriagem(db, u, SEM_RISCO, HOJE);
+  }
+
+  it("recomposição: sem peso-alvo nem data; o peso de referência é o peso de hoje e o déficit é zero", () => {
+    ateMeta();
+    const p = guardarRascunhoMeta(db, u, { objetivo: "recomposicao" }, HOJE);
+    expect(obterRascunhoMeta(db, u)).toEqual({ objetivo: "recomposicao", pesoAlvoKg: CORPO.pesoKg, modo: "manter" });
+    expect(p.deficit.D).toBe(0);
+    expect(p.cor).toBe("verde");
+    expect(p.destino).toMatchObject({ objetivo: "recomposicao", pesoAlvoKg: CORPO.pesoKg });
+    expect(p.destino.proteina.gramas).toBeCloseTo(2.0 * CORPO.pesoKg, 6);
+  });
+
+  it("emagrecer mostra o destino: IMC de hoje e do alvo, faixa saudável e proteína pelo peso-alvo", () => {
+    ateMeta();
+    const p = previaMeta(db, u, META_VERDE, HOJE);
+    expect(p.destino.imcAtual).toBeCloseTo(90 / 1.78 ** 2, 6);
+    expect(p.destino.imcAlvo).toBeCloseTo(80 / 1.78 ** 2, 6);
+    expect(p.destino.faixaSaudavel.maxKg).toBeCloseTo(25 * 1.78 ** 2, 6);
+    expect(p.destino.proteina.pesoBaseKg).toBe(80);
+  });
+
+  it("metas sem objetivo (de antes) contam como emagrecer", () => {
+    ateMeta();
+    guardarRascunhoMeta(db, u, { pesoAlvoKg: 80, modo: "data", dataAlvo: "2027-06-01" }, HOJE);
+    expect(obterRascunhoMeta(db, u)?.objetivo).toBe("emagrecer");
+  });
+
+  it("cadastro completo para definir o corpo: a meta salva guarda o objetivo e o plano tem déficit zero", () => {
+    ateMeta();
+    guardarRascunhoMeta(db, u, { objetivo: "manter" }, HOJE); // "manter" antigo vira definir o corpo (decisão 49)
+    salvarRotinaDoCadastro(db, u, "util", ROTINA_UTIL);
+    salvarRotinaDoCadastro(db, u, "folga", ROTINA_FOLGA);
+    salvarDiasDoCadastro(db, u, SEMANA);
+    concluirEtapa(db, u, "rotina", HOJE);
+    concluirEtapa(db, u, "treinos", HOJE);
+    salvarPlanoDoDia(db, u, "util", PLANO);
+    salvarPlanoDoDia(db, u, "folga", PLANO);
+    concluirEtapa(db, u, "alimentacao", HOJE);
+    salvarPreferenciasDoCadastro(db, u, { fuso: "America/Sao_Paulo" }, HOJE);
+    const r = concluirCadastro(db, u, HOJE);
+    expect(r?.previa.deficit.D).toBe(0);
+    expect(obterMetaAtiva(db, u)).toMatchObject({ objetivo: "recomposicao", modo: "manter", pesoAlvoKg: CORPO.pesoKg });
+  });
+
+  it("'não sei meu objetivo': sugere pelo IMC e pela cintura, e guarda a cintura", () => {
+    ateMeta();
+    // 90 kg e 1,78 m: IMC 28,4 (sobrepeso, OMS).
+    expect(sugerirObjetivoDoCadastro(db, u, { cinturaCm: 98 }, HOJE)).toMatchObject({
+      objetivo: "emagrecer", motivos: ["imc_sobrepeso", "cintura_risco"],
+    });
+    expect(previaMeta(db, u, { objetivo: "recomposicao" }, HOJE).destino.cinturaCm).toBe(98);
+    expect(codigo(() => sugerirObjetivoDoCadastro(db, u, { cinturaCm: -1 }, HOJE))).toBe("ENTRADA_INVALIDA");
+  });
+
+  it("objetivo desconhecido é recusado", () => {
+    ateMeta();
+    expect(codigo(() => previaMeta(db, u, { objetivo: "ganhar_massa" }, HOJE))).toBe("ENTRADA_INVALIDA");
+  });
+});
+
+describe("rotina por perguntas no cadastro (decisão 50)", () => {
+  const UTIL = { sonoHoras: 7.5, trabalho: "11582", trabalhoHoras: 9, deslocamento: "16010", deslocamentoMinutos: 40, tarefasMinutos: 30 };
+  const FOLGA = { sonoHoras: 9, tarefasMinutos: 90 };
+
+  function ateRotinaEtapa() {
+    salvarCorpo(db, u, CORPO, HOJE);
+    responderTriagem(db, u, SEM_RISCO, HOJE);
+    guardarRascunhoMeta(db, u, META_VERDE, HOJE);
+  }
+
+  it("monta os dois tipos de dia, salva os dias da semana, guarda as respostas e conclui a etapa", () => {
+    ateRotinaEtapa();
+    salvarRotinaPorPerguntas(db, u, { tipos: SEMANA, util: UTIL, folga: FOLGA }, HOJE);
+    const e = estadoDoCadastro(db, u, HOJE);
+    expect(e.etapa).toBe("treinos");
+    expect(e.rotina.util.find((b) => b.codigo === "11582")?.minutos).toBe(540);
+    expect(e.rotina.util.find((b) => b.codigo === "07030")?.minutos).toBe(450);
+    expect(e.rotina.folga.reduce((s, b) => s + b.minutos, 0)).toBe(1440);
+    expect(e.perguntasRotina.respostas?.util?.trabalho).toBe("11582");
+  });
+
+  it("erro num tipo de dia diz qual é e não salva nada", () => {
+    ateRotinaEtapa();
+    expect(codigo(() => salvarRotinaPorPerguntas(db, u, { tipos: SEMANA, util: { ...UTIL, trabalhoHoras: 20 }, folga: FOLGA }, HOJE))).toBe("ENTRADA_INVALIDA");
+    const e = estadoDoCadastro(db, u, HOJE);
+    expect(e.rotina.util).toEqual([]);
+    expect(e.etapa).toBe("rotina");
+  });
 });

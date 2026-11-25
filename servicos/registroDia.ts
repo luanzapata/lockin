@@ -4,24 +4,30 @@
  * Fechamento: um dia passado é fechado automaticamente (o fuso define quando o dia acaba, SPEC 3.7);
  * qualquer mudança num dia (hoje ou passado) refecha esse dia na hora, para o saldo ficar sempre certo.
  */
-import { CATALOGO, type Catalogo, PARAMETROS, type Parametros } from "../engine/config";
+import { CARDAPIO, CATALOGO, type Catalogo, PARAMETROS, type Parametros } from "../engine/config";
 import { type Data, diaDaSemana, somarDias, validarData } from "../engine/datas";
 import { type StatusDia, prazoDetalhamento, prazoExpirado } from "../engine/dia";
+import { deficitDoPeriodo, deficitFeito } from "../engine/resumo";
 import { ErroMotor } from "../engine/erros";
 import { buscarAtividade, faixaDeEsforco } from "../engine/gasto";
 import { projecaoChegada, ritmoReal } from "../engine/peso";
-import { type ItemRealizado, listarRefeicoes, obterPlanoAlimentar, registrarRefeicao, removerRefeicao } from "../db/alimentacao";
+import { progressoDaMeta, proteinaDiaria } from "../engine/objetivo";
+import { compararComAsOpcoes, macrosDaPorcao } from "../engine/alimentos";
+import {
+  type ItemRealizado, listarRefeicoes, marcarOpcaoComida, obterPlanoAlimentar, opcoesComidas, registrarRefeicao, removerRefeicao,
+} from "../db/alimentacao";
 import { type Banco, transacao } from "../db/conexao";
 import {
   type NovoAjuste, type OQueMudou, limparFechamentoDia, listarAjustesTreino, listarDias, obterDia, registrarAjusteTreino, removerAjusteTreino,
 } from "../db/dias";
-import { obterMetaAtiva } from "../db/metas";
+import { historicoDeMetas, obterMetaAtiva } from "../db/metas";
 import { listarPesos, registrarPeso } from "../db/pesos";
-import { obterDiasDaSemana, treinosDoDiaDaSemana } from "../db/rotina";
+import { fichasDosTreinos, obterDiasDaSemana, tipoDoDia, treinosDoDiaDaSemana } from "../db/rotina";
 import { obterPerfil } from "../db/usuarios";
 import { algoMudou, alteracaoDetalhada, deveriaPedirConfirmacao, fecharDia, type ResultadoFechamento, seguiOPlano } from "./diaADia";
 import { hojeNoFuso } from "./fluxoCadastro";
 import { planoDaSemana, tendenciaAte } from "./semana";
+import { reescalarOpcao } from "../engine/cardapio";
 import { type AlimentoTaco, porcaoTaco } from "./taco";
 
 function invalido(mensagem: string, detalhes: Record<string, unknown> = {}): never {
@@ -30,11 +36,14 @@ function invalido(mensagem: string, detalhes: Record<string, unknown> = {}): nev
 
 // ---------- Período de uso ----------
 
-/** Primeiro dia acompanhado: o dia em que a meta atual passou a valer (no fuso do usuário). */
+/**
+ * Primeiro dia acompanhado: o dia em que a primeira meta passou a valer (no fuso do usuário). Decisão 68: mudar a
+ * meta depois não zera o histórico; os dias já fechados guardam o saldo com o déficit que valia neles.
+ */
 export function inicioDoAcompanhamento(db: Banco, usuarioId: number): Data | null {
-  const meta = obterMetaAtiva(db, usuarioId);
-  if (!meta) return null;
-  return hojeNoFuso(obterPerfil(db, usuarioId).fuso, new Date(meta.criadaEm));
+  if (!obterMetaAtiva(db, usuarioId)) return null;
+  const primeira = historicoDeMetas(db, usuarioId)[0]!;
+  return hojeNoFuso(obterPerfil(db, usuarioId).fuso, new Date(primeira.criadaEm));
 }
 
 /** Só dias entre o início do acompanhamento e hoje podem ser registrados. */
@@ -113,7 +122,9 @@ function lerItem(it: Record<string, unknown>, estimativa: boolean, taco: Aliment
   if (it?.tacoId !== undefined && it.tacoId !== null) {
     if (!taco) throw new ErroMotor("CADASTRO_INCOMPLETO", "A tabela TACO não está instalada neste computador.", { item: "taco" });
     const { alimento, kcal } = porcaoTaco(taco, it.tacoId, it.quantidade);
-    return { alimento: alimento.nome, quantidade: it.quantidade as number, unidade: "g", kcal, origem: "base_nutricional" };
+    const proteinaG = alimento.proteinaG === null ? null : macrosDaPorcao(alimento, it.quantidade as number).proteinaG;
+    const nome = typeof it.apelido === "string" && it.apelido.trim() ? it.apelido.trim().slice(0, 60) : alimento.nome;
+    return { alimento: nome, quantidade: it.quantidade as number, unidade: "g", kcal, origem: "base_nutricional", tacoId: alimento.id, proteinaG };
   }
   const alimento = typeof it?.alimento === "string" ? it.alimento.trim() : "";
   if (!alimento) invalido("Informe o nome de cada alimento.");
@@ -231,9 +242,12 @@ export function detalhesDoDia(db: Banco, usuarioId: number, data: unknown, hoje:
     prazoDetalhamento: status === "pendente" ? prazoDetalhamento(d, P) : null,
     semDetalhes: status === "pendente" && prazoExpirado(d, hoje, P),
     fechamento: registrado?.fechadoEm && registrado.saldo !== null
-      ? { ingestao: registrado.ingestao, gastoReal: registrado.gastoReal, deficitPlanejado: registrado.deficitPlanejado, saldo: registrado.saldo }
+      ? { ingestao: registrado.ingestao, gastoReal: registrado.gastoReal, deficitPlanejado: registrado.deficitPlanejado, saldo: registrado.saldo,
+          deficitFeito: deficitFeito(registrado.saldo, registrado.deficitPlanejado!) }
       : null,
     plano: obterPlanoAlimentar(db, usuarioId, tipo),
+    // Medidas caseiras (decisões 51 e 80) para registrar "2 fatias de pizza" em vez de gramas.
+    medidas: CARDAPIO.medidas,
     treinosPlanejados: treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(d)).map((t) => ({ ...t, nome: nomeAtividade(t.codigo) })),
     refeicoes: listarRefeicoes(db, usuarioId, d),
     ajustes: listarAjustesTreino(db, usuarioId, d).map((a) => ("codigo" in a ? { ...a, nome: nomeAtividade(a.codigo) } : a)),
@@ -256,7 +270,185 @@ export type Aviso =
   | { tipo: "confirmar_ingestao"; data: Data }
   | { tipo: "presumidos_seguidos"; quantidade: number };
 
-export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO) {
+// ---------- Proteína do dia (decisão 57) ----------
+
+/**
+ * Quanto de proteína a pessoa comeu num dia e quanto falta para a meta do objetivo. Conta as opções do plano
+ * marcadas como comidas (refeições não substituídas) e as refeições registradas fora do plano. Alimentos
+ * digitados à mão não têm proteína conhecida e aparecem como "sem informação".
+ */
+export function proteinaDoDia(db: Banco, usuarioId: number, data: Data, hoje: Data, taco: AlimentoTaco[] | null, P: Parametros = PARAMETROS) {
+  validarData(data);
+  const meta = obterMetaAtiva(db, usuarioId);
+  if (!meta) throw new ErroMotor("CADASTRO_INCOMPLETO", "Conclua o cadastro primeiro.", { item: "meta" });
+  const tendencia = tendenciaAte(listarPesos(db, usuarioId, hoje), hoje, P);
+  const alvo = proteinaDiaria(
+    { objetivo: meta.modo === "manter" ? "recomposicao" : "emagrecer", pesoAtualKg: tendencia?.kg ?? meta.pesoAlvoKg, pesoAlvoKg: meta.pesoAlvoKg },
+    P,
+  );
+  const porId = new Map((taco ?? []).map((a) => [a.id, a]));
+  const proteinaItem = (i: { tacoId?: number | null; quantidade: number }) => {
+    const a = i.tacoId ? porId.get(i.tacoId) : undefined;
+    return a && a.proteinaG !== null && i.quantidade > 0 ? macrosDaPorcao(a, i.quantidade).proteinaG! : null;
+  };
+  const tipo = tipoDoDia(db, usuarioId, data) ?? "util";
+  const registradas = listarRefeicoes(db, usuarioId, data);
+  const substituidas = new Set(registradas.map((r) => r.substituiPlanoRefeicaoId).filter((x): x is number => x !== null));
+  const marcadas = opcoesComidas(db, usuarioId, data);
+  const refeicoes = obterPlanoAlimentar(db, usuarioId, tipo).map((r) => ({
+    id: r.id,
+    nome: r.nome,
+    substituida: substituidas.has(r.id),
+    marcada: marcadas.get(r.id) ?? null,
+    opcoes: r.opcoes.map((o) => {
+      const valores = o.itens.map((i) => proteinaItem(i));
+      return {
+        numero: o.numero,
+        nome: o.nome ?? (r.opcoes.length > 1 ? `Opção ${o.numero}` : "Como no plano"),
+        kcal: o.kcal,
+        proteinaG: valores.some((v) => v === null) && valores.every((v) => v === null) ? null : valores.reduce<number>((s, v) => s + (v ?? 0), 0),
+        itens: o.itens.map((i) => ({ alimento: i.alimento, tacoId: i.tacoId ?? null, quantidade: i.quantidade, unidade: i.unidade, kcal: i.kcal })),
+      };
+    }),
+  }));
+  const fora = registradas.map((r) => ({
+    nome: r.nome,
+    substituiPlanoRefeicaoId: r.substituiPlanoRefeicaoId,
+    kcal: r.kcal,
+    itens: r.itens.map((i) => ({ alimento: i.alimento, tacoId: i.tacoId ?? null, quantidade: i.quantidade ?? null, kcal: i.kcal, proteinaG: i.proteinaG ?? null })),
+    proteinaG: r.itens.reduce((s, i) => s + (i.proteinaG ?? 0), 0),
+    semInformacao: r.itens.filter((i) => i.proteinaG === null || i.proteinaG === undefined).length,
+  }));
+  const doPlano = refeicoes
+    .filter((r) => !r.substituida && r.marcada !== null)
+    .reduce((s, r) => s + (r.opcoes.find((o) => o.numero === r.marcada)?.proteinaG ?? 0), 0);
+  const consumidaG = doPlano + fora.reduce((s, r) => s + r.proteinaG, 0);
+  // Decisão 64: as calorias do que foi marcado e registrado até agora, para acompanhar o dia ao lado da meta.
+  const kcalMarcada =
+    refeicoes.filter((r) => !r.substituida && r.marcada !== null).reduce((s, r) => s + (r.opcoes.find((o) => o.numero === r.marcada)?.kcal ?? 0), 0) +
+    registradas.reduce((s, r) => s + r.kcal, 0);
+  // Decisão 74: o resto do dia se ajusta ao que já foi comido. O que falta para a meta de calorias e de proteína
+  // é dividido entre as refeições ainda não comidas, na proporção do plano, e as porções delas são reajustadas
+  // só para hoje (o cardápio salvo não muda). Fica igual ao plano quando a diferença está dentro da tolerância.
+  const metaKcal = planoDaSemana(db, usuarioId, data, P).metaCalorica;
+  const faltam = refeicoes.filter((r) => !r.substituida && r.marcada === null);
+  const comida = refeicoes.length - faltam.length + fora.filter((f) => f.substituiPlanoRefeicaoId === null).length > 0;
+  const planoQueFalta = faltam.reduce((s, r) => s + Math.max(...r.opcoes.map((o) => o.kcal)), 0);
+  const restoKcal = metaKcal - kcalMarcada;
+  const restoProteina = Math.max(alvo.gramas - consumidaG, 0);
+  let restoDoDia: { metaKcal: number; restoKcal: number; ajustado: boolean; metaAlcancada: boolean } = {
+    metaKcal, restoKcal, ajustado: false, metaAlcancada: comida && restoKcal <= 0,
+  };
+  const ajustes = new Map<number, { alvoKcal: number; planoKcal: number; opcoes: { numero: number; kcal: number; proteinaG: number | null; itens: { tacoId: number | null; alimento: string; quantidade: number; kcal: number }[] }[] }>();
+  if (comida && taco && faltam.length > 0 && planoQueFalta > 0 && restoKcal > 0 && Math.abs(restoKcal - planoQueFalta) / planoQueFalta > P.toleranciaPorcaoAbaixo) {
+    const kcalMap = new Map(taco.map((a) => [a.id, a.kcal]));
+    const macros = new Map(taco.map((a) => [a.id, { proteinaG: a.proteinaG, carboidratoG: a.carboidratoG, lipidiosG: a.lipidiosG }]));
+    for (const r of faltam) {
+      const planoR = Math.max(...r.opcoes.map((o) => o.kcal));
+      const alvoR = (restoKcal * planoR) / planoQueFalta;
+      const protR = (restoProteina * planoR) / planoQueFalta;
+      const opcoesR = obterPlanoAlimentar(db, usuarioId, tipo).find((x) => x.id === r.id)!.opcoes.map((o) => {
+        const nova = reescalarOpcao(
+          o.itens.map((i) => ({ alimento: i.alimento, quantidade: i.quantidade, kcal: i.kcal, tacoId: i.tacoId ?? null })),
+          alvoR, alvoR * (1 - P.toleranciaPorcaoAbaixo), kcalMap, P, CARDAPIO, macros, protR,
+        );
+        const porId = new Map((nova?.itens ?? []).map((i) => [i.tacoId, i]));
+        const itens = o.itens.map((i) => {
+          const n = i.tacoId ? porId.get(i.tacoId) : undefined;
+          return { tacoId: i.tacoId ?? null, alimento: i.alimento, quantidade: n ? n.gramas : i.quantidade, kcal: n ? n.kcal : i.kcal };
+        });
+        const prot = itens.reduce((s, i) => s + (proteinaItem({ tacoId: i.tacoId, quantidade: i.quantidade }) ?? 0), 0);
+        return { numero: o.numero, kcal: itens.reduce((s, i) => s + i.kcal, 0), proteinaG: prot, itens };
+      });
+      ajustes.set(r.id, { alvoKcal: alvoR, planoKcal: planoR, opcoes: opcoesR });
+    }
+    restoDoDia = { ...restoDoDia, ajustado: true };
+  }
+  const refeicoesComAjuste = refeicoes.map((r) => ({ ...r, ajuste: ajustes.get(r.id) ?? null }));
+  // Decisão 77: a refeição registrada no lugar de uma do plano é comparada com as opções dela.
+  const foraComparada = fora.map((f) => {
+    const r = f.substituiPlanoRefeicaoId === null ? null : refeicoes.find((x) => x.id === f.substituiPlanoRefeicaoId);
+    return { ...f, comparacao: r ? compararComAsOpcoes({ kcal: f.kcal, proteinaG: f.proteinaG }, r.opcoes, P.avisoRefeicaoForaDoPlanoFracao) : null };
+  });
+  return {
+    data, metaG: alvo.gramas, gPorKg: alvo.gPorKg, consumidaG, faltaG: Math.max(alvo.gramas - consumidaG, 0), kcalMarcada,
+    refeicoes: refeicoesComAjuste, fora: foraComparada, restoDoDia,
+  };
+}
+
+/**
+ * Ajusta uma refeição do plano no próprio dia (decisão 63): "comi 3 ovos em vez de 1". A refeição passa a ser
+ * registrada com o que foi comido de verdade (substitui a do plano) e o dia é refechado, então as calorias e a
+ * proteína do dia contam o real. As outras exceções do dia (refeições e treinos) continuam como estavam.
+ * Com `itens` null, a refeição volta a ser a do plano.
+ */
+export function ajustarRefeicaoDoDia(
+  db: Banco, usuarioId: number, data: unknown, refeicaoId: unknown, itens: unknown, hoje: Data,
+  taco: AlimentoTaco[] | null, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO,
+) {
+  const d = exigirDiaValido(db, usuarioId, data, hoje);
+  const tipo = tipoDoDia(db, usuarioId, d) ?? "util";
+  const refeicao = obterPlanoAlimentar(db, usuarioId, tipo).find((x) => x.id === refeicaoId);
+  if (!refeicao) invalido("Essa refeição não está no plano desse dia.", { refeicaoId });
+  if (itens !== null && (!Array.isArray(itens) || itens.length === 0)) invalido("Informe o que você comeu.");
+  // Reconstrói as exceções atuais do dia, trocando só a desta refeição.
+  const registro = obterDia(db, usuarioId, d);
+  const atuais = listarRefeicoes(db, usuarioId, d)
+    .filter((x) => x.substituiPlanoRefeicaoId !== refeicao!.id)
+    .map((x) => ({
+      nome: x.nome,
+      substituiPlanoRefeicaoId: x.substituiPlanoRefeicaoId,
+      itens: x.itens.map((i) =>
+        i.tacoId && i.quantidade
+          ? { tacoId: i.tacoId, quantidade: i.quantidade, apelido: i.alimento }
+          : { alimento: i.alimento, quantidade: i.quantidade, unidade: i.unidade, kcal: i.kcal, estimativa: i.origem === "estimativa" },
+      ),
+    }));
+  const refeicoes = itens === null ? atuais : [...atuais, { nome: refeicao!.nome, substituiPlanoRefeicaoId: refeicao!.id, itens }];
+  const ajustes = listarAjustesTreino(db, usuarioId, d).map((a) => ({ ...a }));
+  const fechamento = salvarDetalhesDoDia(db, usuarioId, d, { refeicoes, ajustes, estimativa: registro?.estimativa ?? false }, hoje, taco, P, C);
+  return { fechamento, proteina: proteinaDoDia(db, usuarioId, d, hoje, taco, P) };
+}
+
+/**
+ * Prévia do editor do lápis (decisão 77): calorias e proteína do que a pessoa está montando para uma refeição do
+ * plano e a comparação com as opções dela. Não grava nada.
+ */
+export function previaRefeicaoDoDia(
+  db: Banco, usuarioId: number, data: unknown, refeicaoId: unknown, itens: unknown, hoje: Data,
+  taco: AlimentoTaco[] | null, P: Parametros = PARAMETROS,
+) {
+  const d = typeof data === "string" ? validarData(data) : hoje;
+  if (!taco) invalido("A tabela TACO não está instalada.");
+  if (!Array.isArray(itens)) invalido("Itens inválidos.");
+  const pr = proteinaDoDia(db, usuarioId, d, hoje, taco, P);
+  const refeicao = pr.refeicoes.find((r) => r.id === refeicaoId);
+  if (!refeicao) invalido("Essa refeição não está no plano desse dia.", { refeicaoId });
+  let kcal = 0;
+  let proteinaG = 0;
+  for (const i of itens as { tacoId?: unknown; quantidade?: unknown }[]) {
+    if (typeof i?.quantidade !== "number" || !(i.quantidade > 0)) continue;
+    const { alimento, kcal: k } = porcaoTaco(taco!, i.tacoId, i.quantidade);
+    kcal += k;
+    proteinaG += alimento.proteinaG === null ? 0 : macrosDaPorcao(alimento, i.quantidade).proteinaG!;
+  }
+  return { kcal, proteinaG, comparacao: compararComAsOpcoes({ kcal, proteinaG }, refeicao!.opcoes, P.avisoRefeicaoForaDoPlanoFracao) };
+}
+
+/** "Comi esta opção" (ou desmarca, com `opcao` null). Só serve para acompanhar a proteína. */
+export function marcarComida(db: Banco, usuarioId: number, data: unknown, refeicaoId: unknown, opcao: unknown, hoje: Data, taco: AlimentoTaco[] | null) {
+  const d = typeof data === "string" ? validarData(data) : hoje;
+  if (d > hoje) invalido("Não dá para marcar um dia que ainda não chegou.");
+  const tipo = tipoDoDia(db, usuarioId, d) ?? "util";
+  const refeicao = obterPlanoAlimentar(db, usuarioId, tipo).find((r) => r.id === refeicaoId);
+  if (!refeicao) invalido("Essa refeição não está no plano desse dia.", { refeicaoId });
+  if (opcao !== null && !refeicao!.opcoes.some((o) => o.numero === opcao)) invalido("Opção inválida.", { opcao });
+  marcarOpcaoComida(db, usuarioId, d, refeicao!.id, opcao as number | null);
+  return proteinaDoDia(db, usuarioId, d, hoje, taco);
+}
+
+export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO, taco: AlimentoTaco[] | null = null) {
+  const fichas = fichasDosTreinos(db, usuarioId);
   const meta = obterMetaAtiva(db, usuarioId);
   if (!meta) throw new ErroMotor("CADASTRO_INCOMPLETO", "Conclua o cadastro primeiro.", { item: "meta" });
   const inicio = inicioDoAcompanhamento(db, usuarioId)!;
@@ -267,20 +459,33 @@ export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros =
   const tendencia = tendenciaAte(pesos, hoje, P);
   const ritmo = ritmoReal(pesos, hoje, P);
   const projecao = projecaoChegada({ pesoTendencia: tendencia?.kg ?? null, pesoAlvo: meta.pesoAlvoKg, ritmo, hoje });
+  // Progresso até o peso-alvo desde o início do acompanhamento (decisão 53); só para emagrecer.
+  const pesoInicial = tendenciaAte(pesos, inicio, P) ?? pesos[0] ?? null;
+  const progresso =
+    meta.modo !== "manter" && pesoInicial && tendencia
+      ? progressoDaMeta({ pesoInicialKg: pesoInicial.kg, pesoAtualKg: tendencia.kg, pesoAlvoKg: meta.pesoAlvoKg })
+      : null;
 
   // Últimos 7 dias (dentro do acompanhamento), do mais recente para o mais antigo.
   const de = [somarDias(hoje, -6), inicio].sort().at(-1)!;
   const registrados = new Map(listarDias(db, usuarioId, de, hoje).map((d) => [d.data, d]));
-  const dias: { data: Data; status: StatusDia; saldo: number | null; semDetalhes: boolean }[] = [];
+  const dias: { data: Data; status: StatusDia; saldo: number | null; deficitFeito: number | null; semDetalhes: boolean }[] = [];
   for (let d = hoje; d >= de; d = somarDias(d, -1)) {
     const r = registrados.get(d);
     const status = r?.status ?? "presumido";
-    dias.push({ data: d, status, saldo: r?.fechadoEm ? r.saldo : null, semDetalhes: status === "pendente" && prazoExpirado(d, hoje, P) });
+    const fechado = Boolean(r?.fechadoEm) && r!.saldo !== null && r!.deficitPlanejado !== null;
+    dias.push({
+      data: d, status, saldo: r?.fechadoEm ? r.saldo : null,
+      deficitFeito: fechado ? deficitFeito(r!.saldo!, r!.deficitPlanejado!) : null,
+      semDetalhes: status === "pendente" && prazoExpirado(d, hoje, P),
+    });
   }
 
   // Saldo da semana atual (segunda até hoje), só dias fechados e contabilizados.
-  const saldoSemana = listarDias(db, usuarioId, [semana.segunda, inicio].sort().at(-1)!, hoje)
-    .reduce((s, d) => s + (d.fechadoEm && d.saldo !== null ? d.saldo : 0), 0);
+  const diasDaSemana = listarDias(db, usuarioId, [semana.segunda, inicio].sort().at(-1)!, hoje).filter((d) => d.fechadoEm);
+  const saldoSemana = diasDaSemana.reduce((s, d) => s + (d.saldo !== null ? d.saldo : 0), 0);
+  // Decisão 79: o déficit feito na semana e o planejado, para mostrar "déficit de X kcal" ou "superávit".
+  const deficitSemana = deficitDoPeriodo(diasDaSemana);
 
   const avisos: Aviso[] = [];
   for (const d of listarDias(db, usuarioId, inicio, hoje)) {
@@ -298,6 +503,7 @@ export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros =
   return {
     hoje,
     meta: {
+      objetivo: meta.objetivo,
       pesoAlvoKg: meta.pesoAlvoKg,
       modo: meta.modo,
       dataAlvo: semana.deficit.dataAlvo,
@@ -310,16 +516,35 @@ export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros =
     peso: { tendencia, ultimoRegistro: pesos.at(-1) ?? null, registradoHoje: pesos.at(-1)?.data === hoje },
     ritmoReal: ritmo,
     projecao,
+    progresso,
+    proteina: proteinaDoDia(db, usuarioId, hoje, hoje, taco, P),
     hojeDia: {
       tipo: tipoHoje,
       status: (hojeReg?.status ?? "presumido") as StatusDia,
       oQueMudou: hojeReg?.oQueMudou ?? null,
       planoKcal: obterPlanoAlimentar(db, usuarioId, tipoHoje).reduce((s, r) => s + r.kcal, 0),
-      treinos: treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(hoje)).map((t) => ({ nome: nomeAtividade(t.codigo), minutos: t.minutos })),
-      fechamento: hojeReg?.fechadoEm && hojeReg.saldo !== null ? { ingestao: hojeReg.ingestao, gastoReal: hojeReg.gastoReal, saldo: hojeReg.saldo } : null,
+      // Decisão 66: o cardápio se afastou da meta de hoje (a meta muda com o peso e os treinos)?
+      cardapioForaDaMeta:
+        Math.abs(obterPlanoAlimentar(db, usuarioId, tipoHoje).reduce((s, r) => s + r.kcal, 0) - semana.metaCalorica) / semana.metaCalorica >
+        P.toleranciaPorcaoAbaixo,
+      // Decisão 60: o painel mostra o treino de hoje com a ficha (quando montada pelo app).
+      treinos: treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(hoje)).map((t) => ({
+        nome: t.aproximado && t.atividadeReal ? t.atividadeReal : nomeAtividade(t.codigo),
+        titulo: t.grupoMuscular,
+        minutos: t.minutos,
+        exercicios: fichas[t.id] ?? [],
+      })),
+      fechamento: hojeReg?.fechadoEm && hojeReg.saldo !== null
+        ? { ingestao: hojeReg.ingestao, gastoReal: hojeReg.gastoReal, saldo: hojeReg.saldo, deficitFeito: deficitFeito(hojeReg.saldo, hojeReg.deficitPlanejado!) }
+        : null,
     },
     saldoSemana,
+    deficitSemana,
     dias,
     avisos,
+    // Pesos dos últimos 30 dias, para o mini gráfico do painel (decisão 60).
+    pesosRecentes: pesos.filter((x) => x.data >= somarDias(hoje, -30)),
+    // Medidas caseiras (IBGE), para a tela mostrar "3 unidades" ao ajustar uma refeição (decisões 51 e 63).
+    medidas: CARDAPIO.medidas,
   };
 }

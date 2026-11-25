@@ -9,7 +9,7 @@ import { ErroMotor } from "../engine/erros";
 import { type Treino, gastoDoDia } from "../engine/gasto";
 import { gastoTotal } from "../engine/metaCalorica";
 import { pesoTendencia, projecaoChegada, ritmoReal } from "../engine/peso";
-import { aderencia, impactoEmDias, metaSemanalBatida } from "../engine/resumo";
+import { aderencia, deficitDoPeriodo, deficitFeito, impactoEmDias, metaSemanalBatida } from "../engine/resumo";
 import type { Banco } from "../db/conexao";
 import { listarAjustesTreino, listarDias, listarEscolhas, obterDia } from "../db/dias";
 import { obterMetaAtiva } from "../db/metas";
@@ -37,6 +37,8 @@ interface DiaDoPeriodo {
   gastoReal: number | null;
   deficitPlanejado: number | null;
   saldo: number | null;
+  /** Decisão 79: déficit feito (negativo = superávit). */
+  deficitFeito: number | null;
 }
 
 /** Dias do período dentro do acompanhamento. Hoje só entra se já tiver algum registro. */
@@ -56,6 +58,7 @@ function diasDoPeriodo(db: Banco, usuarioId: number, de: Data, ate: Data, hoje: 
       data: d, status, semDetalhes: status === "pendente" && prazoExpirado(d, hoje, P),
       ingestao: fechado ? r!.ingestao : null, gastoReal: fechado ? r!.gastoReal : null,
       deficitPlanejado: fechado ? r!.deficitPlanejado : null, saldo: fechado ? r!.saldo : null,
+      deficitFeito: fechado ? deficitFeito(r!.saldo!, r!.deficitPlanejado!) : null,
     });
   }
   return dias;
@@ -96,6 +99,7 @@ export function resumoDiario(db: Banco, usuarioId: number, data: unknown, hoje: 
       deficitRealizado: total - r!.ingestao!,
       deficitPlanejado: r!.deficitPlanejado!,
       saldo: r!.saldo!,
+      deficitFeito: deficitFeito(r!.saldo!, r!.deficitPlanejado!),
       impactoDias: impactoEmDias(r!.saldo!, r!.deficitPlanejado!),
     };
   }
@@ -163,6 +167,7 @@ export function resumoSemanal(db: Banco, usuarioId: number, data: unknown, hoje:
     dias,
     treinos: { ...t, efeitoLiquido: t.kcalReal - t.kcalPrevista },
     saldo,
+    deficitDoPeriodo: deficitDoPeriodo(contabilizados),
     metaBatida: metaSemanalBatida(contabilizados.map((d) => d.saldo!)),
     impactoDias: impactoEmDias(saldo, plano.deficit.D),
     aderencia: aderencia(dias),
@@ -218,6 +223,7 @@ export function resumoMensal(db: Banco, usuarioId: number, mes: unknown, hoje: D
     projecao: projecaoChegada({ pesoTendencia: tendenciaFinal, pesoAlvo: meta.pesoAlvoKg, ritmo, hoje: referencia }),
     aderencia: aderencia(dias),
     saldo,
+    deficitDoPeriodo: deficitDoPeriodo(contabilizados),
     impactoDias: D !== null ? impactoEmDias(saldo, D) : null,
     escolhas: listarEscolhas(db, usuarioId, de, ate),
   };

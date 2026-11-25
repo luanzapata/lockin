@@ -5,7 +5,7 @@
 import { validarPesoAlvo } from "../engine/basal";
 import { CATALOGO, type Catalogo, PARAMETROS, type Parametros } from "../engine/config";
 import type { Data } from "../engine/datas";
-import { deficitModoData, deficitModoRitmo, type PlanoDeficit } from "../engine/deficit";
+import type { PlanoDeficit } from "../engine/deficit";
 import { ErroMotor } from "../engine/erros";
 import { type BlocoRotina, buscarAtividade, faixaDeEsforco, situacaoOrcamento } from "../engine/gasto";
 import { metaDaSemana } from "../engine/metaCalorica";
@@ -19,7 +19,7 @@ import {
   obterDiasDaSemana, registrarPedidoAtividade, salvarBlocosDoPerfil, salvarDiasDaSemana,
 } from "../db/rotina";
 import { obterPerfil } from "../db/usuarios";
-import { exigirCorpo, exigirTriagemLiberada, gastoDaSemana, tendenciaAte } from "./semana";
+import { exigirCorpo, exigirTriagemLiberada, gastoDaSemana, tendenciaAte, deficitDaMeta } from "./semana";
 
 function minutosSentado(blocos: BlocoRotina[], P: Parametros): number {
   return blocos.filter((b) => b.codigo === P.categoriaSubstituidaPorTreino).reduce((s, b) => s + b.minutos, 0);
@@ -103,10 +103,7 @@ export function previaDaMeta(db: Banco, usuarioId: number, def: DefinicaoMeta, h
   const pt = tendenciaAte(listarPesos(db, usuarioId, hoje), hoje, P);
   if (!pt) throw new ErroMotor("CADASTRO_INCOMPLETO", "Registre seu peso antes de definir a meta.", { item: "peso" });
 
-  const deficit =
-    def.modo === "data"
-      ? deficitModoData({ pesoTendencia: pt.kg, pesoAlvo: def.pesoAlvoKg, hoje, dataAlvo: def.dataAlvo }, P)
-      : deficitModoRitmo({ pesoTendencia: pt.kg, pesoAlvo: def.pesoAlvoKg, hoje, ritmo: def.ritmo }, P);
+  const deficit = deficitDaMeta(def, pt.kg, hoje, P);
 
   // Gasto médio previsto, se a rotina já estiver completa.
   let gMedio: number | null = null;

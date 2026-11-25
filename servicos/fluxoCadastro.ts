@@ -4,26 +4,36 @@
  * Cada etapa só é concluída quando o que ela exige está salvo. A meta fica como rascunho até a revisão
  * final, quando o semáforo completo (com rotina e treinos) decide se ela pode ser salva.
  */
-import { CARDAPIO, type Cardapio, CATALOGO, type Catalogo, PARAMETROS, type Parametros, type Sexo } from "../engine/config";
-import { type CardapioProposto, montarCardapio } from "../engine/cardapio";
+import {
+  CARDAPIO, type Cardapio, CATALOGO, type Catalogo, type ConfigTreino, PARAMETROS, type Parametros, type Sexo, TREINO,
+} from "../engine/config";
+import { type FichaProposta, modeloDeFicha, montarTreino } from "../engine/treino";
+import { type CardapioProposto, montarCardapio, reescalarOpcao } from "../engine/cardapio";
 import { type Data, idadeEmAnos, validarData } from "../engine/datas";
 import { ErroMotor } from "../engine/erros";
 import { type BlocoRotina, MINUTOS_DO_DIA, selecionarVariante } from "../engine/gasto";
 import { verificarPlanoAlimentar } from "../engine/metaCalorica";
 import { avaliarTriagem } from "../engine/triagem";
+import { type RespostasDia, rotinaDasRespostas } from "../engine/rotinaSimples";
+import { imc } from "../engine/basal";
+import { macrosDaPorcao } from "../engine/alimentos";
+import { faixaPesoSaudavel, type Objetivo, proteinaDiaria, sugerirObjetivo } from "../engine/objetivo";
 import {
-  type ItemAlimento, obterPlanoAlimentar, obterPreferenciaDieta, type RefeicaoParaSalvar, salvarPlanoAlimentar, salvarPreferenciaDieta,
+  type ItemAlimento, obterPlanoAlimentar, type RefeicaoPlano, obterPreferenciaDieta, type RefeicaoParaSalvar, salvarPlanoAlimentar, salvarPreferenciaDieta,
 } from "../db/alimentacao";
 import { type Banco, agoraIso, transacao } from "../db/conexao";
-import { type DefinicaoMeta, obterMetaAtiva } from "../db/metas";
+import { comObjetivo, type DefinicaoMeta, historicoDeMetas, listarCinturas, obterMetaAtiva, registrarCintura } from "../db/metas";
 import { listarPesos, registrarPeso } from "../db/pesos";
-import { type TipoDia, desativarTreinoPlanejado, listarTreinosPlanejados, obterBlocosDoPerfil, obterDiasDaSemana } from "../db/rotina";
+import {
+  type TipoDia, desativarTreinoPlanejado, fichasDosTreinos, listarTreinosPlanejados, obterBlocosDoPerfil, obterDiasDaSemana,
+  obterPreferenciaTreino, salvarFicha, salvarPreferenciaTreino,
+} from "../db/rotina";
 import {
   ETAPAS_CADASTRO, type EtapaCadastro, obterPerfil, salvarDadosCorpo, salvarEtapaCadastro, salvarPreferencias, salvarTriagem,
 } from "../db/usuarios";
 import { adicionarTreino, definirMeta, previaDaMeta, type PreviaMeta, salvarRotina, salvarTiposDaSemana } from "./cadastro";
 import { type AlimentoTaco, porcaoTaco } from "./taco";
-import { exigirCorpo, exigirTriagemLiberada, gastoDaSemana, tendenciaAte } from "./semana";
+import { exigirCorpo, exigirTriagemLiberada, gastoDaSemana, tendenciaAte, planoDaSemana } from "./semana";
 
 // ---------- Datas e validação de entrada ----------
 
@@ -115,7 +125,9 @@ export function concluirEtapa(db: Banco, usuarioId: number, etapa: EtapaCadastro
     case "concluido":
       throw new ErroMotor("ENTRADA_INVALIDA", "A revisão é concluída ao salvar a meta.", { etapa });
   }
-  const proxima = ETAPAS_CADASTRO[indice(etapa) + 1]!;
+  let proxima = ETAPAS_CADASTRO[indice(etapa) + 1]!;
+  // Decisão 52: a etapa de preferências saiu da tela; vale o padrão do Brasil (horário de Brasília e kg).
+  if (proxima === "preferencias") proxima = "revisao";
   avancarPara(db, usuarioId, proxima);
   return proxima;
 }
@@ -173,37 +185,93 @@ export function responderTriagem(db: Banco, usuarioId: number, e: EntradaTriagem
 
 // ---------- Etapa 3: meta (prévia e rascunho; decisões 25 e 32) ----------
 
-function lerDefinicaoMeta(d: unknown): DefinicaoMeta {
+/** Peso tendência de hoje: é o peso de referência dos objetivos de manter o peso (decisão 47). */
+function pesoDeReferencia(db: Banco, usuarioId: number, hoje: Data, P: Parametros): number {
+  const pt = tendenciaAte(listarPesos(db, usuarioId, hoje), hoje, P);
+  if (!pt) throw new ErroMotor("CADASTRO_INCOMPLETO", "Registre seu peso antes de definir a meta.", { item: "peso" });
+  return Math.round(pt.kg * 10) / 10;
+}
+
+function lerDefinicaoMeta(db: Banco, usuarioId: number, d: unknown, hoje: Data, P: Parametros): DefinicaoMeta {
   const e = (d ?? {}) as Record<string, unknown>;
+  const objetivo = e.objetivo ?? "emagrecer";
+  // "manter" foi unido a "definir o corpo" (decisão 49).
+  if (objetivo === "recomposicao" || objetivo === "manter") {
+    return { objetivo: "recomposicao", pesoAlvoKg: pesoDeReferencia(db, usuarioId, hoje, P), modo: "manter" };
+  }
+  if (objetivo !== "emagrecer") invalido("Escolha o seu objetivo.", { campo: "objetivo" });
   const pesoAlvoKg = numeroPositivo(e.pesoAlvoKg, "o peso-alvo em kg");
-  if (e.modo === "data") return { pesoAlvoKg, modo: "data", dataAlvo: validarData(texto(e.dataAlvo, "a data-alvo")) };
+  if (e.modo === "data") return { objetivo, pesoAlvoKg, modo: "data", dataAlvo: validarData(texto(e.dataAlvo, "a data-alvo")) };
   if (e.modo === "ritmo") {
     const r = (e.ritmo ?? {}) as Record<string, unknown>;
     if (r.unidade !== "kg" && r.unidade !== "percentual") invalido("Escolha o ritmo em kg ou em % por semana.", { campo: "ritmo" });
-    return { pesoAlvoKg, modo: "ritmo", ritmo: { unidade: r.unidade, valor: numeroPositivo(r.valor, "o ritmo semanal") } };
+    return { objetivo, pesoAlvoKg, modo: "ritmo", ritmo: { unidade: r.unidade, valor: numeroPositivo(r.valor, "o ritmo semanal") } };
   }
   invalido("Escolha definir a meta por data ou por ritmo.", { campo: "modo" });
 }
 
-export function previaMeta(db: Banco, usuarioId: number, def: unknown, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO): PreviaMeta {
+/** Onde a pessoa quer chegar, para a tela mostrar o destino (decisão 47). */
+export interface DestinoObjetivo {
+  objetivo: Objetivo;
+  pesoAtualKg: number;
+  pesoAlvoKg: number;
+  imcAtual: number;
+  imcAlvo: number;
+  faixaSaudavel: { minKg: number; maxKg: number };
+  proteina: { gramas: number; gPorKg: number; pesoBaseKg: number };
+  cinturaCm: number | null;
+}
+
+export type PreviaObjetivo = PreviaMeta & { destino: DestinoObjetivo };
+
+function destinoDaMeta(db: Banco, usuarioId: number, def: DefinicaoMeta, hoje: Data, P: Parametros): DestinoObjetivo {
+  const corpo = exigirCorpo(obterPerfil(db, usuarioId));
+  const pesoAtualKg = tendenciaAte(listarPesos(db, usuarioId, hoje), hoje, P)!.kg;
+  const cinturas = listarCinturas(db, usuarioId);
+  return {
+    objetivo: def.objetivo,
+    pesoAtualKg,
+    pesoAlvoKg: def.pesoAlvoKg,
+    imcAtual: imc(pesoAtualKg, corpo.alturaCm),
+    imcAlvo: imc(def.pesoAlvoKg, corpo.alturaCm),
+    faixaSaudavel: faixaPesoSaudavel(corpo.alturaCm, P),
+    proteina: proteinaDiaria({ objetivo: def.objetivo, pesoAtualKg, pesoAlvoKg: def.pesoAlvoKg }, P),
+    cinturaCm: cinturas.at(-1)?.cm ?? null,
+  };
+}
+
+export function previaMeta(db: Banco, usuarioId: number, def: unknown, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO): PreviaObjetivo {
   exigirEtapaLiberada(db, usuarioId, "meta");
-  return previaDaMeta(db, usuarioId, lerDefinicaoMeta(def), hoje, P, C);
+  const definicao = lerDefinicaoMeta(db, usuarioId, def, hoje, P);
+  return { ...previaDaMeta(db, usuarioId, definicao, hoje, P, C), destino: destinoDaMeta(db, usuarioId, definicao, hoje, P) };
 }
 
 export function obterRascunhoMeta(db: Banco, usuarioId: number): DefinicaoMeta | null {
   const l = db.prepare("SELECT definicao_json FROM rascunho_meta WHERE usuario_id = ?").get(usuarioId) as { definicao_json: string } | undefined;
-  return l ? (JSON.parse(l.definicao_json) as DefinicaoMeta) : null;
+  return l ? comObjetivo(JSON.parse(l.definicao_json)) : null;
 }
 
-/** Guarda a meta escolhida até a revisão. Meta vermelha não é aceita nem como rascunho (princípio 6). */
-export function guardarRascunhoMeta(db: Banco, usuarioId: number, def: unknown, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO): PreviaMeta {
-  const definicao = lerDefinicaoMeta(def);
+/**
+ * "Não sei qual é o meu objetivo" (decisões 47 e 49): sugestão pelo IMC e pela cintura (opcional, fica guardada).
+ * A pessoa escolhe depois.
+ */
+export function sugerirObjetivoDoCadastro(db: Banco, usuarioId: number, e: Record<string, unknown>, hoje: Data, P: Parametros = PARAMETROS) {
+  exigirEtapaLiberada(db, usuarioId, "meta");
+  const corpo = exigirCorpo(obterPerfil(db, usuarioId));
+  const cinturaCm = e.cinturaCm === null || e.cinturaCm === undefined || e.cinturaCm === "" ? null : numeroPositivo(e.cinturaCm, "a cintura em cm");
+  if (cinturaCm !== null) registrarCintura(db, usuarioId, hoje, cinturaCm);
+  return sugerirObjetivo({ pesoKg: pesoDeReferencia(db, usuarioId, hoje, P), alturaCm: corpo.alturaCm, sexo: corpo.sexo, cinturaCm }, P);
+}
+
+/**
+ * Guarda a meta escolhida até a revisão. Decisão 54: nesta etapa não há veredito; se a meta é segura depende
+ * também do gasto com rotina e treinos, então o semáforo completo aparece na alimentação e na revisão, e meta
+ * vermelha continua sem ser salva (princípio 6: `concluirCadastro` recusa). Peso-alvo com IMC baixo segue bloqueado.
+ */
+export function guardarRascunhoMeta(db: Banco, usuarioId: number, def: unknown, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO): PreviaObjetivo {
+  exigirEtapaLiberada(db, usuarioId, "meta");
+  const definicao = lerDefinicaoMeta(db, usuarioId, def, hoje, P);
   const previa = previaMeta(db, usuarioId, definicao, hoje, P, C);
-  if (previa.cor === "vermelho") {
-    throw new ErroMotor("META_INSEGURA", "Esta meta está no vermelho. Escolha uma data mais distante ou um ritmo menor.", {
-      motivos: previa.motivos, sugestao: previa.sugestao,
-    });
-  }
   db.prepare(
     `INSERT INTO rascunho_meta (usuario_id, definicao_json, atualizado_em) VALUES (?, ?, ?)
      ON CONFLICT (usuario_id) DO UPDATE SET definicao_json = excluded.definicao_json, atualizado_em = excluded.atualizado_em`,
@@ -223,6 +291,61 @@ export function salvarRotinaDoCadastro(db: Banco, usuarioId: number, tipo: unkno
     return { codigo: texto(b.codigo, "a atividade da rotina"), minutos };
   });
   salvarRotina(db, usuarioId, tipoDia(tipo), lista.filter((b) => b.minutos > 0), P, C);
+}
+
+// ---------- Etapa 4 por perguntas (decisão 50) ----------
+
+function lerRespostasDia(v: unknown, tipo: TipoDia): RespostasDia {
+  const e = (v ?? {}) as Record<string, unknown>;
+  const num = (x: unknown) => (typeof x === "number" ? x : x === null || x === undefined || x === "" ? 0 : Number.NaN);
+  const codigo = (x: unknown) => (typeof x === "string" && x ? x : null);
+  return {
+    sonoHoras: num(e.sonoHoras),
+    trabalho: tipo === "util" ? codigo(e.trabalho) : null,
+    trabalhoHoras: tipo === "util" ? num(e.trabalhoHoras) : 0,
+    deslocamento: tipo === "util" ? codigo(e.deslocamento) : null,
+    deslocamentoMinutos: tipo === "util" ? num(e.deslocamentoMinutos) : 0,
+    tarefasMinutos: num(e.tarefasMinutos),
+  };
+}
+
+/**
+ * Salva a rotina a partir das perguntas: os tipos dos 7 dias e, para cada tipo usado, as respostas do dia.
+ * O orçamento de 24 h é montado pelo motor (`rotinaDasRespostas`) e passa pelas mesmas conferências.
+ */
+export function salvarRotinaPorPerguntas(
+  db: Banco, usuarioId: number, e: Record<string, unknown>, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO,
+): void {
+  exigirEtapaLiberada(db, usuarioId, "rotina");
+  const tipos = e.tipos;
+  if (!Array.isArray(tipos) || tipos.length !== 7) invalido("Escolha o tipo dos 7 dias da semana.");
+  const usados = [...new Set((tipos as unknown[]).map(tipoDia))];
+  const respostas: Partial<Record<TipoDia, RespostasDia>> = {};
+  transacao(db, () => {
+    for (const t of usados) {
+      const r = lerRespostasDia(e[t], t);
+      let blocos;
+      try {
+        blocos = rotinaDasRespostas(r, C, P);
+      } catch (erro) {
+        if (erro instanceof ErroMotor) throw new ErroMotor(erro.codigo, `${t === "util" ? "Dia de trabalho" : "Dia de folga"}: ${erro.message}`, erro.detalhes);
+        throw erro;
+      }
+      salvarRotina(db, usuarioId, t, blocos, P, C);
+      respostas[t] = r;
+    }
+    salvarTiposDaSemana(db, usuarioId, (tipos as unknown[]).map(tipoDia), P);
+    db.prepare(
+      `INSERT INTO preferencia_rotina (usuario_id, respostas_json, atualizado_em) VALUES (?, ?, ?)
+       ON CONFLICT (usuario_id) DO UPDATE SET respostas_json = excluded.respostas_json, atualizado_em = excluded.atualizado_em`,
+    ).run(usuarioId, JSON.stringify(respostas), agoraIso());
+    concluirEtapa(db, usuarioId, "rotina", hoje, P, C);
+  });
+}
+
+function respostasDaRotina(db: Banco, usuarioId: number): Partial<Record<TipoDia, RespostasDia>> | null {
+  const l = db.prepare("SELECT respostas_json FROM preferencia_rotina WHERE usuario_id = ?").get(usuarioId) as { respostas_json: string } | undefined;
+  return l ? JSON.parse(l.respostas_json) : null;
 }
 
 /** `tipos[0]` = segunda ... `tipos[6]` = domingo. */
@@ -261,6 +384,140 @@ export function varianteDoTreino(grupo: unknown, esforco: unknown, P: Parametros
 export function removerTreino(db: Banco, usuarioId: number, treinoId: unknown): void {
   if (typeof treinoId !== "number" || !Number.isInteger(treinoId)) invalido("Treino inválido.", { treinoId });
   desativarTreinoPlanejado(db, usuarioId, treinoId);
+}
+
+// ---------- Etapa 5: montador de treino (SPEC 3.8, decisões 30 e 46) ----------
+
+export interface RespostasTreino {
+  diasDisponiveis: number[];
+  diasPorSemana: number;
+  minutos: number;
+  local: string;
+  nivel: string;
+  divisao: string;
+}
+
+export function lerRespostasTreino(e: Record<string, unknown>): RespostasTreino {
+  const dias = e.diasDisponiveis;
+  if (!Array.isArray(dias) || dias.some((d) => typeof d !== "number")) invalido("Marque os dias em que você pode treinar.", { campo: "diasDisponiveis" });
+  const inteiro = (v: unknown, nome: string) => (typeof v === "number" && Number.isInteger(v) ? v : invalido(`Informe ${nome}.`, { campo: nome }));
+  return {
+    diasDisponiveis: [...new Set(dias as number[])].sort((a, b) => a - b),
+    diasPorSemana: inteiro(e.diasPorSemana, "quantos dias quer treinar"),
+    minutos: inteiro(e.minutos, "o tempo de cada treino"),
+    // Decisão 49: o montador parte do princípio de que a pessoa treina em academia.
+    local: e.local === undefined ? "academia" : texto(e.local, "onde você treina"),
+    nivel: texto(e.nivel, "há quanto tempo você treina"),
+    divisao: typeof e.divisao === "string" && e.divisao ? e.divisao : "auto",
+  };
+}
+
+function trocasDoTreino(v: unknown): Record<string, string> {
+  if (v === undefined || v === null) return {};
+  if (typeof v !== "object" || Array.isArray(v) || Object.values(v).some((x) => typeof x !== "string")) invalido("Trocas de exercício inválidas.");
+  return v as Record<string, string>;
+}
+
+function fichaDasRespostas(r: RespostasTreino, trocas: Record<string, string>, T: ConfigTreino): FichaProposta {
+  return montarTreino({ ...r, local: r.local as FichaProposta["local"], trocas }, T);
+}
+
+/** Propõe a ficha a partir das respostas (e guarda as respostas para a próxima vez). */
+export function proporTreino(db: Banco, usuarioId: number, e: Record<string, unknown>, T: ConfigTreino = TREINO): FichaProposta {
+  exigirEtapaLiberada(db, usuarioId, "treinos");
+  const respostas = lerRespostasTreino(e);
+  const ficha = fichaDasRespostas(respostas, trocasDoTreino(e.trocas), T);
+  salvarPreferenciaTreino(db, usuarioId, respostas);
+  return ficha;
+}
+
+/**
+ * Salva a ficha montada: cada treino (A, B, C...) vira um treino planejado nos seus dias, com a atividade do
+ * local (o MET vem do catálogo) e a ficha de exercícios. Uma ficha montada antes é substituída; treinos
+ * informados à mão (corrida, futebol...) continuam. Tudo passa pela conferência de que o treino cabe na rotina.
+ * O esforço guardado é o limite da faixa moderada (decisão 46): as cargas do ACSM 2009 para 8 a 12 repetições
+ * são moderadas, e a atividade do local tem um MET só, então o esforço não muda as calorias.
+ */
+export function salvarTreinoMontado(
+  db: Banco, usuarioId: number, e: Record<string, unknown>, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO, T: ConfigTreino = TREINO,
+): FichaProposta {
+  exigirEtapaLiberada(db, usuarioId, "treinos");
+  const respostas = lerRespostasTreino(e);
+  const ficha = fichaDasRespostas(respostas, trocasDoTreino(e.trocas), T);
+  transacao(db, () => {
+    for (const id of Object.keys(fichasDosTreinos(db, usuarioId))) desativarTreinoPlanejado(db, usuarioId, Number(id));
+    for (const t of ficha.treinos) {
+      const id = adicionarTreino(
+        db, usuarioId,
+        {
+          codigo: ficha.atividade, minutos: ficha.minutos, esforco: P.intensidadeModeradaMaximo, diasDaSemana: t.diasDaSemana,
+          grupoMuscular: `Treino ${t.letra}: ${t.nome}`,
+        },
+        P, C,
+      );
+      salvarFicha(db, id, t.exercicios.map(({ grupo, nome, series, repeticoes, descanso }) => ({ grupo, nome, series, repeticoes, descanso })));
+    }
+    salvarPreferenciaTreino(db, usuarioId, respostas);
+  });
+  return ficha;
+}
+
+// ---------- Ficha própria, editada pela pessoa (decisão 75) ----------
+
+const textoCurto = (v: unknown, nome: string, max: number) => {
+  const t = texto(v, nome);
+  if (t.length > max) invalido(`${nome[0]!.toUpperCase()}${nome.slice(1)} pode ter até ${max} letras.`, { nome });
+  return t;
+};
+
+/**
+ * Salva a ficha exatamente como a pessoa montou: treinos (A, B...) com nome, dias, duração e exercícios com séries,
+ * repetições e descanso. Cada treino vira um treino planejado de musculação (o MET do catálogo dá as calorias) e a
+ * ficha fica guardada. Substitui a ficha anterior; cardio e esportes informados à parte continuam.
+ */
+export function salvarFichaPropria(
+  db: Banco, usuarioId: number, e: Record<string, unknown>, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO, T: ConfigTreino = TREINO,
+) {
+  exigirEtapaLiberada(db, usuarioId, "treinos");
+  if (!Array.isArray(e.treinos) || e.treinos.length === 0) invalido("Monte pelo menos um treino.");
+  const treinos = (e.treinos as Record<string, unknown>[]).map((t, n) => {
+    const nome = textoCurto(t?.nome, `o nome do treino ${n + 1}`, 60);
+    const dias = t.diasDaSemana;
+    if (!Array.isArray(dias) || dias.length === 0) invalido(`Escolha os dias do treino "${nome}".`);
+    const minutos = t.minutos;
+    if (typeof minutos !== "number" || !Number.isInteger(minutos) || minutos <= 0) invalido(`Informe a duração do treino "${nome}" em minutos.`);
+    if (!Array.isArray(t.exercicios) || t.exercicios.length === 0) invalido(`Adicione pelo menos um exercício em "${nome}".`);
+    const exercicios = (t.exercicios as Record<string, unknown>[]).map((x) => {
+      const exNome = textoCurto(x?.nome, "o nome do exercício", 80);
+      const series = x.series;
+      if (typeof series !== "number" || !Number.isInteger(series) || series < 1 || series > 20) invalido(`Séries de "${exNome}": um número de 1 a 20.`);
+      return {
+        grupo: typeof x.grupo === "string" && x.grupo ? x.grupo.slice(0, 30) : "outro",
+        nome: exNome,
+        series: series as number,
+        repeticoes: textoCurto(x.repeticoes, `as repetições de "${exNome}"`, 20),
+        descanso: typeof x.descanso === "string" ? x.descanso.trim().slice(0, 20) : "",
+      };
+    });
+    const letra = typeof t.letra === "string" && t.letra.trim() ? t.letra.trim().slice(0, 3) : String.fromCharCode(65 + n);
+    return { letra, nome, dias: dias as number[], minutos: minutos as number, exercicios };
+  });
+  transacao(db, () => {
+    for (const id of Object.keys(fichasDosTreinos(db, usuarioId))) desativarTreinoPlanejado(db, usuarioId, Number(id));
+    for (const t of treinos) {
+      const id = adicionarTreino(
+        db, usuarioId,
+        { codigo: T.locais[0]!.atividade, minutos: t.minutos, esforco: P.intensidadeModeradaMaximo, diasDaSemana: t.dias, grupoMuscular: `Treino ${t.letra}: ${t.nome}` },
+        P, C,
+      );
+      salvarFicha(db, id, t.exercicios);
+    }
+  });
+  return { treinos: treinos.length };
+}
+
+export function modeloDeFichaDoCadastro(e: Record<string, unknown>, T: ConfigTreino = TREINO) {
+  return modeloDeFicha(typeof e.divisao === "string" ? e.divisao : "ABC", "academia", typeof e.nivel === "string" ? e.nivel : "intermediario", T);
 }
 
 // ---------- Etapa 6: plano alimentar (SPEC 3.5) ----------
@@ -313,6 +570,38 @@ export function salvarPlanoDoDia(db: Banco, usuarioId: number, tipo: unknown, re
   salvarPlanoAlimentar(db, usuarioId, t, lista);
 }
 
+// ---------- Etapa 6: balanço do plano (decisões 54 e 55) ----------
+
+/**
+ * O que a tela de alimentação mostra antes da dieta: de onde vem o gasto (basal, rotina, treinos), a meta de
+ * calorias que sai do objetivo e da data, o semáforo completo (agora que rotina e treinos são conhecidos)
+ * e a meta de proteína.
+ */
+export function balancoDoPlano(db: Banco, usuarioId: number, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO) {
+  exigirEtapaLiberada(db, usuarioId, "alimentacao");
+  const definicao = obterRascunhoMeta(db, usuarioId) ?? obterMetaAtiva(db, usuarioId);
+  if (!definicao) throw new ErroMotor("CADASTRO_INCOMPLETO", "Defina sua meta.", { item: "meta" });
+  const gasto = gastoDaSemana(db, usuarioId, hoje, P, C, hoje);
+  const previaBruta = previaDaMeta(db, usuarioId, definicao, hoje, P, C);
+  // Decisão 70: a meta de calorias mostrada e usada no cardápio é a mesma do painel.
+  const previa = previaBruta.metaCalorica !== null ? { ...previaBruta, metaCalorica: metaParaODia(db, usuarioId, hoje, P, C) } : previaBruta;
+  const destino = destinoDaMeta(db, usuarioId, definicao, hoje, P);
+  return {
+    meta: definicao,
+    composicao: gasto.composicao,
+    gastoMedio: gasto.gMedio,
+    /** Gasto com a digestão (TEF) na meta, para a conta "gasto − meta = déficit" fechar na tela. */
+    gastoTotalNaMeta: previa.metaCalorica !== null ? gasto.gMedio + P.tef * previa.metaCalorica : null,
+    previa,
+    proteina: destino.proteina,
+    // Decisão 66: totais do cardápio salvo e se algum se afastou da meta além da tolerância.
+    cardapio: tiposUsados(db, usuarioId).map((tipo) => {
+      const total = obterPlanoAlimentar(db, usuarioId, tipo).reduce((s, r) => s + r.kcal, 0);
+      return { tipo, total, foraDaMeta: total > 0 && previa.metaCalorica !== null && Math.abs(total - previa.metaCalorica) / previa.metaCalorica > P.toleranciaPorcaoAbaixo };
+    }),
+  };
+}
+
 // ---------- Etapa 6: montador de dieta (SPEC 3.8, decisões 29 e 45) ----------
 
 export interface RespostasDieta {
@@ -350,11 +639,71 @@ export function excluidosDaDieta(r: RespostasDieta, K: Cardapio = CARDAPIO): str
 
 /** Meta calórica do dia usada pelo montador: a do rascunho do cadastro ou, depois dele, a da meta ativa. */
 function metaParaODia(db: Banco, usuarioId: number, hoje: Data, P: Parametros, C: Catalogo): number {
+  // Decisão 70: depois do cadastro, a meta de calorias é a da semana, a mesma que o painel mostra
+  // (calculada com o peso tendência de segunda-feira); assim o cardápio ajustado bate com o painel.
+  if (!obterRascunhoMeta(db, usuarioId) && obterMetaAtiva(db, usuarioId)) return planoDaSemana(db, usuarioId, hoje, P, C).metaCalorica;
   const definicao = obterRascunhoMeta(db, usuarioId) ?? obterMetaAtiva(db, usuarioId);
   if (!definicao) throw new ErroMotor("CADASTRO_INCOMPLETO", "Defina sua meta antes de montar a dieta.", { item: "meta" });
   const meta = previaDaMeta(db, usuarioId, definicao, hoje, P, C).metaCalorica;
   if (meta === null) throw new ErroMotor("CADASTRO_INCOMPLETO", "Preencha sua rotina antes de montar a dieta.", { item: "rotina" });
   return meta;
+}
+
+function pisoDoUsuario(db: Banco, usuarioId: number, P: Parametros): number {
+  return exigirCorpo(obterPerfil(db, usuarioId)).sexo === "masculino" ? P.pisoCaloricoMasculino : P.pisoCaloricoFeminino;
+}
+
+/**
+ * "Ajustar o cardápio à meta" (decisão 66): quando a meta muda (peso, treinos, data), o cardápio salvo é
+ * reajustado à meta atual. Mantém a proporção entre as refeições, os mesmos alimentos e as mesmas opções;
+ * só as porções mudam (em medidas caseiras). Itens digitados à mão ficam como estão.
+ */
+export function ajustarCardapioAMeta(
+  db: Banco, usuarioId: number, hoje: Data, taco: AlimentoTaco[] | null,
+  P: Parametros = PARAMETROS, C: Catalogo = CATALOGO, K: Cardapio = CARDAPIO,
+) {
+  exigirEtapaLiberada(db, usuarioId, "alimentacao");
+  if (!taco) throw new ErroMotor("CADASTRO_INCOMPLETO", "A tabela TACO não está instalada neste computador.", { item: "taco" });
+  const metaKcal = metaParaODia(db, usuarioId, hoje, P, C);
+  const pisoKcal = pisoDoUsuario(db, usuarioId, P);
+  const kcal = new Map(taco.map((a) => [a.id, a.kcal]));
+  const macros = new Map(taco.map((a) => [a.id, { proteinaG: a.proteinaG, carboidratoG: a.carboidratoG, lipidiosG: a.lipidiosG }]));
+  const definicao = obterRascunhoMeta(db, usuarioId) ?? obterMetaAtiva(db, usuarioId)!;
+  const proteinaG = destinoDaMeta(db, usuarioId, definicao, hoje, P).proteina.gramas;
+  const resultado: { tipo: TipoDia; antes: number; depois: number }[] = [];
+  transacao(db, () => {
+    for (const tipo of tiposUsados(db, usuarioId)) {
+      const plano = obterPlanoAlimentar(db, usuarioId, tipo);
+      const total = plano.reduce((s, r) => s + r.kcal, 0);
+      if (plano.length === 0 || total <= 0) continue;
+      const refeicoes = plano.map((r) => {
+        const alvo = (metaKcal * r.kcal) / total;
+        const minimo = Math.max(alvo * (1 - P.toleranciaPorcaoAbaixo), (alvo * pisoKcal) / metaKcal);
+        return {
+          nome: r.nome,
+          opcoes: r.opcoes.map((o) => {
+            const nova = reescalarOpcao(
+              o.itens.map((i) => ({ alimento: i.alimento, quantidade: i.quantidade, kcal: i.kcal, tacoId: i.tacoId ?? null })),
+              alvo, minimo, kcal, P, K, macros, (proteinaG * alvo) / metaKcal,
+            );
+            if (!nova) return { nome: o.nome, itens: o.itens };
+            const porId = new Map(nova.itens.map((i) => [i.tacoId, i]));
+            return {
+              nome: o.nome,
+              itens: o.itens.map((i) => {
+                const n = i.tacoId ? porId.get(i.tacoId) : undefined;
+                return n ? { ...i, quantidade: n.gramas, kcal: n.kcal } : i;
+              }),
+            };
+          }),
+        };
+      });
+      salvarPlanoAlimentar(db, usuarioId, tipo, refeicoes);
+      resultado.push({ tipo, antes: total, depois: obterPlanoAlimentar(db, usuarioId, tipo).reduce((s, r) => s + r.kcal, 0) });
+    }
+  });
+  if (resultado.length === 0) throw new ErroMotor("CADASTRO_INCOMPLETO", "Não há cardápio para ajustar.", { item: "alimentacao" });
+  return { metaKcal, planos: resultado };
 }
 
 export type PropostaDieta = CardapioProposto & {
@@ -376,7 +725,13 @@ export function proporDieta(
   const deslocamentos = Array.isArray(e.deslocamentos) ? e.deslocamentos.map((x) => (typeof x === "number" && x >= 0 ? Math.trunc(x) : 0)) : [];
   const metaKcal = metaParaODia(db, usuarioId, hoje, P, C);
   const kcal = new Map(taco.map((a) => [a.id, a.kcal]));
-  const proposta = montarCardapio({ metaKcal, refeicoesPorDia: respostas.refeicoesPorDia, excluir: excluidosDaDieta(respostas, K), deslocamentos }, K, kcal, P);
+  const macros = new Map(taco.map((a) => [a.id, { proteinaG: a.proteinaG, carboidratoG: a.carboidratoG, lipidiosG: a.lipidiosG }]));
+  const pisoKcal = pisoDoUsuario(db, usuarioId, P);
+  const definicao = obterRascunhoMeta(db, usuarioId) ?? obterMetaAtiva(db, usuarioId)!;
+  const proteinaG = destinoDaMeta(db, usuarioId, definicao, hoje, P).proteina.gramas;
+  const proposta = montarCardapio(
+    { metaKcal, refeicoesPorDia: respostas.refeicoesPorDia, excluir: excluidosDaDieta(respostas, K), deslocamentos, pisoKcal, proteinaG }, K, kcal, P, macros,
+  );
   salvarPreferenciaDieta(db, usuarioId, respostas);
   return { ...proposta, respostas, verificacao: verificarPlanoAlimentar(proposta.totalKcal, metaKcal, P) };
 }
@@ -414,7 +769,9 @@ export function revisaoDoCadastro(db: Banco, usuarioId: number, hoje: Data, P: P
     pesoTendencia: gasto.pesoTendencia,
     tmb: gasto.tmb,
     gastoMedio: gasto.gMedio,
+    composicao: gasto.composicao,
     planos,
+    destino: destinoDaMeta(db, usuarioId, definicao, hoje, P),
   };
 }
 
@@ -439,14 +796,38 @@ export function concluirCadastro(db: Banco, usuarioId: number, hoje: Data, P: Pa
 
 // ---------- Tudo o que a tela do cadastro precisa ----------
 
-export function estadoDoCadastro(db: Banco, usuarioId: number, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO, K: Cardapio = CARDAPIO) {
+/** Itens do plano vindos da TACO ganham os macros da porção (decisão 56), para a tela mostrar. */
+export function planoComMacros(plano: RefeicaoPlano[], taco: AlimentoTaco[] | null) {
+  const porId = new Map((taco ?? []).map((a) => [a.id, a]));
+  const comMacros = (i: ItemAlimento) => {
+    const a = i.tacoId ? porId.get(i.tacoId) : undefined;
+    return { ...i, macros: a && i.quantidade > 0 ? macrosDaPorcao(a, i.quantidade) : null };
+  };
+  return plano.map((r) => ({ ...r, itens: r.itens.map(comMacros), opcoes: r.opcoes.map((o) => ({ ...o, itens: o.itens.map(comMacros) })) }));
+}
+
+/** Quem parou na etapa de preferências (antes da decisão 52) segue direto para a revisão. */
+function pularPreferencias(db: Banco, usuarioId: number): void {
+  if (etapaAtual(db, usuarioId) === "preferencias") avancarPara(db, usuarioId, "revisao");
+}
+
+export function estadoDoCadastro(
+  db: Banco, usuarioId: number, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO, K: Cardapio = CARDAPIO, T: ConfigTreino = TREINO,
+  taco: AlimentoTaco[] | null = null,
+) {
+  pularPreferencias(db, usuarioId);
   const perfil = obterPerfil(db, usuarioId);
   const pesos = listarPesos(db, usuarioId, hoje);
-  const grupos: { grupo: string; atividades: { codigo: string; nome: string; met: number; intensidade: string | null }[] }[] = [];
+  const grupos: {
+    grupo: string;
+    atividades: { codigo: string; nome: string; met: number; intensidade: string | null; padrao: boolean; explicacao: string | null }[];
+  }[] = [];
   for (const a of C.atividades) {
     let g = grupos.find((x) => x.grupo === a.grupo);
     if (!g) grupos.push((g = { grupo: a.grupo, atividades: [] }));
-    g.atividades.push({ codigo: a.codigo, nome: a.nome, met: a.met, intensidade: a.intensidade ?? null });
+    g.atividades.push({
+      codigo: a.codigo, nome: a.nome, met: a.met, intensidade: a.intensidade ?? null, padrao: a.padrao ?? false, explicacao: a.explicacao ?? null,
+    });
   }
   return {
     hoje,
@@ -455,6 +836,12 @@ export function estadoDoCadastro(db: Banco, usuarioId: number, hoje: Data, P: Pa
     perfil,
     pesoHoje: pesos.find((p) => p.data === hoje)?.kg ?? null,
     pesoTendencia: tendenciaAte(pesos, hoje, P),
+    // Peso, IMC e faixa saudável de hoje, para a tela do objetivo (decisão 47).
+    corpoAtual: (() => {
+      const pt = tendenciaAte(pesos, hoje, P);
+      if (!pt || !perfil.alturaCm) return null;
+      return { pesoKg: pt.kg, imc: imc(pt.kg, perfil.alturaCm), faixaSaudavel: faixaPesoSaudavel(perfil.alturaCm, P) };
+    })(),
     rascunhoMeta: obterRascunhoMeta(db, usuarioId),
     metaAtiva: obterMetaAtiva(db, usuarioId),
     rotina: {
@@ -462,12 +849,26 @@ export function estadoDoCadastro(db: Banco, usuarioId: number, hoje: Data, P: Pa
       folga: obterBlocosDoPerfil(db, usuarioId, "folga"),
       dias: obterDiasDaSemana(db, usuarioId),
     },
+    perguntasRotina: { ...C.perguntasRotina, respostas: respostasDaRotina(db, usuarioId) },
     treinos: listarTreinosPlanejados(db, usuarioId),
-    alimentacao: { util: obterPlanoAlimentar(db, usuarioId, "util"), folga: obterPlanoAlimentar(db, usuarioId, "folga") },
+    fichas: fichasDosTreinos(db, usuarioId),
+    montadorTreino: {
+      niveis: T.niveis.map(({ codigo, nome }) => ({ codigo, nome })),
+      locais: T.locais.map(({ codigo, nome }) => ({ codigo, nome })),
+      divisoes: T.divisoes.map((d) => ({ codigo: d.codigo, nome: d.nome, descricao: d.descricao, treinos: d.treinos.length })),
+      // Decisão 75: exercícios por grupo, para trocar e adicionar ao montar a própria ficha.
+      grupos: T.grupos.map((g) => ({ codigo: g.codigo, nome: g.nome, exercicios: g.academia })),
+      diasMinimos: T.regras.diasMinimos,
+      diasMaximos: T.regras.diasMaximos,
+      respostas: obterPreferenciaTreino<RespostasTreino>(db, usuarioId),
+    },
+    alimentacao: { util: planoComMacros(obterPlanoAlimentar(db, usuarioId, "util"), taco), folga: planoComMacros(obterPlanoAlimentar(db, usuarioId, "folga"), taco) },
     montadorDieta: {
       restricoes: K.restricoes,
       estilos: K.estilos.map(({ codigo, nome }) => ({ codigo, nome })),
       quantidades: Object.keys(K.estruturas).map(Number),
+      medidas: K.medidas,
+      fonteMedidas: K.fonteMedidas,
       respostas: obterPreferenciaDieta<RespostasDieta>(db, usuarioId),
     },
     catalogo: {
@@ -483,4 +884,45 @@ export function estadoDoCadastro(db: Banco, usuarioId: number, hoje: Data, P: Pa
       metodosGorduraConfiaveis: P.metodosGorduraConfiaveis,
     },
   };
+}
+
+// ---------- Perfil (decisões 68 e 69) ----------
+
+/** Dados da pessoa e a meta atual, para a página de Perfil. */
+export function perfilDoUsuario(db: Banco, usuarioId: number, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO) {
+  const perfil = obterPerfil(db, usuarioId);
+  const corpo = exigirCorpo(perfil);
+  const pesos = listarPesos(db, usuarioId, hoje);
+  const tendencia = tendenciaAte(pesos, hoje, P);
+  const meta = obterMetaAtiva(db, usuarioId);
+  if (!meta) throw new ErroMotor("CADASTRO_INCOMPLETO", "Conclua o cadastro primeiro.", { item: "meta" });
+  const gasto = gastoDaSemana(db, usuarioId, hoje, P, C, hoje);
+  const previa = previaDaMeta(db, usuarioId, meta, hoje, P, C);
+  return {
+    hoje,
+    corpo: {
+      sexo: corpo.sexo, idade: idadeEmAnos(corpo.nascimento, hoje), nascimento: corpo.nascimento, alturaCm: corpo.alturaCm,
+      gordura: corpo.gordura,
+    },
+    peso: { tendencia, ultimo: pesos.at(-1) ?? null, primeiro: pesos[0] ?? null },
+    cintura: listarCinturas(db, usuarioId).at(-1) ?? null,
+    tmb: gasto.tmb,
+    composicao: gasto.composicao,
+    meta,
+    previa,
+    destino: destinoDaMeta(db, usuarioId, meta, hoje, P),
+    historicoDeMetas: historicoDeMetas(db, usuarioId).map((m) => ({ objetivo: m.objetivo, modo: m.modo, pesoAlvoKg: m.pesoAlvoKg, criadaEm: m.criadaEm })),
+    corpoAtual: tendencia ? { pesoKg: tendencia.kg, imc: imc(tendencia.kg, corpo.alturaCm), faixaSaudavel: faixaPesoSaudavel(corpo.alturaCm, P) } : null,
+  };
+}
+
+/**
+ * Mudar a meta depois do cadastro (decisão 69): mesma leitura do objetivo do cadastro e o semáforo completo;
+ * meta vermelha não é salva (princípio 6) e volta com as datas seguras. A meta anterior fica no histórico.
+ */
+export function mudarMeta(db: Banco, usuarioId: number, def: unknown, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO) {
+  if (!obterMetaAtiva(db, usuarioId)) throw new ErroMotor("CADASTRO_INCOMPLETO", "Conclua o cadastro primeiro.", { item: "meta" });
+  const definicao = lerDefinicaoMeta(db, usuarioId, def, hoje, P);
+  const r = definirMeta(db, usuarioId, definicao, hoje, P, C);
+  return { ...r, destino: destinoDaMeta(db, usuarioId, definicao, hoje, P) };
 }

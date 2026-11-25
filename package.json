@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "taco": "node --import ./servidor/carregador.mjs scripts/importar-taco.ts"
+    "taco": "node --import ./servidor/carregador.mjs scripts/importar-taco.ts",
+    "pof": "node --import ./servidor/carregador.mjs scripts/importar-pof.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

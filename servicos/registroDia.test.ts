@@ -43,7 +43,7 @@ beforeEach(() => {
   u = usuarioPrincipal(db);
   salvarCorpo(db, u, { sexo: "masculino", nascimento: "1995-05-10", alturaCm: 178, pesoKg: 90 }, INICIO);
   responderTriagem(db, u, { gravidezOuAmamentacao: false, historicoTranstornoAlimentar: false, condicaoQueExigeAcompanhamento: false }, INICIO);
-  guardarRascunhoMeta(db, u, { pesoAlvoKg: 80, modo: "data", dataAlvo: "2027-06-01" }, INICIO);
+  guardarRascunhoMeta(db, u, { objetivo: "emagrecer" as const, pesoAlvoKg: 80, modo: "data", dataAlvo: "2027-06-01" }, INICIO);
   salvarRotinaDoCadastro(db, u, "util", [
     { codigo: "07030", minutos: 480 }, { codigo: "11582", minutos: 480 }, { codigo: "07020", minutos: 300 },
     { codigo: "16015", minutos: 60 }, { codigo: "07040", minutos: 120 },
@@ -68,7 +68,7 @@ beforeEach(() => {
 describe("painel (SPEC 4.7 e 6.6)", () => {
   it("no primeiro dia: meta, semáforo, hoje presumido e projeção com dados insuficientes", () => {
     const p = painel(db, u, INICIO);
-    expect(p.meta).toMatchObject({ pesoAlvoKg: 80, dataAlvo: "2027-06-01" });
+    expect(p.meta).toMatchObject({ objetivo: "emagrecer" as const, pesoAlvoKg: 80, dataAlvo: "2027-06-01" });
     expect(p.semaforo.cor).not.toBe("vermelho");
     expect(p.metaCalorica).toBeGreaterThan(0);
     expect(p.hojeDia).toMatchObject({ tipo: "util", status: "presumido", planoKcal: 2000 });

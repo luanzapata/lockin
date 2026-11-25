@@ -6,7 +6,7 @@
 import { calcularTmb, type ResultadoTmb } from "../engine/basal";
 import { CATALOGO, type Catalogo, PARAMETROS, type Parametros } from "../engine/config";
 import { type Data, idadeEmAnos, inicioDaSemana } from "../engine/datas";
-import { deficitModoData, deficitModoRitmo, type PlanoDeficit } from "../engine/deficit";
+import { deficitManutencao, deficitModoData, deficitModoRitmo, type PlanoDeficit } from "../engine/deficit";
 import { ErroMotor } from "../engine/erros";
 import { gastoDoDia } from "../engine/gasto";
 import { metaDaSemana, verificarPlanoAlimentar } from "../engine/metaCalorica";
@@ -14,6 +14,7 @@ import { type RegistroPeso, pesoTendencia } from "../engine/peso";
 import { avaliarSemaforo, type ResultadoSemaforo } from "../engine/semaforo";
 import { avaliarTriagem } from "../engine/triagem";
 import { totalDoPlano } from "../db/alimentacao";
+import type { DefinicaoMeta } from "../db/metas";
 import type { Banco } from "../db/conexao";
 import { obterMetaAtiva } from "../db/metas";
 import { listarPesos } from "../db/pesos";
@@ -71,6 +72,8 @@ export interface GastoSemana {
   /** Gasto previsto (sem TEF) de segunda a domingo. */
   gPorDia: number[];
   gMedio: number;
+  /** Média por dia: basal + rotina + treinos = gMedio (decisão 55). */
+  composicao: { basal: number; rotina: number; treinos: number };
 }
 
 export interface PlanoSemana extends GastoSemana {
@@ -113,12 +116,25 @@ export function gastoDaSemana(
     P,
   );
 
-  const gPorDia = tipos.map((tipo, d) => {
+  const dias = tipos.map((tipo, d) => {
     const treinos = treinosDoDiaDaSemana(db, usuarioId, d).map((t) => ({ codigo: t.codigo, minutos: t.minutos }));
-    return gastoDoDia({ tmb: tmb.tmb, orcamento: blocos[tipo], treinos }, C, P).G;
+    return gastoDoDia({ tmb: tmb.tmb, orcamento: blocos[tipo], treinos }, C, P);
   });
+  const gPorDia = dias.map((x) => x.G);
   const gMedio = gPorDia.reduce((s, g) => s + g, 0) / 7;
-  return { segunda, corpo, pesoTendencia: pt, tmb, tipos, gPorDia, gMedio };
+  // Decisão 55: de onde vem o gasto, em média por dia. Basal (o corpo em repouso), o que a rotina soma ao
+  // basal (trabalho, deslocamento, tarefas) e o que os treinos somam acima de ficar sentado no mesmo tempo.
+  const treinosMedio = dias.reduce((s, x) => s + x.kcalTreinoLiquido, 0) / 7;
+  const composicao = { basal: tmb.tmb, rotina: gMedio - tmb.tmb - treinosMedio, treinos: treinosMedio };
+  return { segunda, corpo, pesoTendencia: pt, tmb, tipos, gPorDia, gMedio, composicao };
+}
+
+/** Déficit diário de uma meta: por data, por ritmo ou zero (objetivos de manter o peso, decisão 47). */
+export function deficitDaMeta(meta: DefinicaoMeta, pesoTendencia: number, hoje: Data, P: Parametros): PlanoDeficit {
+  if (meta.modo === "manter") return deficitManutencao(hoje);
+  return meta.modo === "data"
+    ? deficitModoData({ pesoTendencia, pesoAlvo: meta.pesoAlvoKg, hoje, dataAlvo: meta.dataAlvo }, P)
+    : deficitModoRitmo({ pesoTendencia, pesoAlvo: meta.pesoAlvoKg, hoje, ritmo: meta.ritmo }, P);
 }
 
 export function planoDaSemana(db: Banco, usuarioId: number, data: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO): PlanoSemana {
@@ -128,10 +144,7 @@ export function planoDaSemana(db: Banco, usuarioId: number, data: Data, P: Param
   const { segunda, corpo, tipos, gPorDia } = g;
   const pt = g.pesoTendencia;
 
-  const deficit =
-    meta.modo === "data"
-      ? deficitModoData({ pesoTendencia: pt.kg, pesoAlvo: meta.pesoAlvoKg, hoje: segunda, dataAlvo: meta.dataAlvo }, P)
-      : deficitModoRitmo({ pesoTendencia: pt.kg, pesoAlvo: meta.pesoAlvoKg, hoje: segunda, ritmo: meta.ritmo }, P);
+  const deficit = deficitDaMeta(meta, pt.kg, segunda, P);
 
   const semana = metaDaSemana(gPorDia, deficit.D, P);
   const semaforo = avaliarSemaforo({ ritmoPercentualSemana: deficit.ritmoPercentualSemana, G: semana.gMedio, D: deficit.D, sexo: corpo.sexo }, P);

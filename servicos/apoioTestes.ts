@@ -17,7 +17,7 @@ export function cadastroCompleto(db: Banco, inicio: Data) {
   const u = usuarioPrincipal(db);
   salvarCorpo(db, u, { sexo: "masculino", nascimento: "1995-05-10", alturaCm: 178, pesoKg: 90 }, inicio);
   responderTriagem(db, u, { gravidezOuAmamentacao: false, historicoTranstornoAlimentar: false, condicaoQueExigeAcompanhamento: false }, inicio);
-  guardarRascunhoMeta(db, u, { pesoAlvoKg: 80, modo: "data", dataAlvo: "2027-06-01" }, inicio);
+  guardarRascunhoMeta(db, u, { objetivo: "emagrecer" as const, pesoAlvoKg: 80, modo: "data", dataAlvo: "2027-06-01" }, inicio);
   salvarRotinaDoCadastro(db, u, "util", [
     { codigo: "07030", minutos: 480 }, { codigo: "11582", minutos: 480 }, { codigo: "07020", minutos: 300 },
     { codigo: "16015", minutos: 60 }, { codigo: "07040", minutos: 120 },

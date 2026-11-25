@@ -11,6 +11,7 @@
 import { CATALOGO, type Catalogo, PARAMETROS, type Parametros } from "../engine/config";
 import { type Data, diaDaSemana, diasEntre, somarDias } from "../engine/datas";
 import { type StatusDia, checarPlausibilidade, precisaPedirConfirmacao, prazoExpirado, saldoDoDia } from "../engine/dia";
+import { deficitFeito } from "../engine/resumo";
 import { ErroMotor } from "../engine/erros";
 import { type AjusteTreino, type Treino, gastoDoDia, treinosRealizados } from "../engine/gasto";
 import { listarRefeicoes, obterPlanoAlimentar } from "../db/alimentacao";
@@ -82,7 +83,7 @@ function ingestaoDoDia(db: Banco, usuarioId: number, data: Data, tipo: "util" | 
 }
 
 export type ResultadoFechamento =
-  | { tipo: "fechado"; status: StatusDia; gastoReal: number; ingestao: number; deficitPlanejado: number; saldo: number; limitadoAZero: boolean }
+  | { tipo: "fechado"; status: StatusDia; gastoReal: number; ingestao: number; deficitPlanejado: number; saldo: number; deficitFeito: number; limitadoAZero: boolean }
   | { tipo: "pendente"; status: "pendente" }
   | { tipo: "requer_confirmacao"; ingestao: number; limite: number };
 
@@ -121,7 +122,7 @@ export function fecharDia(
   salvarFechamentoDia(db, usuarioId, data, {
     status, gastoReal: gReal, ingestao, deficitPlanejado: D, saldo: s.saldo, ingestaoBaixaConfirmada: plaus.requerConfirmacao && confirmada,
   });
-  return { tipo: "fechado", status, gastoReal: gReal, ingestao, deficitPlanejado: D, saldo: s.saldo, limitadoAZero: s.limitadoAZero };
+  return { tipo: "fechado", status, gastoReal: gReal, ingestao, deficitPlanejado: D, saldo: s.saldo, deficitFeito: deficitFeito(s.saldo, D), limitadoAZero: s.limitadoAZero };
 }
 
 /**

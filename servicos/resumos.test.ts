@@ -41,6 +41,8 @@ describe("resumo diário (SPEC 6.6)", () => {
     expect(n.gastoTotal).toBeCloseTo(n.gastoSemDigestao + 0.1 * 2000, 6);
     expect(n.deficitRealizado).toBeCloseTo(n.gastoTotal - 2000, 6);
     expect(n.saldo).toBeCloseTo(n.deficitRealizado - n.deficitPlanejado, 6);
+    // Decisão 79: o déficit mostrado na tela é o planejado mais o saldo (igual ao realizado num dia registrado).
+    expect(n.deficitFeito).toBeCloseTo(n.deficitRealizado, 6);
     expect(n.impactoDias).toBeCloseTo(n.saldo / n.deficitPlanejado, 6);
     expect(r.treinos.planejados).toHaveLength(1); // segunda tem musculação
     expect(r.treinos.kcalReal).toBeCloseTo(r.treinos.kcalPrevista, 6);

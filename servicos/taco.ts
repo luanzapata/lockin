@@ -91,18 +91,38 @@ export function normalizar(t: string): string {
 }
 
 /**
- * Busca por palavras: todas as palavras digitadas precisam aparecer no nome (em qualquer ordem).
+ * Grafias diferentes do mesmo alimento (decisão 80): quem digita uma acha também as outras. Só nomes, sem números.
+ * A tabela do IBGE escreve "calabreza" e "esfirra"; a TACO, "mussarela" e "hambúrguer".
+ */
+const SINONIMOS: string[][] = [
+  ["calabresa", "calabreza"],
+  ["esfiha", "esfirra", "esfira"],
+  ["kibe", "quibe"],
+  ["mussarela", "mucarela", "mozarela", "muzzarela", "mozzarella"],
+  ["hamburguer", "hamburger"],
+  ["cachorro-quente", "cachorro quente", "hot dog", "hotdog"],
+  ["acai", "assai"],
+  ["strogonoff", "estrogonofe", "stroganoff", "estrogonoff"],
+  ["sorvete", "picole"],
+];
+const ALTERNATIVAS = new Map(SINONIMOS.flatMap((grupo) => grupo.map((p) => [p, grupo] as const)));
+
+/**
+ * Busca por palavras: todas as palavras digitadas precisam aparecer no nome (em qualquer ordem),
+ * aceitando as grafias de SINONIMOS.
  * Ordena primeiro os nomes que começam pela primeira palavra, depois os mais curtos.
  */
 export function buscarAlimentos(alimentos: AlimentoTaco[], termo: string, limite = 15): AlimentoTaco[] {
   const palavras = normalizar(termo).split(/[\s,]+/).filter((p) => p.length > 0);
   if (palavras.length === 0) return [];
+  const opcoes = palavras.map((p) => ALTERNATIVAS.get(p) ?? [p]);
   const achados = alimentos
     .map((a) => ({ a, n: normalizar(a.nome) }))
-    .filter(({ n }) => palavras.every((p) => n.includes(p)));
+    .filter(({ n }) => opcoes.every((alt) => alt.some((p) => n.includes(p))));
+  const comeca = (n: string) => (opcoes[0]!.some((p) => n.startsWith(p)) ? 0 : 1);
   achados.sort((x, y) => {
-    const px = x.n.startsWith(palavras[0]!) ? 0 : 1;
-    const py = y.n.startsWith(palavras[0]!) ? 0 : 1;
+    const px = comeca(x.n);
+    const py = comeca(y.n);
     return px - py || x.n.length - y.n.length || x.a.id - y.a.id;
   });
   return achados.slice(0, limite).map(({ a }) => a);
