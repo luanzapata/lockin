@@ -2,16 +2,29 @@
 import { validarData } from "../engine/datas";
 import { type Banco, agoraIso, transacao } from "./conexao";
 
+/**
+ * Objetivo e meta (decisões 47 e 49). Emagrecer tem peso-alvo e data ou ritmo. Definir o corpo (recomposição) usa o
+ * modo "manter": déficit zero, e o peso-alvo é o peso de referência (o peso tendência de quando a meta foi definida).
+ * O banco ainda aceita o objetivo "manter" (migração 6); ele foi unido à recomposição e é lido como tal.
+ */
 export type DefinicaoMeta =
-  | { pesoAlvoKg: number; modo: "data"; dataAlvo: string }
-  | { pesoAlvoKg: number; modo: "ritmo"; ritmo: { unidade: "kg" | "percentual"; valor: number } };
+  | { objetivo: "emagrecer"; pesoAlvoKg: number; modo: "data"; dataAlvo: string }
+  | { objetivo: "emagrecer"; pesoAlvoKg: number; modo: "ritmo"; ritmo: { unidade: "kg" | "percentual"; valor: number } }
+  | { objetivo: "recomposicao"; pesoAlvoKg: number; modo: "manter" };
+
+/** Metas salvas antes da decisão 47 não têm objetivo: eram todas para emagrecer. */
+export function comObjetivo(d: Omit<DefinicaoMeta, "objetivo"> & { objetivo?: string }): DefinicaoMeta {
+  if (d.modo === "manter") return { ...d, objetivo: "recomposicao" } as DefinicaoMeta;
+  return { ...d, objetivo: "emagrecer" } as DefinicaoMeta;
+}
 
 export type Meta = DefinicaoMeta & { id: number; versaoParametros: string; criadaEm: string };
 
 interface LinhaMeta {
   id: number;
+  objetivo: "emagrecer" | "recomposicao" | "manter";
   peso_alvo_kg: number;
-  modo: "data" | "ritmo";
+  modo: "data" | "ritmo" | "manter";
   data_alvo: string | null;
   ritmo_unidade: "kg" | "percentual" | null;
   ritmo_valor: number | null;
@@ -21,9 +34,10 @@ interface LinhaMeta {
 
 function paraMeta(l: LinhaMeta): Meta {
   const base = { id: l.id, pesoAlvoKg: l.peso_alvo_kg, versaoParametros: l.versao_parametros, criadaEm: l.criada_em };
+  if (l.modo === "manter") return { ...base, objetivo: "recomposicao", modo: "manter" };
   return l.modo === "data"
-    ? { ...base, modo: "data", dataAlvo: l.data_alvo! }
-    : { ...base, modo: "ritmo", ritmo: { unidade: l.ritmo_unidade!, valor: l.ritmo_valor! } };
+    ? { ...base, objetivo: "emagrecer", modo: "data", dataAlvo: l.data_alvo! }
+    : { ...base, objetivo: "emagrecer", modo: "ritmo", ritmo: { unidade: l.ritmo_unidade!, valor: l.ritmo_valor! } };
 }
 
 export function salvarMeta(db: Banco, usuarioId: number, m: DefinicaoMeta, versaoParametros: string): number {
@@ -32,11 +46,11 @@ export function salvarMeta(db: Banco, usuarioId: number, m: DefinicaoMeta, versa
     db.prepare("UPDATE meta SET ativa = 0 WHERE usuario_id = ? AND ativa = 1").run(usuarioId);
     const r = db
       .prepare(
-        `INSERT INTO meta (usuario_id, peso_alvo_kg, modo, data_alvo, ritmo_unidade, ritmo_valor, ativa, versao_parametros, criada_em)
-         VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+        `INSERT INTO meta (usuario_id, objetivo, peso_alvo_kg, modo, data_alvo, ritmo_unidade, ritmo_valor, ativa, versao_parametros, criada_em)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
       )
       .run(
-        usuarioId, m.pesoAlvoKg, m.modo,
+        usuarioId, m.objetivo, m.pesoAlvoKg, m.modo,
         m.modo === "data" ? m.dataAlvo : null,
         m.modo === "ritmo" ? m.ritmo.unidade : null,
         m.modo === "ritmo" ? m.ritmo.valor : null,
@@ -53,4 +67,17 @@ export function obterMetaAtiva(db: Banco, usuarioId: number): Meta | null {
 
 export function historicoDeMetas(db: Banco, usuarioId: number): Meta[] {
   return (db.prepare("SELECT * FROM meta WHERE usuario_id = ? ORDER BY id").all(usuarioId) as unknown as LinhaMeta[]).map(paraMeta);
+}
+
+// ---------- Cintura (decisão 47): ajuda a escolher o objetivo e a acompanhar a recomposição ----------
+
+export function registrarCintura(db: Banco, usuarioId: number, data: string, cm: number): void {
+  validarData(data);
+  db.prepare(
+    "INSERT INTO medida_cintura (usuario_id, data, cm) VALUES (?, ?, ?) ON CONFLICT (usuario_id, data) DO UPDATE SET cm = excluded.cm",
+  ).run(usuarioId, data, cm);
+}
+
+export function listarCinturas(db: Banco, usuarioId: number): { data: string; cm: number }[] {
+  return db.prepare("SELECT data, cm FROM medida_cintura WHERE usuario_id = ? ORDER BY data").all(usuarioId) as { data: string; cm: number }[];
 }

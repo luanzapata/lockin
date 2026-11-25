@@ -214,4 +214,99 @@ export const MIGRACOES: string[] = [
     atualizado_em TEXT NOT NULL
   );
   `,
+  // 5: montador de treino (SPEC 3.8, decisão 46): exercícios da ficha de cada treino montado e respostas do questionário
+  `
+  CREATE TABLE ficha_exercicio (
+    id INTEGER PRIMARY KEY,
+    treino_id INTEGER NOT NULL REFERENCES treino_planejado(id) ON DELETE CASCADE,
+    ordem INTEGER NOT NULL,
+    grupo TEXT NOT NULL,
+    nome TEXT NOT NULL,
+    series INTEGER NOT NULL CHECK (series > 0),
+    repeticoes TEXT NOT NULL,
+    descanso TEXT NOT NULL
+  );
+  CREATE TABLE preferencia_treino (
+    usuario_id INTEGER PRIMARY KEY REFERENCES usuario(id) ON DELETE CASCADE,
+    respostas_json TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL
+  );
+  `,
+  // 6: objetivo da meta (decisão 47): emagrecer, recomposição ou manter (modo "manter", sem data);
+  //    medidas de cintura e fotos de referência guardadas só no computador
+  `
+  CREATE TABLE meta_nova (
+    id INTEGER PRIMARY KEY,
+    usuario_id INTEGER NOT NULL REFERENCES usuario(id) ON DELETE CASCADE,
+    objetivo TEXT NOT NULL DEFAULT 'emagrecer' CHECK (objetivo IN ('emagrecer', 'recomposicao', 'manter')),
+    peso_alvo_kg REAL NOT NULL CHECK (peso_alvo_kg > 0),
+    modo TEXT NOT NULL CHECK (modo IN ('data', 'ritmo', 'manter')),
+    data_alvo TEXT,
+    ritmo_unidade TEXT CHECK (ritmo_unidade IN ('kg', 'percentual')),
+    ritmo_valor REAL CHECK (ritmo_valor > 0),
+    ativa INTEGER NOT NULL DEFAULT 1 CHECK (ativa IN (0, 1)),
+    versao_parametros TEXT NOT NULL,
+    criada_em TEXT NOT NULL,
+    CHECK (
+      (objetivo = 'emagrecer' AND ((modo = 'data' AND data_alvo IS NOT NULL) OR (modo = 'ritmo' AND ritmo_unidade IS NOT NULL AND ritmo_valor IS NOT NULL)))
+      OR (objetivo IN ('recomposicao', 'manter') AND modo = 'manter')
+    )
+  );
+  INSERT INTO meta_nova (id, usuario_id, objetivo, peso_alvo_kg, modo, data_alvo, ritmo_unidade, ritmo_valor, ativa, versao_parametros, criada_em)
+    SELECT id, usuario_id, 'emagrecer', peso_alvo_kg, modo, data_alvo, ritmo_unidade, ritmo_valor, ativa, versao_parametros, criada_em FROM meta;
+  DROP TABLE meta;
+  ALTER TABLE meta_nova RENAME TO meta;
+  CREATE UNIQUE INDEX meta_uma_ativa ON meta(usuario_id) WHERE ativa = 1;
+
+  CREATE TABLE medida_cintura (
+    usuario_id INTEGER NOT NULL REFERENCES usuario(id) ON DELETE CASCADE,
+    data TEXT NOT NULL,
+    cm REAL NOT NULL CHECK (cm > 0),
+    PRIMARY KEY (usuario_id, data)
+  );
+
+  CREATE TABLE foto (
+    id INTEGER PRIMARY KEY,
+    usuario_id INTEGER NOT NULL REFERENCES usuario(id) ON DELETE CASCADE,
+    tipo TEXT NOT NULL CHECK (tipo IN ('atual', 'objetivo')),
+    data TEXT NOT NULL,
+    arquivo TEXT NOT NULL,
+    criado_em TEXT NOT NULL
+  );
+  `,
+  // 7: respostas das perguntas da rotina (decisão 50), para mostrar de novo ao refazer
+  `
+  CREATE TABLE preferencia_rotina (
+    usuario_id INTEGER PRIMARY KEY REFERENCES usuario(id) ON DELETE CASCADE,
+    respostas_json TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL
+  );
+  `,
+  // 8: proteína do dia (decisão 57): proteína dos alimentos registrados e a opção do plano que a pessoa comeu.
+  //    A opção comida é só para acompanhar a proteína; não muda as calorias do dia.
+  `
+  ALTER TABLE refeicao_item ADD COLUMN taco_id INTEGER;
+  ALTER TABLE refeicao_item ADD COLUMN proteina_g REAL CHECK (proteina_g >= 0);
+  CREATE TABLE opcao_comida (
+    usuario_id INTEGER NOT NULL REFERENCES usuario(id) ON DELETE CASCADE,
+    data TEXT NOT NULL,
+    plano_refeicao_id INTEGER NOT NULL REFERENCES plano_refeicao(id) ON DELETE CASCADE,
+    opcao INTEGER NOT NULL CHECK (opcao > 0),
+    PRIMARY KEY (usuario_id, data, plano_refeicao_id)
+  );
+  `,
+  // 9: progressão de carga (decisão 76): repetições e peso de cada série, por exercício, em cada treino
+  `
+  CREATE TABLE serie_registrada (
+    id INTEGER PRIMARY KEY,
+    usuario_id INTEGER NOT NULL REFERENCES usuario(id) ON DELETE CASCADE,
+    data TEXT NOT NULL,
+    treino_id INTEGER REFERENCES treino_planejado(id) ON DELETE SET NULL,
+    exercicio TEXT NOT NULL,
+    serie INTEGER NOT NULL CHECK (serie > 0),
+    repeticoes INTEGER NOT NULL CHECK (repeticoes >= 0),
+    peso_kg REAL CHECK (peso_kg >= 0)
+  );
+  CREATE INDEX serie_registrada_exercicio ON serie_registrada(usuario_id, exercicio, data);
+  `,
 ];

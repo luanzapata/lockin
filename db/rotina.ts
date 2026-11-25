@@ -139,3 +139,46 @@ export function listarPedidosAtividade(db: Banco, usuarioId: number): { nome: st
     }[]
   ).map((l) => ({ nome: l.nome, codigoAproximado: l.codigo_aproximado }));
 }
+
+// ---------- Ficha do treino montado pelo app (SPEC 3.8, decisão 46) ----------
+
+export interface ExercicioFicha {
+  grupo: string;
+  nome: string;
+  series: number;
+  repeticoes: string;
+  descanso: string;
+}
+
+export function salvarFicha(db: Banco, treinoId: number, exercicios: ExercicioFicha[]): void {
+  transacao(db, () => {
+    db.prepare("DELETE FROM ficha_exercicio WHERE treino_id = ?").run(treinoId);
+    const ins = db.prepare("INSERT INTO ficha_exercicio (treino_id, ordem, grupo, nome, series, repeticoes, descanso) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    exercicios.forEach((x, i) => ins.run(treinoId, i, x.grupo, x.nome, x.series, x.repeticoes, x.descanso));
+  });
+}
+
+/** Fichas dos treinos ativos que foram montados pelo app, por id do treino. */
+export function fichasDosTreinos(db: Banco, usuarioId: number): Record<number, ExercicioFicha[]> {
+  const linhas = db
+    .prepare(
+      `SELECT f.treino_id, f.grupo, f.nome, f.series, f.repeticoes, f.descanso FROM ficha_exercicio f
+       JOIN treino_planejado t ON t.id = f.treino_id WHERE t.usuario_id = ? AND t.ativo = 1 ORDER BY f.treino_id, f.ordem`,
+    )
+    .all(usuarioId) as unknown as (ExercicioFicha & { treino_id: number })[];
+  const r: Record<number, ExercicioFicha[]> = {};
+  for (const { treino_id, ...x } of linhas) (r[treino_id] ??= []).push({ ...x });
+  return r;
+}
+
+export function salvarPreferenciaTreino(db: Banco, usuarioId: number, respostas: unknown): void {
+  db.prepare(
+    `INSERT INTO preferencia_treino (usuario_id, respostas_json, atualizado_em) VALUES (?, ?, ?)
+     ON CONFLICT (usuario_id) DO UPDATE SET respostas_json = excluded.respostas_json, atualizado_em = excluded.atualizado_em`,
+  ).run(usuarioId, JSON.stringify(respostas), agoraIso());
+}
+
+export function obterPreferenciaTreino<T>(db: Banco, usuarioId: number): T | null {
+  const l = db.prepare("SELECT respostas_json FROM preferencia_treino WHERE usuario_id = ?").get(usuarioId) as { respostas_json: string } | undefined;
+  return l ? (JSON.parse(l.respostas_json) as T) : null;
+}

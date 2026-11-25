@@ -38,16 +38,34 @@ export interface RefeicaoParaSalvar {
   opcoes?: { nome?: string | null; itens: ItemAlimento[] }[];
 }
 
-/** Substitui todo o plano de um tipo de dia. Retorna os ids das refeições, na ordem dada. */
+/**
+ * Substitui todo o plano de um tipo de dia. Retorna os ids das refeições, na ordem dada.
+ * Decisão 59: as refeições que já existem são atualizadas no lugar, pela posição (a 1ª continua sendo a 1ª),
+ * para não quebrar o que aponta para elas (refeições registradas que substituem uma do plano e a opção comida).
+ * Só as refeições que sobram são apagadas.
+ */
 export function salvarPlanoAlimentar(db: Banco, usuarioId: number, tipo: TipoDia, refeicoes: RefeicaoParaSalvar[]): number[] {
   return transacao(db, () => {
-    db.prepare("DELETE FROM plano_refeicao WHERE usuario_id = ? AND tipo_dia = ?").run(usuarioId, tipo);
+    const existentes = (
+      db.prepare("SELECT id FROM plano_refeicao WHERE usuario_id = ? AND tipo_dia = ? ORDER BY ordem, id").all(usuarioId, tipo) as { id: number }[]
+    ).map((l) => l.id);
+    for (const id of existentes.slice(refeicoes.length)) db.prepare("DELETE FROM plano_refeicao WHERE id = ?").run(id);
     const insR = db.prepare("INSERT INTO plano_refeicao (usuario_id, tipo_dia, nome, ordem) VALUES (?, ?, ?, ?)");
+    const updR = db.prepare("UPDATE plano_refeicao SET nome = ?, ordem = ? WHERE id = ?");
+    const delI = db.prepare("DELETE FROM plano_item WHERE refeicao_id = ?");
     const insI = db.prepare(
       "INSERT INTO plano_item (refeicao_id, alimento, quantidade, unidade, kcal, taco_id, opcao, opcao_nome) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     );
     return refeicoes.map((r, ordem) => {
-      const id = Number(insR.run(usuarioId, tipo, r.nome, ordem).lastInsertRowid);
+      const reaproveitado = existentes[ordem];
+      let id: number;
+      if (reaproveitado !== undefined) {
+        updR.run(r.nome, ordem, reaproveitado);
+        delI.run(reaproveitado);
+        id = reaproveitado;
+      } else {
+        id = Number(insR.run(usuarioId, tipo, r.nome, ordem).lastInsertRowid);
+      }
       const opcoes = r.opcoes ?? [{ nome: null, itens: r.itens ?? [] }];
       opcoes.forEach((o, n) => {
         for (const i of o.itens) insI.run(id, i.alimento, i.quantidade, i.unidade, i.kcal, i.tacoId ?? null, n + 1, o.nome ?? null);
@@ -105,6 +123,9 @@ export interface ItemRealizado {
   unidade?: string | null;
   kcal: number;
   origem: OrigemItem;
+  /** Alimento da TACO e a proteína da porção (decisão 57); null quando digitado à mão. */
+  tacoId?: number | null;
+  proteinaG?: number | null;
 }
 
 export interface RefeicaoRealizada {
@@ -128,8 +149,10 @@ export function registrarRefeicao(
         .prepare("INSERT INTO refeicao (usuario_id, data, nome, substitui_plano_refeicao_id, criado_em) VALUES (?, ?, ?, ?, ?)")
         .run(usuarioId, data, r.nome, r.substituiPlanoRefeicaoId ?? null, agoraIso()).lastInsertRowid,
     );
-    const ins = db.prepare("INSERT INTO refeicao_item (refeicao_id, alimento, quantidade, unidade, kcal, origem) VALUES (?, ?, ?, ?, ?, ?)");
-    for (const i of r.itens) ins.run(id, i.alimento, i.quantidade ?? null, i.unidade ?? null, i.kcal, i.origem);
+    const ins = db.prepare(
+      "INSERT INTO refeicao_item (refeicao_id, alimento, quantidade, unidade, kcal, origem, taco_id, proteina_g) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    );
+    for (const i of r.itens) ins.run(id, i.alimento, i.quantidade ?? null, i.unidade ?? null, i.kcal, i.origem, i.tacoId ?? null, i.proteinaG ?? null);
     return id;
   });
 }
@@ -142,9 +165,33 @@ export function listarRefeicoes(db: Banco, usuarioId: number, data: string): Ref
   const refeicoes = db
     .prepare("SELECT id, nome, substitui_plano_refeicao_id FROM refeicao WHERE usuario_id = ? AND data = ? ORDER BY id")
     .all(usuarioId, data) as { id: number; nome: string; substitui_plano_refeicao_id: number | null }[];
-  const itens = db.prepare("SELECT alimento, quantidade, unidade, kcal, origem FROM refeicao_item WHERE refeicao_id = ? ORDER BY id");
+  const itens = db.prepare("SELECT alimento, quantidade, unidade, kcal, origem, taco_id, proteina_g FROM refeicao_item WHERE refeicao_id = ? ORDER BY id");
+  type Linha = Omit<ItemRealizado, "tacoId" | "proteinaG"> & { taco_id: number | null; proteina_g: number | null };
   return refeicoes.map((r) => {
-    const lista = (itens.all(r.id) as unknown as ItemRealizado[]).map((i) => ({ ...i }));
+    const lista = (itens.all(r.id) as unknown as Linha[]).map(({ taco_id, proteina_g, ...i }) => ({ ...i, tacoId: taco_id, proteinaG: proteina_g }));
     return { id: r.id, nome: r.nome, substituiPlanoRefeicaoId: r.substitui_plano_refeicao_id, itens: lista, kcal: lista.reduce((s, i) => s + i.kcal, 0) };
   });
+}
+
+// ---------- Opção do plano que a pessoa comeu (decisão 57) ----------
+
+/** Marca (ou desmarca, com `opcao` null) a opção comida numa refeição do plano, num dia. */
+export function marcarOpcaoComida(db: Banco, usuarioId: number, data: string, planoRefeicaoId: number, opcao: number | null): void {
+  validarData(data);
+  if (opcao === null) {
+    db.prepare("DELETE FROM opcao_comida WHERE usuario_id = ? AND data = ? AND plano_refeicao_id = ?").run(usuarioId, data, planoRefeicaoId);
+    return;
+  }
+  db.prepare(
+    `INSERT INTO opcao_comida (usuario_id, data, plano_refeicao_id, opcao) VALUES (?, ?, ?, ?)
+     ON CONFLICT (usuario_id, data, plano_refeicao_id) DO UPDATE SET opcao = excluded.opcao`,
+  ).run(usuarioId, data, planoRefeicaoId, opcao);
+}
+
+export function opcoesComidas(db: Banco, usuarioId: number, data: string): Map<number, number> {
+  const linhas = db.prepare("SELECT plano_refeicao_id, opcao FROM opcao_comida WHERE usuario_id = ? AND data = ?").all(usuarioId, data) as {
+    plano_refeicao_id: number;
+    opcao: number;
+  }[];
+  return new Map(linhas.map((l) => [l.plano_refeicao_id, l.opcao]));
 }

@@ -66,9 +66,9 @@ describe("banco: perfil, peso e meta", () => {
   });
 
   it("meta: só uma ativa; as anteriores ficam no histórico", () => {
-    salvarMeta(db, u, { pesoAlvoKg: 65, modo: "data", dataAlvo: "2026-06-01" }, "v1");
-    salvarMeta(db, u, { pesoAlvoKg: 64, modo: "ritmo", ritmo: { unidade: "kg", valor: 0.4 } }, "v2");
-    expect(obterMetaAtiva(db, u)).toMatchObject({ pesoAlvoKg: 64, modo: "ritmo", ritmo: { unidade: "kg", valor: 0.4 }, versaoParametros: "v2" });
+    salvarMeta(db, u, { objetivo: "emagrecer" as const, pesoAlvoKg: 65, modo: "data", dataAlvo: "2026-06-01" }, "v1");
+    salvarMeta(db, u, { objetivo: "emagrecer" as const, pesoAlvoKg: 64, modo: "ritmo", ritmo: { unidade: "kg", valor: 0.4 } }, "v2");
+    expect(obterMetaAtiva(db, u)).toMatchObject({ objetivo: "emagrecer" as const, pesoAlvoKg: 64, modo: "ritmo", ritmo: { unidade: "kg", valor: 0.4 }, versaoParametros: "v2" });
     expect(historicoDeMetas(db, u)).toHaveLength(2);
   });
 });
@@ -153,5 +153,27 @@ describe("transacao aninhada", () => {
     ).toThrow("falha");
     expect((db.prepare("SELECT count(*) AS n FROM usuario").get() as { n: number }).n).toBe(0);
     expect(db.isTransaction).toBe(false);
+  });
+});
+
+describe("plano alimentar editado depois (decisão 59)", () => {
+  it("mantém os ids das refeições por posição; registros que substituem uma refeição continuam ligados a ela", () => {
+    const db = abrirBanco(":memory:");
+    const u = usuarioPrincipal(db);
+    const item = (kcal: number) => [{ alimento: "x", quantidade: 1, unidade: "porção", kcal }];
+    const [cafe, almoco, jantar] = salvarPlanoAlimentar(db, u, "util", [
+      { nome: "Café", itens: item(300) }, { nome: "Almoço", itens: item(700) }, { nome: "Jantar", itens: item(600) },
+    ]);
+    registrarRefeicao(db, u, "2026-11-24", { nome: "Almoço fora", substituiPlanoRefeicaoId: almoco!, itens: [{ alimento: "PF", kcal: 900, origem: "estimativa" }] });
+
+    const novos = salvarPlanoAlimentar(db, u, "util", [{ nome: "Café da manhã", itens: item(350) }, { nome: "Almoço", itens: item(750) }]);
+    expect(novos).toEqual([cafe, almoco]);
+    expect(obterPlanoAlimentar(db, u, "util").map((r) => [r.nome, r.kcal])).toEqual([["Café da manhã", 350], ["Almoço", 750]]);
+    expect(listarRefeicoes(db, u, "2026-11-24")[0]!.substituiPlanoRefeicaoId).toBe(almoco);
+    expect(obterPlanoAlimentar(db, u, "util").some((r) => r.id === jantar)).toBe(false);
+
+    const tres = salvarPlanoAlimentar(db, u, "util", [{ nome: "A", itens: item(1) }, { nome: "B", itens: item(1) }, { nome: "C", itens: item(1) }]);
+    expect(tres.slice(0, 2)).toEqual([cafe, almoco]);
+    db.close();
   });
 });
