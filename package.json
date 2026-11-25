@@ -2,7 +2,7 @@
   "name": "lock-in",
   "version": "0.1.0",
   "private": true,
-  "description": "Lock IN: controle de treino e dieta com motor de cálculo determinístico",
+  "description": "lockin: controle de treino e dieta com motor de cálculo determinístico",
   "type": "module",
   "scripts": {
     "start": "node --import ./servidor/carregador.mjs servidor/iniciar.ts",

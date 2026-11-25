@@ -21,9 +21,9 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | 1. Validação por profissional | Opcional; não bloqueia nada |
 | 2. Motor de cálculo + testes | ✅ Pronta |
 | 3. Banco de dados local + registros | ✅ Pronta |
-| 4. Telas no computador (navegador) | ⏳ **Em andamento** (blocos A a F prontos: servidor, cadastro, dia a dia, resumos, deslize e saldo, ajustes) |
-| 5. Uso real por algumas semanas + calibração | Pendente |
-| 6. Montar dieta e treino junto com o usuário (SPEC §3.8) | Pendente |
+| 4. Telas no computador (navegador) | ✅ Pronta (blocos A a F: servidor, cadastro, dia a dia, resumos, deslize e saldo, ajustes) |
+| 5. Uso real por algumas semanas + calibração | ⏳ **Em andamento** (uso real desde 25/11/2026; calibrar após 2 a 3 semanas) |
+| 6. Montar dieta e treino junto com o usuário (SPEC §3.8) | 🟡 Boa parte adiantada (montadores de dieta e de treino, ficha própria, cargas); falta ganhar massa e marcas |
 | 7. Nuvem e versão para celular (PWA), opções gratuitas | Pendente |
 | 8. IA + Telegram | Pendente |
 | 9. Contas, LGPD e abertura a outras pessoas | Pendente |
@@ -102,10 +102,14 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 
 ### O que falta
 
-- **Fase 4:** telas no navegador, em blocos: A (servidor, atalho, casca) ✅ → B cadastro ✅ → C dia a dia ✅ →
-  D resumos ✅ → E deslize e saldo ✅ → F ajustes ✅. Antes do uso real (fase 5): zerar os dados de teste no Perfil.
+- **Fase 5 (agora):** o usuário usa o app de verdade desde 25/11/2026. **`dados/lockin.sqlite` tem dados reais:**
+  testes só no banco em memória (`lockin-teste`) ou nos bancos do scratchpad (`lockin-teste-semana-*`). Depois de 2 a 3
+  semanas: comparar o peso real com o previsto, calibrar e decidir o limiar do aviso de divergência (item em aberto 8).
+  Depois de mudar o código, o usuário precisa fechar e reabrir o app (a janela preta) para carregar a versão nova.
+- **Próximo passo sugerido:** usar no celular pela rede Wi-Fi de casa, com código de acesso (o servidor hoje só aceita
+  o próprio PC, 127.0.0.1). A nuvem e o PWA ficam para a fase 7.
+- **Fase 4:** ✅ blocos A a F prontos.
   - Ganhar massa (superávit), item em aberto 10. Análise da foto por IA, item 9 (API paga; o usuário adiou).
-  - O atalho da área de trabalho ainda se chama "Lock IN"; renomear junto com `Abrir Lock IN.cmd` exige refazer o atalho.
   - Montador de dieta, depois: medidas caseiras (colher, concha) além de gramas, e meta de proteína, ambas só com fonte.
   - ~~Cuidado no bloco F (ids das refeições do plano)~~: resolvido pela decisão 59.
 - **Em aberto no SPEC:** o limiar do aviso de divergência entre o peso real e o previsto (decidir na fase 5,
@@ -148,8 +152,8 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `servidor/iniciar.ts` | Liga o servidor e abre o navegador (`npm start`) |
 | `servidor/carregador.mjs` | Deixa o Node rodar o TypeScript do projeto sem pacotes extras |
 | `web/` | Telas em JS puro, sem cálculo (pedem tudo à `/api`): `app.js` (rotas), `ui.js` (utilidades), `cadastro.js` (inclui os montadores de dieta e de treino), `dia.js` (painel e dia), `resumos.js`, `alimentos.js` (busca TACO) |
-| `Abrir Lock IN.cmd` | O que o atalho da área de trabalho executa |
-| `scripts/criar-atalho.mjs` | Cria o atalho "Lock IN" na área de trabalho (`npm run atalho`) |
+| `Abrir lockin.cmd` | O que o atalho da área de trabalho executa |
+| `scripts/criar-atalho.mjs` | Cria o atalho "lockin" na área de trabalho (`npm run atalho`; apaga o antigo "Lock IN") |
 | `*.test.ts` | Testes, ao lado de cada arquivo |
 | `dados/` | Dados pessoais (SQLite). Fica fora do git; fazer backup (ex.: OneDrive) |
 
@@ -162,12 +166,12 @@ npm install          # só na primeira vez, ou após mudar package.json
 npm test             # roda todos os testes
 npm run typecheck    # checa os tipos do TypeScript
 npm start            # abre o app (servidor local + navegador em http://localhost:4321)
-npm run atalho       # cria o atalho "Lock IN" na área de trabalho
+npm run atalho       # cria o atalho "lockin" na área de trabalho
 npm run taco         # converte a planilha da TACO (dados/taco-original/) em dados/taco.json
 npm run pof          # converte a tabela do IBGE (dados/pof-original/) em dados/pof.json
 ```
 
-**Abrir o app:** dois cliques no atalho "Lock IN" da área de trabalho. A janela preta abre minimizada e
+**Abrir o app:** dois cliques no atalho "lockin" da área de trabalho. A janela preta abre minimizada e
 precisa ficar aberta; fechar a janela fecha o app. Abrir de novo com o app já aberto só abre o navegador.
 
 **Testar sem mexer nos dados reais:** `LOCKIN_BANCO=:memory: LOCKIN_PORTA=4399 npm start -- --sem-navegador`

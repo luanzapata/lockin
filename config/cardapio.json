@@ -1,5 +1,5 @@
 {
-  "fonte": "Combinações de refeições do Lock IN (SPEC §3.8, decisão 45). Alimentos e calorias da TACO, 4ª edição (NEPA/UNICAMP, 2011); o número de cada alimento é o da TACO. As gramas abaixo são só o ponto de partida: o motor ajusta as porções para a meta do usuário. Itens 'fixo' (salada, legumes, azeite) não mudam de quantidade.",
+  "fonte": "Combinações de refeições do lockin (SPEC §3.8, decisão 45). Alimentos e calorias da TACO, 4ª edição (NEPA/UNICAMP, 2011); o número de cada alimento é o da TACO. As gramas abaixo são só o ponto de partida: o motor ajusta as porções para a meta do usuário. Itens 'fixo' (salada, legumes, azeite) não mudam de quantidade.",
   "fonteMedidas": "IBGE. Pesquisa de Orçamentos Familiares 2008-2009: Tabela de Medidas Referidas para os Alimentos Consumidos no Brasil. Rio de Janeiro: IBGE, 2011. Cada medida guarda a referência da tabela. A porção do cardápio é dada em medidas inteiras ou meias (passo), com as gramas aproximadas ao lado (decisão 51). Alimentos sem medida na tabela continuam em gramas.",
   "medidas": {
     "53": { "singular": "unidade", "plural": "unidades", "gramas": 50, "passo": 0.5, "referencia": "Pão francês - unidade" },

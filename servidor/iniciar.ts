@@ -1,6 +1,6 @@
 /**
  * Abre o lockin: liga o servidor local e abre o navegador.
- * Uso: `npm start` (ou o atalho "Lock IN" na área de trabalho).
+ * Uso: `npm start` (ou o atalho "lockin" na área de trabalho).
  * Opções: `--sem-navegador` não abre o navegador; LOCKIN_PORTA troca a porta (padrão 4321);
  * LOCKIN_BANCO usa outro arquivo de banco (útil para testar sem mexer nos dados reais).
  * LOCKIN_DATA (AAAA-MM-DD) fixa o dia de hoje, só junto com LOCKIN_BANCO: serve para testar a virada da semana.

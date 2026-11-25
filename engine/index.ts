@@ -1,4 +1,4 @@
-/** Ponto de entrada do motor de cálculo do Lock IN (funções puras). */
+/** Ponto de entrada do motor de cálculo do lockin (funções puras). */
 export * from "./erros";
 export * from "./datas";
 export * from "./config";
