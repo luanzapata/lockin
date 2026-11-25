@@ -17,8 +17,8 @@
   --vermelho: #ff6b6b;
   --grafico: #e5484d;
   --grade: #2a2223;
-  --raio: 18px;
-  --raio-pequeno: 12px;
+  --raio: 0px;
+  --raio-pequeno: 0px;
   --sombra: none;
   color-scheme: dark;
 }
@@ -689,3 +689,40 @@ form.linha-form { display: flex; flex-direction: row; flex-wrap: wrap; align-ite
 .aviso.info p:last-child { margin-bottom: 0; }
 .ajuste-dia li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
 .ajuste-dia > p { margin: 6px 0; font-size: .88rem; }
+
+/* ---------- Visual 8-bit (decisão 91): base escura com molduras de pixel, números em fonte de pixel,
+   barras em blocos e ícones em pixel (web/pixel.js). O resto continua limpo, como antes. ---------- */
+:root {
+  --fonte-pixel: "Press Start 2P", ui-monospace, monospace;
+  --moldura: #3a3031;
+  --moldura-interna: #2a2223;
+}
+/* Janelas: borda reta com uma segunda linha por dentro, como janela de jogo antigo. */
+.cartao, .tile {
+  border: 3px solid var(--moldura);
+  box-shadow: inset 0 0 0 3px var(--superficie), inset 0 0 0 5px var(--moldura-interna);
+}
+.tile.destaque { border-color: #6b2a2c; box-shadow: inset 0 0 0 3px var(--destaque-suave), inset 0 0 0 5px #4a1f21; }
+/* Títulos das janelas e números grandes na fonte de pixel. */
+.cartao h2, .cartao .topo-cartao h2 { font-family: var(--fonte-pixel); font-size: 0.8rem; font-weight: 400; letter-spacing: 0; line-height: 1.6; display: flex; align-items: center; gap: 10px; }
+.tile strong { font-family: var(--fonte-pixel); font-size: 1.15rem; font-weight: 400; letter-spacing: 0; padding: 6px 0 2px; }
+.tile strong.menor { font-size: 0.72rem; line-height: 1.6; white-space: normal; }
+.tile span { display: flex; align-items: center; gap: 8px; }
+.icone-pixel { image-rendering: pixelated; flex: none; }
+/* Barras em blocos. */
+.barra { height: 12px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--grade) 0 9px, transparent 9px 12px); }
+.barra > span { border-radius: 0; -webkit-mask: repeating-linear-gradient(90deg, #000 0 9px, transparent 9px 12px); mask: repeating-linear-gradient(90deg, #000 0 9px, transparent 9px 12px); }
+.barra.fina { height: 10px; }
+/* Botões e etiquetas retos, com um degrau de sombra embaixo (sem brilho nem degradê). */
+.botao { border-radius: 0; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.28); }
+.botao:active { box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.28); }
+.abas, .abas button, .etiqueta, .tendencia, .chip { border-radius: 0; }
+.numeros dd { font-family: var(--fonte-pixel); font-size: 0.95rem; font-weight: 400; letter-spacing: 0; line-height: 1.5; }
+.numeros dd.texto { font-family: inherit; font-size: 1rem; }
+.numeros dt { display: flex; align-items: center; gap: 8px; }
+.proteina-linha strong { display: inline-flex; align-items: center; gap: 6px; vertical-align: -2px; }
+.com-icone { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 600px) {
+  .tile strong { font-size: 0.9rem; }
+  .cartao h2, .cartao .topo-cartao h2 { font-size: 0.72rem; }
+}

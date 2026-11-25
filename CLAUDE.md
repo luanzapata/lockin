@@ -1,7 +1,7 @@
 # lockin: estado do projeto
 
 App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e projeção de chegada à meta.
-**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 90 na seção 11). Leia-o antes de propor mudanças.
+**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 91 na seção 11). Leia-o antes de propor mudanças.
 
 ## Sobre o usuário
 
@@ -97,6 +97,9 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 - **Fase 4, bloco F** (decisões 82 e 83): no Perfil, "Mudar a rotina" (rota `#/rotina`, `mudarRotina`, `/api/rotina`, mostra
   gasto e meta antes e depois), cintura e fotos de progresso (`registrarCinturaDoDia`, `/api/cintura`) e "Apagar e
   recomeçar" (`servicos/zerar.ts`, `/api/zerar`, exige ZERAR e guarda uma cópia do banco em `dados/` antes).
+- **Visual 8-bit** (decisão 91): molduras de pixel, números e títulos na fonte Press Start 2P, barras em blocos e ícones
+  em pixel (`web/pixel.js`, `icone("moeda" | "frango" | "haltere" | "bandeira" | "balanca" | "calendario" | "prato")`).
+  O boneco personalizável ficou para depois.
 - **Identidade** (decisão 48): nome "lockin" minúsculo desenhado em SVG no cabeçalho (`web/marca.svg`), logo de
   fechadura-pessoa (`web/icone.svg`), destaque vermelho em `web/estilo.css`.
 

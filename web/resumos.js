@@ -1,4 +1,5 @@
 // Resumos diário, semanal e mensal (SPEC 6.6). Os números vêm prontos do servidor (motor).
+import { icone } from "./pixel.js";
 import { api, cap, dataBr, DIAS_SEMANA, html, nf, NOME_TIPO, SEMAFORO } from "./ui.js";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -101,13 +102,13 @@ async function telaDiario(alvo, abas, data) {
 
       ${n ? html`
         <dl class="numeros">
-          <div><dt>Comeu</dt><dd>${nf(n.ingestao)} kcal</dd><small>meta do dia: ${nf(r.metaCalorica)} kcal${Math.round(n.comeuMenosMeta) > 0 ? ` · ${nf(n.comeuMenosMeta)} kcal acima` : Math.round(n.comeuMenosMeta) < 0 ? ` · ${nf(-n.comeuMenosMeta)} kcal abaixo` : " · na meta"}</small></div>
+          <div><dt>${icone("moeda")}Comeu</dt><dd>${nf(n.ingestao)} kcal</dd><small>meta do dia: ${nf(r.metaCalorica)} kcal${Math.round(n.comeuMenosMeta) > 0 ? ` · ${nf(n.comeuMenosMeta)} kcal acima` : Math.round(n.comeuMenosMeta) < 0 ? ` · ${nf(-n.comeuMenosMeta)} kcal abaixo` : " · na meta"}</small></div>
           <div><dt>Gastou (estimado)</dt><dd>${nf(n.gastoTotal)} kcal</dd><small>${nf(n.gastoSemDigestao)} kcal + digestão</small></div>
-          <div><dt>Resultado do dia</dt><dd>${textoDeficit(n.deficitFeito)}</dd><small>planejado: déficit de ${nf(n.deficitPlanejado)} kcal · ${textoImpacto(n.impactoDias)}</small></div>
+          <div><dt>${icone("bandeira")}Resultado do dia</dt><dd>${textoDeficit(n.deficitFeito)}</dd><small>planejado: déficit de ${nf(n.deficitPlanejado)} kcal · ${textoImpacto(n.impactoDias)}</small></div>
         </dl>
         ${EXPLICA_SALDO}` : ""}
 
-      <h2>Treino</h2>
+      <h2>${icone("haltere")}Treino</h2>
       <dl class="numeros compacto">
         <div><dt>Planejado</dt><dd class="texto">${r.treinos.planejados.length ? r.treinos.planejados.map((t) => `${t.nome} (${t.minutos} min)`).join("; ") : "Nenhum"}</dd>
           <small>${nf(r.treinos.kcalPrevista)} kcal de treino previstas</small></div>
@@ -134,13 +135,13 @@ async function telaSemanal(alvo, abas, data) {
       <dl class="numeros">
         <div><dt>Meta da semana</dt><dd>${r.metaBatida === null ? "—" : r.metaBatida ? "Batida" : "Não batida"}</dd>
           <small>${r.metaBatida === null ? "nenhum dia fechado ainda" : "déficit realizado vs planejado"}</small></div>
-        <div><dt>Resultado da semana</dt><dd>${textoDeficit(r.deficitDoPeriodo?.feito)}</dd><small>${r.deficitDoPeriodo ? `planejado: déficit de ${nf(r.deficitDoPeriodo.planejado)} kcal · ${textoImpacto(r.impactoDias)}` : "nenhum dia fechado ainda"}</small></div>
-        <div><dt>Comeu em média</dt><dd>${r.medias.ingestao === null ? "—" : `${nf(r.medias.ingestao)} kcal`}</dd><small>meta: ${nf(r.metaCalorica)} kcal/dia</small></div>
+        <div><dt>${icone("bandeira")}Resultado da semana</dt><dd>${textoDeficit(r.deficitDoPeriodo?.feito)}</dd><small>${r.deficitDoPeriodo ? `planejado: déficit de ${nf(r.deficitDoPeriodo.planejado)} kcal · ${textoImpacto(r.impactoDias)}` : "nenhum dia fechado ainda"}</small></div>
+        <div><dt>${icone("moeda")}Comeu em média</dt><dd>${r.medias.ingestao === null ? "—" : `${nf(r.medias.ingestao)} kcal`}</dd><small>meta: ${nf(r.metaCalorica)} kcal/dia</small></div>
         <div><dt>Gasto médio</dt><dd>${r.medias.gastoSemDigestao === null ? "—" : `${nf(r.medias.gastoSemDigestao)} kcal`}</dd><small>sem a digestão</small></div>
       </dl>
       ${EXPLICA_SALDO}
 
-      <h2>Treinos</h2>
+      <h2>${icone("haltere")}Treinos</h2>
       <dl class="numeros compacto">
         <div><dt>Feitos / planejados</dt><dd>${t.feitos} de ${t.planejados}</dd>
           <small>${t.naoFeitos ? `${t.naoFeitos} não feito${t.naoFeitos > 1 ? "s" : ""}` : ""}${t.naoFeitos && t.trocados ? " · " : ""}${t.trocados ? `${t.trocados} trocado${t.trocados > 1 ? "s" : ""}` : ""}</small></div>
@@ -180,13 +181,13 @@ async function telaMensal(alvo, abas, mes) {
       ${graficoPeso(r)}
 
       <dl class="numeros">
-        <div><dt>Peso tendência</dt><dd>${r.peso.fim === null ? "—" : `${nf(r.peso.fim, 1)} kg`}</dd>
+        <div><dt>${icone("balanca")}Peso tendência</dt><dd>${r.peso.fim === null ? "—" : `${nf(r.peso.fim, 1)} kg`}</dd>
           <small>${r.peso.variacao === null ? "dados insuficientes" : `${r.peso.variacao <= 0 ? "−" : "+"}${nf(Math.abs(r.peso.variacao), 1)} kg no mês`}</small></div>
         <div><dt>Ritmo real</dt><dd>${ritmo ? `${ritmo.kgPorSemana <= 0 ? "−" : "+"}${nf(Math.abs(ritmo.kgPorSemana), 2)} kg/sem` : "—"}</dd>
           <small>${ritmo ? `${nf(Math.abs(ritmo.percentualPorSemana), 2)}% do peso por semana` : "precisa de mais registros de peso"}</small></div>
         <div><dt>Projeção de chegada</dt><dd>${proj.tipo === "data" ? dataBr(proj.data) : proj.tipo === "atingida" ? "Atingida" : "—"}</dd>
           <small>${proj.tipo === "sem_queda" ? "o peso não está caindo no ritmo atual" : proj.tipo === "dados_insuficientes" ? "dados insuficientes" : `meta: ${nf(r.pesoAlvoKg, 1)} kg`}</small></div>
-        <div><dt>Resultado do mês</dt><dd>${textoDeficit(r.deficitDoPeriodo?.feito)}</dd><small>${r.deficitDoPeriodo ? `planejado: déficit de ${nf(r.deficitDoPeriodo.planejado)} kcal · ${textoImpacto(r.impactoDias)}` : "nenhum dia fechado ainda"}</small></div>
+        <div><dt>${icone("bandeira")}Resultado do mês</dt><dd>${textoDeficit(r.deficitDoPeriodo?.feito)}</dd><small>${r.deficitDoPeriodo ? `planejado: déficit de ${nf(r.deficitDoPeriodo.planejado)} kcal · ${textoImpacto(r.impactoDias)}` : "nenhum dia fechado ainda"}</small></div>
       </dl>
       ${EXPLICA_SALDO}
 

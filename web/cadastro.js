@@ -4,6 +4,7 @@ import {
   api, aoParar, cap, dataBr, DIAS_CURTOS, DIAS_SEMANA, html, MOTIVOS_SEMAFORO, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO,
 } from "./ui.js";
 import { kcalDaPorcao, ligarBuscaTaco, porcaoDaTaco, tacoInstalada } from "./alimentos.js";
+import { icone } from "./pixel.js";
 
 const ROTULOS = {
   corpo: "Corpo", triagem: "Saúde", meta: "Meta", rotina: "Rotina", treinos: "Treinos",
@@ -1420,7 +1421,7 @@ function fichaSalva(cartao, estado, avancar, ir) {
     <h1>Sua ficha de treino</h1>
     ${montados.map((t) => html`
       <section class="refeicao">
-        <div class="refeicao-topo"><h2>${t.grupoMuscular}</h2><span class="suave">${diasTexto(t.diasDaSemana)} · ${t.minutos} min</span></div>
+        <div class="refeicao-topo"><h2 class="com-icone">${icone("haltere")}${t.grupoMuscular}</h2><span class="suave">${diasTexto(t.diasDaSemana)} · ${t.minutos} min</span></div>
         <table class="tabela ficha">
           <thead><tr><th>Exercício</th><th>Séries</th><th>Repetições</th><th>Descanso</th></tr></thead>
           <tbody>${estado.fichas[t.id].map((x) => html`<tr><td>${x.nome}</td><td>${x.series}</td><td>${x.repeticoes}</td><td>${x.descanso}</td></tr>`)}</tbody>
@@ -1855,7 +1856,7 @@ function desenharBalanco(quadro, b, recarregar, podeAjustarMeta = true) {
   const manter = b.meta.modo === "manter";
   const c = b.composicao;
   quadro.innerHTML = html`
-    <h2>Seu gasto e a sua meta</h2>
+    <h2 class="com-icone">${icone("moeda")}Seu gasto e a sua meta</h2>
     <dl class="numeros conta">
       <div><dt>Basal</dt><dd>${nf(c.basal)} <span class="unidade">kcal</span></dd><small>o corpo em repouso</small></div>
       <div><dt>Dia a dia</dt><dd>+${nf(c.rotina)} <span class="unidade">kcal</span></dd><small>trabalho, deslocamento e tarefas</small></div>
@@ -1878,7 +1879,7 @@ function desenharBalanco(quadro, b, recarregar, podeAjustarMeta = true) {
           Ajustar mantém os mesmos alimentos e opções e muda só as porções.</span>
         <button type="button" class="botao pequeno" id="ajustarCardapio">Ajustar o cardápio à meta</button>
       </div>` : ""}
-    <p class="proteina-meta"><strong>Meta de proteína:</strong> ${nf(b.proteina.gramas)} g por dia
+    <p class="proteina-meta"><strong class="com-icone">${icone("frango", 14)}Meta de proteína:</strong> ${nf(b.proteina.gramas)} g por dia
       <span class="suave">(${nf(b.proteina.gPorKg, 1)} g por kg, ISSN)</span></p>
     <p class="aviso erro" role="alert" hidden id="erroBalanco"></p>`;
   quadro.querySelector("#ajustarCardapio")?.addEventListener("click", async (ev) => {

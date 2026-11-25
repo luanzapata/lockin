@@ -2,6 +2,7 @@
 // A tela só mostra e envia: o servidor (motor) calcula gasto, ingestão, saldo e projeção.
 import { kcalDaPorcao, ligarBuscaTaco, tacoInstalada } from "./alimentos.js";
 import { aoParar, api, cap, dataBr, DIAS_SEMANA, html, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO } from "./ui.js";
+import { icone } from "./pixel.js";
 
 const STATUS = {
   confirmado: { rotulo: "Confirmado", classe: "ok" },
@@ -94,20 +95,20 @@ export async function telaPainel(alvo, irPara) {
     ${p.margemDaSemana > 0 ? html`<p class="aviso info">Margem liberada nesta semana: até ${nf(p.margemDaSemana)} kcal a mais, sem contar como deslize.</p>` : ""}
 
     <div class="tiles">
-      <div class="tile"><span>Calorias comidas</span><strong id="tileCalorias">${pr ? nf(pr.kcalMarcada) : "—"}</strong><small>de ${nf(p.metaCalorica)} kcal (meta de hoje)</small></div>
-      <div class="tile"><span>Proteína comida</span><strong id="tileProteina">${pr ? `${nf(pr.consumidaG)} g` : "—"}</strong><small>de ${pr ? nf(pr.metaG) : "—"} g (meta de hoje)</small></div>
+      <div class="tile"><span>${icone("moeda")}Calorias comidas</span><strong id="tileCalorias">${pr ? nf(pr.kcalMarcada) : "—"}</strong><small>de ${nf(p.metaCalorica)} kcal (meta de hoje)</small></div>
+      <div class="tile"><span>${icone("frango")}Proteína comida</span><strong id="tileProteina">${pr ? `${nf(pr.consumidaG)} g` : "—"}</strong><small>de ${pr ? nf(pr.metaG) : "—"} g (meta de hoje)</small></div>
       ${p.progresso
-        ? html`<div class="tile destaque"><span>Faltam</span><strong>${nf(p.progresso.faltaKg, 1)} kg</strong><small>até ${nf(p.meta.pesoAlvoKg, 1)} kg</small></div>`
+        ? html`<div class="tile destaque"><span>${icone("bandeira")}Faltam</span><strong>${nf(p.progresso.faltaKg, 1)} kg</strong><small>até ${nf(p.meta.pesoAlvoKg, 1)} kg</small></div>`
         : manter && p.peso.tendencia
           ? html`<div class="tile destaque"><span>Referência</span><strong>${sinalKg(p.peso.tendencia.kg - p.meta.pesoAlvoKg)} kg</strong><small>de ${nf(p.meta.pesoAlvoKg, 1)} kg</small></div>`
           : html`<div class="tile"><span>Peso</span><strong>—</strong><small>registre o peso</small></div>`}
-      <div class="tile"><span>Semana</span><strong class="menor">${textoDeficit(p.deficitSemana?.feito)}</strong><small>${p.deficitSemana ? `desde segunda · planejado: ${nf(p.deficitSemana.planejado)} kcal` : "nenhum dia fechado ainda"}</small></div>
+      <div class="tile"><span>${icone("calendario")}Semana</span><strong class="menor">${textoDeficit(p.deficitSemana?.feito)}</strong><small>${p.deficitSemana ? `desde segunda · planejado: ${nf(p.deficitSemana.planejado)} kcal` : "nenhum dia fechado ainda"}</small></div>
     </div>
 
     <div class="grade-painel">
       <section class="cartao linha-dia" id="hoje">
         <div class="topo-cartao">
-          <h2>Linha do dia</h2>
+          <h2>${icone("prato")}Linha do dia</h2>
           ${h.fechamento ? html`<span class="suave">previsão de hoje (plano + o que registrou): ${textoDeficit(h.fechamento.deficitFeito)}</span>` : ""}
         </div>
         <div class="acoes esquerda" id="acoesHoje">
@@ -133,7 +134,7 @@ export async function telaPainel(alvo, irPara) {
             <li class="linha-item treino ${t.naoFeito ? "descanso" : ""}">
               <span class="marcador" aria-hidden="true"></span>
               <div>
-                <strong>${t.titulo ?? t.nome}</strong> <span class="suave">· ${t.minutos} min${t.naoFeito ? " · não treinei hoje" : ""}</span>
+                <strong class="com-icone">${icone("haltere", 14)}${t.titulo ?? t.nome}</strong> <span class="suave">· ${t.minutos} min${t.naoFeito ? " · não treinei hoje" : ""}</span>
                 ${t.naoFeito
                   ? html`<button type="button" class="link" data-treino-feito="${t.id}">Desfazer</button>`
                   : html`<button type="button" class="link" data-nao-treinei="${t.id}">Não vou treinar hoje</button>`}
@@ -161,7 +162,7 @@ export async function telaPainel(alvo, irPara) {
         </section>
 
         <section class="cartao">
-          <h2>Semana</h2>
+          <h2>${icone("calendario")}Semana</h2>
           <div class="semana-bolinhas">
             ${[...p.dias].reverse().map((d) => html`
               <a href="#/dia/${d.data}" class="bolinha ${d.data === p.hoje ? "hoje" : ""} ${d.status}" title="${nomeDoDia(d.data, p.hoje)}: ${STATUS[d.status].rotulo}">
@@ -171,7 +172,7 @@ export async function telaPainel(alvo, irPara) {
         </section>
 
         <section class="cartao">
-          <div class="topo-cartao"><h2>Peso</h2>${p.peso.tendencia ? html`<span class="peso-atual">${nf(p.peso.tendencia.kg, 1)} kg</span>` : ""}</div>
+          <div class="topo-cartao"><h2>${icone("balanca")}Peso</h2>${p.peso.tendencia ? html`<span class="peso-atual">${nf(p.peso.tendencia.kg, 1)} kg</span>` : ""}</div>
           ${graficoPeso(p.pesosRecentes)}
           <form id="formPeso" class="linha" novalidate>
             <label class="campo">Peso de hoje (kg)
@@ -186,7 +187,7 @@ export async function telaPainel(alvo, irPara) {
 
     <div class="grade-painel baixo">
       <section class="cartao">
-        <h2>Sua meta</h2>
+        <h2>${icone("bandeira")}Sua meta</h2>
         <div class="semaforo ${p.semaforo.cor}">
           <div class="semaforo-topo"><span class="luz" aria-hidden="true"></span><strong>${s.titulo}</strong>: ${s.texto}</div>
         </div>
@@ -204,7 +205,7 @@ export async function telaPainel(alvo, irPara) {
       </section>
 
       <section class="cartao">
-        <h2>Últimos dias</h2>
+        <h2>${icone("calendario")}Últimos dias</h2>
         <ul class="itens dias-lista">
           ${p.dias.map((d) => html`
             <li>
@@ -796,10 +797,10 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
   const resumoItens = (itens) => itens.map((i) => `${i.alimento} ${quantidadeTexto(i, medidas)}`).join(" · ");
   caixa.innerHTML = html`
     <div class="proteina-linha">
-      <span><strong>Proteína:</strong> ${nf(pr.consumidaG)} de ${nf(pr.metaG)} g · ${pr.faltaG > 0 ? `faltam ${nf(pr.faltaG)} g` : "meta batida"}</span>
+      <span><strong>${icone("frango", 14)}Proteína:</strong> ${nf(pr.consumidaG)} de ${nf(pr.metaG)} g · ${pr.faltaG > 0 ? `faltam ${nf(pr.faltaG)} g` : "meta batida"}</span>
       <div class="barra fina" role="img" aria-label="${nf(fracao * 100)}% da meta de proteína"><span style="width:${(fracao * 100).toFixed(1)}%"></span></div>
       ${metaKcal ? html`
-        <span><strong>Calorias:</strong> ${nf(pr.kcalMarcada)} de ${nf(metaKcal)} kcal · ${pr.kcalMarcada < metaKcal ? `faltam ${nf(metaKcal - pr.kcalMarcada)} kcal` : pr.kcalMarcada > metaKcal ? `${nf(pr.kcalMarcada - metaKcal)} kcal acima da meta` : "na meta"}</span>
+        <span><strong>${icone("moeda", 14)}Calorias:</strong> ${nf(pr.kcalMarcada)} de ${nf(metaKcal)} kcal · ${pr.kcalMarcada < metaKcal ? `faltam ${nf(metaKcal - pr.kcalMarcada)} kcal` : pr.kcalMarcada > metaKcal ? `${nf(pr.kcalMarcada - metaKcal)} kcal acima da meta` : "na meta"}</span>
         <div class="barra fina kcal" role="img" aria-label="${nf(fracaoKcal * 100)}% da meta de calorias"><span style="width:${(fracaoKcal * 100).toFixed(1)}%"></span></div>` : ""}
     </div>
     ${ctx.foraDaMeta && metaKcal ? html`
