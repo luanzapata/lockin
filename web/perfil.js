@@ -1,25 +1,29 @@
 // Perfil (decisões 68 e 69): os dados da pessoa, a meta atual e a opção de mudar a meta.
 // A tela só mostra e envia: o servidor (motor) avalia a meta nova com o semáforo completo.
-import { destinoHtml, mensagemMeta, OBJETIVOS, previaHtml, reduzirFoto, ritmoHtml } from "./cadastro.js";
+import { blocoDefinicao, destinoHtml, mensagemMeta, NIVEIS, OBJETIVOS, previaHtml, reduzirFoto, ritmoHtml } from "./cadastro.js";
 import { aoParar, api, dataBr, html, mostrarErro, nf, numero, SEMAFORO } from "./ui.js";
+import { icone } from "./pixel.js";
 
-const METODOS = { dexa: "DEXA", bioimpedancia_clinica: "bioimpedância clínica", dobras_profissional: "dobras cutâneas (profissional)" };
+const METODOS = { estimativa_visual: "estimativa visual", dexa: "DEXA", bioimpedancia_clinica: "bioimpedância clínica", dobras_profissional: "dobras cutâneas (profissional)" };
 
 export async function telaPerfil(alvo) {
   const p = await api("perfil");
   const m = p.meta;
   const manter = m.modo === "manter";
+  const definir = m.objetivo === "recomposicao";
   const s = SEMAFORO[p.previa.cor];
   alvo.innerHTML = html`
     <header class="cabeca-dia">
       <div><p class="sobre">Perfil</p><h1>Seus dados e a sua meta</h1></div>
     </header>
 
-    <div class="grade-painel">
+    <div class="grade-perfil">
       <section class="cartao">
         <h2>Sua meta</h2>
-        <p class="meta-titulo">${OBJETIVOS[manter ? "recomposicao" : "emagrecer"].titulo}
-          <span class="suave">· ${manter ? `peso de referência ${nf(m.pesoAlvoKg, 1)} kg` : `${nf(m.pesoAlvoKg, 1)} kg até ${dataBr(p.previa.deficit.dataAlvo)}`}</span></p>
+        <p class="meta-titulo">${OBJETIVOS[definir ? "recomposicao" : "emagrecer"].titulo}
+          <span class="suave">· ${manter ? `peso de referência ${nf(m.pesoAlvoKg, 1)} kg`
+            : m.gordura ? `${NIVEIS[m.gordura.nivel].titulo}, ${nf(m.gordura.alvoPct)}% de gordura até ${dataBr(m.dataAlvo)}`
+            : `${nf(m.pesoAlvoKg, 1)} kg até ${dataBr(p.previa.deficit.dataAlvo)}`}</span></p>
         <div class="semaforo ${p.previa.cor}">
           <div class="semaforo-topo"><span class="luz" aria-hidden="true"></span><strong>${s.titulo}</strong>: ${s.texto}</div>
         </div>
@@ -28,7 +32,11 @@ export async function telaPerfil(alvo) {
         <div id="editorMeta"></div>
       </section>
 
-      <div class="coluna-painel">
+      <section class="cartao">
+        <h2 class="com-icone">${icone("bandeira")}Seu progresso</h2>
+        ${barraProgresso(p.progresso)}
+      </section>
+
         <section class="cartao">
           <h2>Seus dados</h2>
           <dl class="lista-dados">
@@ -45,6 +53,10 @@ export async function telaPerfil(alvo) {
           </dl>
           <p class="suave dica">Altura e data de nascimento vêm do cadastro. O peso muda pelos registros do painel.</p>
         </section>
+    </div>
+
+    <div class="grade-painel baixo">
+      <div class="coluna-painel">
 
         <section class="cartao">
           <h2>Sua rotina</h2>
@@ -55,7 +67,7 @@ export async function telaPerfil(alvo) {
 
         <section class="cartao" id="corpo">
           <h2>Acompanhar o corpo</h2>
-          <p class="suave">${manter
+          <p class="suave">${definir
             ? "Para definir o corpo, o peso muda pouco: a cintura e as fotos mostram melhor o progresso."
             : "A balança é o principal, mas a cintura e as fotos ajudam a ver a mudança."}</p>
           <form id="fCintura" class="linha-form" novalidate>
@@ -70,6 +82,9 @@ export async function telaPerfil(alvo) {
           <h3>Fotos de progresso</h3>
           <div id="galeria"></div>
         </section>
+      </div>
+
+      <div class="coluna-painel">
 
         <section class="cartao zerar">
           <h2>Começar do zero</h2>
@@ -88,7 +103,7 @@ export async function telaPerfil(alvo) {
           <h2>Histórico de metas</h2>
           <ol class="itens historico-metas">
             ${[...p.historicoDeMetas].reverse().map((h, i) => html`
-              <li><span>${h.modo === "manter" ? "Definir o corpo" : `Emagrecer até ${nf(h.pesoAlvoKg, 1)} kg`}</span>
+              <li><span>${h.objetivo === "recomposicao" ? `Definir o corpo${h.gordura ? ` · ${NIVEIS[h.gordura.nivel].titulo} (${nf(h.gordura.alvoPct)}%)` : ""}` : `Emagrecer até ${nf(h.pesoAlvoKg, 1)} kg`}</span>
                 <span class="suave">${i === 0 ? "atual · " : ""}desde ${dataBr(h.criadaEm.slice(0, 10))}</span></li>`)}
           </ol>
         </section>
@@ -185,8 +200,9 @@ async function galeria(caixa) {
 
 /** Editor da meta: objetivo, peso-alvo e data ou ritmo, com o semáforo completo ao vivo (decisão 69). */
 function editorMeta(caixa, p, recarregar) {
-  let objetivo = p.meta.modo === "manter" ? "recomposicao" : "emagrecer";
-  const m = p.meta.modo === "manter" ? null : p.meta;
+  let objetivo = p.meta.objetivo === "recomposicao" ? "recomposicao" : "emagrecer";
+  const m = p.meta.objetivo === "recomposicao" ? null : p.meta;
+  let definicao = null;
   const desenhar = () => {
     caixa.innerHTML = html`
       <form id="fMeta" class="editor-meta" novalidate>
@@ -211,7 +227,7 @@ function editorMeta(caixa, p, recarregar) {
             <label class="campo">Unidade
               <select name="unidade"><option value="percentual">% do peso</option><option value="kg" ${m?.modo === "ritmo" && m.ritmo.unidade === "kg" ? "selected" : ""}>kg</option></select>
             </label>
-          </div>` : ""}
+          </div>` : html`<div id="definicao" class="definicao"></div>`}
         <div id="previaMeta" class="previa"></div>
         <p class="aviso erro" role="alert" hidden></p>
         <div class="acoes esquerda">
@@ -221,7 +237,10 @@ function editorMeta(caixa, p, recarregar) {
       </form>`;
     const f = caixa.querySelector("#fMeta");
     const ler = () => {
-      if (objetivo !== "emagrecer") return { objetivo };
+      if (objetivo !== "emagrecer") {
+        const parte = definicao?.ler();
+        return parte ? { objetivo, ...parte } : null;
+      }
       const alvo = numero(f.alvo.value);
       if (!alvo) return null;
       if (f.modo.value === "data") return f.data.value ? { objetivo, pesoAlvoKg: alvo, modo: "data", dataAlvo: f.data.value } : null;
@@ -242,26 +261,29 @@ function editorMeta(caixa, p, recarregar) {
     };
     const atualizar = aoParar(async () => {
       const def = ler();
-      if (!def) return (previa.innerHTML = html`<p class="suave">Preencha o peso-alvo e a data ou o ritmo.</p>`);
+      if (!def) return (previa.innerHTML = html`<p class="suave">${objetivo === "emagrecer" ? "Preencha o peso-alvo e a data ou o ritmo." : "Escolha a data para chegar."}</p>`);
       try {
         const r = await api("cadastro/meta/previa", { body: def });
         // Com rotina e treinos conhecidos, o semáforo já é o completo.
-        previa.innerHTML = html`${objetivo === "emagrecer" ? previaHtml(r, p.hoje) : ritmoHtml(r)}${destinoHtml(r)}`;
+        previa.innerHTML = html`${objetivo === "emagrecer" || r.destino.gordura ? previaHtml(r, p.hoje) : ritmoHtml(r)}${destinoHtml(r)}`;
         previa.querySelectorAll("[data-usar]").forEach((b) => b.addEventListener("click", () => usarData(b.dataset.usar)));
       } catch (e) {
         previa.innerHTML = html`<div class="aviso erro">${mensagemMeta(e)}</div>`;
       }
     });
     caixa.querySelectorAll("[data-objetivo]").forEach((b) => b.addEventListener("click", () => ((objetivo = b.dataset.objetivo), desenhar())));
-    f.addEventListener("input", atualizar);
-    f.addEventListener("change", () => (campos(), atualizar()));
+    const doBloco = (ev) => ev.target.closest?.("#definicao");
+    f.addEventListener("input", (ev) => !doBloco(ev) && atualizar());
+    f.addEventListener("change", (ev) => !doBloco(ev) && (campos(), atualizar()));
+    definicao = objetivo === "emagrecer" ? null
+      : blocoDefinicao(caixa.querySelector("#definicao"), { hoje: p.hoje, atual: p.meta.objetivo === "recomposicao" ? p.meta : null, aoMudar: atualizar });
     caixa.querySelector("#cancelarMeta").addEventListener("click", () => (caixa.innerHTML = ""));
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       const erro = caixa.querySelector(".aviso.erro");
       mostrarErro(erro, null);
       const def = ler();
-      if (!def) return mostrarErro(erro, new Error("Preencha o peso-alvo e a data ou o ritmo."));
+      if (!def) return mostrarErro(erro, new Error(objetivo === "emagrecer" ? "Preencha o peso-alvo e a data ou o ritmo." : "Escolha a data para chegar."));
       try {
         await api("perfil/meta", { body: def });
         caixa.innerHTML = html`
@@ -287,4 +309,44 @@ function editorMeta(caixa, p, recarregar) {
     atualizar();
   };
   desenhar();
+}
+
+// ---------- Barra de progresso (decisão 92) ----------
+
+/** Texto de onde veio o % de gordura de hoje. */
+function fonteDoProgresso(pr) {
+  if (pr.fonte.tipo === "cintura") return `Hoje: estimativa pela cintura de ${dataBr(pr.fonte.data)}.`;
+  if (pr.fonte.tipo === "peso") return "Hoje: pelo peso tendência, supondo os músculos iguais.";
+  return "Meça a cintura no Perfil a cada uma ou duas semanas para a barra andar.";
+}
+
+/** Barra do começo até a meta: % de gordura (definir o corpo com nível) ou peso (emagrecer). */
+function barraProgresso(pr) {
+  if (!pr) {
+    return html`<p class="suave">Sem barra de chegada: o objetivo é manter o peso. Para ter uma, escolha um nível de definição em
+      <strong>Mudar a meta</strong>.</p>`;
+  }
+  const g = pr.tipo === "gordura";
+  const un = g ? "%" : " kg";
+  const ini = g ? pr.inicialPct : pr.inicialKg;
+  const agora = g ? pr.atualPct : pr.atualKg;
+  const fim = g ? pr.alvoPct : pr.alvoKg;
+  const pct = Math.round(pr.fracao * 100);
+  const semanas = pr.dataAlvo && pr.diasRestantes ? Math.ceil(pr.diasRestantes / 7) : null;
+  return html`
+    <div class="progresso-meta">
+      <div class="progresso-topo">
+        <span>${g ? "Gordura" : "Peso"} hoje <strong>${nf(agora, 1)}${un}</strong></span>
+        <span class="progresso-pct">${nf(pct)}%</span>
+      </div>
+      <div class="barra grossa" role="img" aria-label="${nf(pct)}% do caminho até a meta">
+        <span style="width:${(pr.fracao * 100).toFixed(1)}%"></span>
+      </div>
+      <div class="progresso-pontas">
+        <span><small class="suave">Começo</small><strong>${nf(ini, 1)}${un}</strong><small class="suave">${dataBr(pr.inicio)}</small></span>
+        <span class="fim"><small class="suave">${icone("bandeira", 12)} Meta</small><strong>${nf(fim, g ? 0 : 1)}${un}</strong>
+          ${pr.dataAlvo ? html`<small class="suave">${dataBr(pr.dataAlvo)}</small>` : ""}</span>
+      </div>
+      <p class="suave dica">${g ? fonteDoProgresso(pr) : "Pelo peso tendência, a média dos últimos dias."}${semanas ? ` Faltam cerca de ${nf(semanas)} semanas.` : ""}</p>
+    </div>`;
 }

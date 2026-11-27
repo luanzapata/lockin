@@ -9,7 +9,7 @@ import {
 } from "../engine/config";
 import { type FichaProposta, modeloDeFicha, montarTreino } from "../engine/treino";
 import { type CardapioProposto, montarCardapio, reescalarOpcao } from "../engine/cardapio";
-import { type Data, idadeEmAnos, validarData } from "../engine/datas";
+import { type Data, diasEntre, idadeEmAnos, validarData } from "../engine/datas";
 import { ErroMotor } from "../engine/erros";
 import { type BlocoRotina, MINUTOS_DO_DIA, selecionarVariante } from "../engine/gasto";
 import { verificarPlanoAlimentar } from "../engine/metaCalorica";
@@ -17,12 +17,19 @@ import { avaliarTriagem } from "../engine/triagem";
 import { type RespostasDia, rotinaDasRespostas } from "../engine/rotinaSimples";
 import { imc } from "../engine/basal";
 import { macrosDaPorcao } from "../engine/alimentos";
-import { faixaPesoSaudavel, type Objetivo, proteinaDiaria, sugerirObjetivo } from "../engine/objetivo";
+import { faixaPesoSaudavel, type Objetivo, progressoDaMeta, proteinaDiaria, sugerirObjetivo } from "../engine/objetivo";
+import {
+  alvoDoNivel, gorduraComOPeso, gorduraPelaCintura, NIVEIS_GORDURA, type NivelGordura, niveisDeDefinicao, pesoParaGordura,
+  progressoDaGordura,
+} from "../engine/gordura";
+import { sugerirDatas } from "../engine/sugestao";
 import {
   type ItemAlimento, obterPlanoAlimentar, type RefeicaoPlano, obterPreferenciaDieta, type RefeicaoParaSalvar, salvarPlanoAlimentar, salvarPreferenciaDieta,
 } from "../db/alimentacao";
 import { type Banco, agoraIso, transacao } from "../db/conexao";
-import { comObjetivo, type DefinicaoMeta, historicoDeMetas, listarCinturas, obterMetaAtiva, registrarCintura } from "../db/metas";
+import {
+  comObjetivo, type DefinicaoMeta, historicoDeMetas, listarCinturas, type Meta, obterMetaAtiva, registrarCintura,
+} from "../db/metas";
 import { listarPesos, registrarPeso } from "../db/pesos";
 import {
   type TipoDia, desativarTreinoPlanejado, fichasDosTreinos, listarTreinosPlanejados, obterBlocosDoPerfil, obterDiasDaSemana,
@@ -192,12 +199,52 @@ function pesoDeReferencia(db: Banco, usuarioId: number, hoje: Data, P: Parametro
   return Math.round(pt.kg * 10) / 10;
 }
 
+/** Cintura opcional enviada junto com a meta (decisão 92): vazio = usar a última medida. */
+function cinturaDaEntrada(v: unknown): number | null {
+  return v === null || v === undefined || v === "" ? null : numeroPositivo(v, "a cintura em cm");
+}
+
+/**
+ * Gordura de hoje (decisão 92): a medida do cadastro, se o método for confiável; senão, a estimativa pela cintura
+ * (a enviada agora ou a última registrada). Sem nenhuma das duas, devolve null.
+ */
+function gorduraDeHoje(db: Banco, usuarioId: number, cinturaCm: number | null, P: Parametros) {
+  const corpo = exigirCorpo(obterPerfil(db, usuarioId));
+  if (corpo.gordura && P.metodosGorduraConfiaveis.includes(corpo.gordura.metodo)) {
+    return { pct: corpo.gordura.percentual, metodo: "medida" as const, cinturaCm: null };
+  }
+  const cm = cinturaCm ?? listarCinturas(db, usuarioId).at(-1)?.cm ?? null;
+  if (cm === null) return null;
+  const pct = gorduraPelaCintura({ sexo: corpo.sexo, alturaCm: corpo.alturaCm, cinturaCm: cm }, P);
+  if (!(pct > 0 && pct < 100)) invalido("Confira a medida da cintura: com ela a estimativa de gordura fica fora do possível.", { campo: "cintura" });
+  return { pct, metodo: "cintura" as const, cinturaCm: cm };
+}
+
+const umaCasa = (v: number) => Math.round(v * 10) / 10;
+
 function lerDefinicaoMeta(db: Banco, usuarioId: number, d: unknown, hoje: Data, P: Parametros): DefinicaoMeta {
   const e = (d ?? {}) as Record<string, unknown>;
   const objetivo = e.objetivo ?? "emagrecer";
   // "manter" foi unido a "definir o corpo" (decisão 49).
   if (objetivo === "recomposicao" || objetivo === "manter") {
-    return { objetivo: "recomposicao", pesoAlvoKg: pesoDeReferencia(db, usuarioId, hoje, P), modo: "manter" };
+    const pesoRef = pesoDeReferencia(db, usuarioId, hoje, P);
+    if (e.nivel === null || e.nivel === undefined || e.nivel === "") return { objetivo: "recomposicao", pesoAlvoKg: pesoRef, modo: "manter" };
+    // Decisão 92: nível de definição → meta de % de gordura, peso de chegada e data.
+    if (!NIVEIS_GORDURA.includes(e.nivel as NivelGordura)) invalido("Escolha o nível de definição.", { campo: "nivel" });
+    const nivel = e.nivel as NivelGordura;
+    const g = gorduraDeHoje(db, usuarioId, cinturaDaEntrada(e.cinturaCm), P);
+    if (!g) invalido("Informe a medida da cintura para o app estimar a sua gordura de hoje.", { campo: "cintura" });
+    const corpo = exigirCorpo(obterPerfil(db, usuarioId));
+    const alvoPct = alvoDoNivel(nivel, corpo.sexo, P);
+    const inicialPct = umaCasa(g.pct);
+    if (alvoPct >= inicialPct) invalido("Você já está nesse nível de definição. Escolha outro ou só manter.", { campo: "nivel" });
+    return {
+      objetivo: "recomposicao",
+      pesoAlvoKg: umaCasa(pesoParaGordura({ pesoKg: pesoRef, gorduraAtualPct: inicialPct, gorduraAlvoPct: alvoPct })),
+      modo: "data",
+      dataAlvo: validarData(texto(e.dataAlvo, "a data para chegar")),
+      gordura: { inicialPct, alvoPct, nivel, metodo: g.metodo },
+    };
   }
   if (objetivo !== "emagrecer") invalido("Escolha o seu objetivo.", { campo: "objetivo" });
   const pesoAlvoKg = numeroPositivo(e.pesoAlvoKg, "o peso-alvo em kg");
@@ -210,6 +257,37 @@ function lerDefinicaoMeta(db: Banco, usuarioId: number, d: unknown, hoje: Data, 
   invalido("Escolha definir a meta por data ou por ritmo.", { campo: "modo" });
 }
 
+/**
+ * Decisão 92: a gordura de hoje e os níveis de definição para escolher, cada um com a meta de %, o peso de chegada
+ * estimado e a data sugerida (a primeira verde do semáforo, ou a primeira que não é vermelha).
+ */
+export function niveisDeDefinicaoDoCadastro(
+  db: Banco, usuarioId: number, e: Record<string, unknown>, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO,
+) {
+  exigirEtapaLiberada(db, usuarioId, "meta");
+  const corpo = exigirCorpo(obterPerfil(db, usuarioId));
+  const pesoKg = pesoDeReferencia(db, usuarioId, hoje, P);
+  const g = gorduraDeHoje(db, usuarioId, cinturaDaEntrada(e.cinturaCm), P);
+  const ultimaCintura = listarCinturas(db, usuarioId).at(-1) ?? null;
+  if (!g) return { gorduraPct: null, metodo: null, pesoKg, ultimaCintura, niveis: [] };
+  let G: number | null = null;
+  try {
+    G = gastoDaSemana(db, usuarioId, hoje, P, C, hoje).gMedio;
+  } catch (erro) {
+    if (!(erro instanceof ErroMotor && erro.codigo === "CADASTRO_INCOMPLETO")) throw erro;
+  }
+  const gorduraPct = umaCasa(g.pct);
+  return {
+    gorduraPct, metodo: g.metodo, pesoKg, ultimaCintura,
+    niveis: niveisDeDefinicao({ sexo: corpo.sexo, pesoKg, gorduraAtualPct: gorduraPct }, P).map((n) => {
+      if (!n.disponivel) return { ...n, dataSugerida: null };
+      const pesoAlvoKg = umaCasa(n.pesoAlvoKg!);
+      const datas = sugerirDatas({ pesoTendencia: pesoKg, pesoAlvo: pesoAlvoKg, hoje, G, sexo: corpo.sexo }, P);
+      return { ...n, pesoAlvoKg, dataSugerida: datas.primeiraVerde ?? datas.primeiraSegura };
+    }),
+  };
+}
+
 /** Onde a pessoa quer chegar, para a tela mostrar o destino (decisão 47). */
 export interface DestinoObjetivo {
   objetivo: Objetivo;
@@ -220,6 +298,8 @@ export interface DestinoObjetivo {
   faixaSaudavel: { minKg: number; maxKg: number };
   proteina: { gramas: number; gPorKg: number; pesoBaseKg: number };
   cinturaCm: number | null;
+  /** Decisão 92: % de gordura do começo e a meta do nível escolhido (só em definir o corpo com nível). */
+  gordura: { inicialPct: number; alvoPct: number; nivel: NivelGordura; metodo: "medida" | "cintura" } | null;
 }
 
 export type PreviaObjetivo = PreviaMeta & { destino: DestinoObjetivo };
@@ -237,6 +317,7 @@ function destinoDaMeta(db: Banco, usuarioId: number, def: DefinicaoMeta, hoje: D
     faixaSaudavel: faixaPesoSaudavel(corpo.alturaCm, P),
     proteina: proteinaDiaria({ objetivo: def.objetivo, pesoAtualKg, pesoAlvoKg: def.pesoAlvoKg }, P),
     cinturaCm: cinturas.at(-1)?.cm ?? null,
+    gordura: "gordura" in def ? def.gordura : null,
   };
 }
 
@@ -244,6 +325,12 @@ export function previaMeta(db: Banco, usuarioId: number, def: unknown, hoje: Dat
   exigirEtapaLiberada(db, usuarioId, "meta");
   const definicao = lerDefinicaoMeta(db, usuarioId, def, hoje, P);
   return { ...previaDaMeta(db, usuarioId, definicao, hoje, P, C), destino: destinoDaMeta(db, usuarioId, definicao, hoje, P) };
+}
+
+/** A cintura medida para a meta (decisão 92) entra no acompanhamento, uma por dia. */
+function guardarCinturaDaMeta(db: Banco, usuarioId: number, def: unknown, hoje: Data) {
+  const cm = cinturaDaEntrada((def as Record<string, unknown> | null)?.cinturaCm);
+  if (cm !== null) registrarCintura(db, usuarioId, hoje, cm);
 }
 
 export function obterRascunhoMeta(db: Banco, usuarioId: number): DefinicaoMeta | null {
@@ -272,6 +359,7 @@ export function guardarRascunhoMeta(db: Banco, usuarioId: number, def: unknown, 
   exigirEtapaLiberada(db, usuarioId, "meta");
   const definicao = lerDefinicaoMeta(db, usuarioId, def, hoje, P);
   const previa = previaMeta(db, usuarioId, definicao, hoje, P, C);
+  guardarCinturaDaMeta(db, usuarioId, def, hoje);
   db.prepare(
     `INSERT INTO rascunho_meta (usuario_id, definicao_json, atualizado_em) VALUES (?, ?, ?)
      ON CONFLICT (usuario_id) DO UPDATE SET definicao_json = excluded.definicao_json, atualizado_em = excluded.atualizado_em`,
@@ -913,8 +1001,55 @@ export function perfilDoUsuario(db: Banco, usuarioId: number, hoje: Data, P: Par
     meta,
     previa,
     destino: destinoDaMeta(db, usuarioId, meta, hoje, P),
-    historicoDeMetas: historicoDeMetas(db, usuarioId).map((m) => ({ objetivo: m.objetivo, modo: m.modo, pesoAlvoKg: m.pesoAlvoKg, criadaEm: m.criadaEm })),
+    historicoDeMetas: historicoDeMetas(db, usuarioId).map((m) => ({
+      objetivo: m.objetivo, modo: m.modo, pesoAlvoKg: m.pesoAlvoKg, criadaEm: m.criadaEm, gordura: "gordura" in m ? m.gordura : null,
+    })),
     corpoAtual: tendencia ? { pesoKg: tendencia.kg, imc: imc(tendencia.kg, corpo.alturaCm), faixaSaudavel: faixaPesoSaudavel(corpo.alturaCm, P) } : null,
+    progresso: progressoDoPerfil(db, usuarioId, meta, hoje, P),
+  };
+}
+
+/**
+ * Barra de progresso do Perfil (decisão 92), desde que a meta atual começou.
+ * - Definir o corpo com nível: % de gordura do começo até a meta. O % de hoje vem da última cintura medida depois
+ *   do começo (quando a meta usou a cintura) ou do peso tendência com a massa magra igual (quando usou uma medida).
+ * - Emagrecer: peso do começo até o peso-alvo.
+ * - Definir o corpo sem nível: sem barra.
+ */
+function progressoDoPerfil(db: Banco, usuarioId: number, meta: Meta, hoje: Data, P: Parametros) {
+  const inicio = meta.criadaEm.slice(0, 10);
+  const pesos = listarPesos(db, usuarioId, hoje);
+  const pesoInicio = tendenciaAte(pesos, inicio, P) ?? pesos[0] ?? null;
+  const tendencia = tendenciaAte(pesos, hoje, P);
+  if (meta.modo === "manter") return null;
+  const diasTotais = diasEntre(inicio, meta.modo === "data" ? meta.dataAlvo : inicio);
+  const diasPassados = diasEntre(inicio, hoje);
+  if ("gordura" in meta) {
+    const g = meta.gordura;
+    const corpo = exigirCorpo(obterPerfil(db, usuarioId));
+    let atualPct = g.inicialPct;
+    let fonte: { tipo: "inicio" | "cintura" | "peso"; data: string | null } = { tipo: "inicio", data: inicio };
+    if (g.metodo === "cintura") {
+      const c = listarCinturas(db, usuarioId).filter((x) => x.data >= inicio).at(-1);
+      if (c) {
+        atualPct = gorduraPelaCintura({ sexo: corpo.sexo, alturaCm: corpo.alturaCm, cinturaCm: c.cm }, P);
+        fonte = { tipo: "cintura", data: c.data };
+      }
+    } else if (pesoInicio && tendencia) {
+      atualPct = gorduraComOPeso({ pesoInicialKg: pesoInicio.kg, gorduraInicialPct: g.inicialPct, pesoAtualKg: tendencia.kg });
+      fonte = { tipo: "peso", data: tendencia.data ?? hoje };
+    }
+    return {
+      tipo: "gordura" as const, inicio, dataAlvo: meta.dataAlvo, nivel: g.nivel, inicialPct: g.inicialPct, alvoPct: g.alvoPct,
+      atualPct: umaCasa(atualPct), fonte, diasRestantes: Math.max(diasEntre(hoje, meta.dataAlvo), 0),
+      ...progressoDaGordura({ inicialPct: g.inicialPct, atualPct, alvoPct: g.alvoPct, diasPassados, diasTotais }),
+    };
+  }
+  if (!pesoInicio || !tendencia) return null;
+  const pr = progressoDaMeta({ pesoInicialKg: pesoInicio.kg, pesoAtualKg: tendencia.kg, pesoAlvoKg: meta.pesoAlvoKg });
+  return {
+    tipo: "peso" as const, inicio, dataAlvo: meta.modo === "data" ? meta.dataAlvo : null,
+    inicialKg: pesoInicio.kg, atualKg: tendencia.kg, alvoKg: meta.pesoAlvoKg, ...pr,
   };
 }
 
@@ -950,5 +1085,6 @@ export function mudarMeta(db: Banco, usuarioId: number, def: unknown, hoje: Data
   if (!obterMetaAtiva(db, usuarioId)) throw new ErroMotor("CADASTRO_INCOMPLETO", "Conclua o cadastro primeiro.", { item: "meta" });
   const definicao = lerDefinicaoMeta(db, usuarioId, def, hoje, P);
   const r = definirMeta(db, usuarioId, definicao, hoje, P, C);
+  guardarCinturaDaMeta(db, usuarioId, def, hoje);
   return { ...r, destino: destinoDaMeta(db, usuarioId, definicao, hoje, P) };
 }

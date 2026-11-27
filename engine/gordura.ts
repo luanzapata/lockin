@@ -1,0 +1,88 @@
+/**
+ * Percentual de gordura e nível de definição (decisão 92), para o objetivo "definir o corpo".
+ *
+ * - Gordura de hoje: a medida do cadastro quando o método é confiável (DEXA, bioimpedância clínica, dobras por
+ *   profissional); sem ela, a estimativa pela cintura e pela altura (RFM, Woolcott e Bergman, 2018).
+ * - Níveis de definição: faixas do American Council on Exercise; a meta de cada nível é o limite de cima da faixa.
+ * - Peso de chegada: a conta conservadora supõe que a massa magra (músculo, ossos, água) fica igual e só a gordura
+ *   sai. Se a pessoa ganhar músculo, chega ao mesmo % de gordura com um peso um pouco maior.
+ *
+ * Funções puras; todos os números vêm de `config/parametros.json`.
+ */
+import type { Parametros, Sexo } from "./config";
+import { ErroMotor, exigirPositivo } from "./erros";
+
+export type MetodoGordura = "medida" | "cintura";
+export type NivelGordura = "definido" | "em_forma" | "media";
+export const NIVEIS_GORDURA: readonly NivelGordura[] = ["definido", "em_forma", "media"];
+
+/** RFM: constante − fator × (altura ÷ cintura). Resultado em % de gordura. */
+export function gorduraPelaCintura(e: { sexo: Sexo; alturaCm: number; cinturaCm: number }, P: Parametros): number {
+  exigirPositivo(e.alturaCm, "altura");
+  exigirPositivo(e.cinturaCm, "cintura");
+  const constante = e.sexo === "masculino" ? P.rfmConstanteMasculino : P.rfmConstanteFeminino;
+  return constante - P.rfmFatorAlturaCintura * (e.alturaCm / e.cinturaCm);
+}
+
+/** Meta de % de gordura de cada nível, para o sexo. */
+export function alvoDoNivel(nivel: NivelGordura, sexo: Sexo, P: Parametros): number {
+  const m = sexo === "masculino";
+  if (nivel === "definido") return m ? P.gorduraDefinidoMasculino : P.gorduraDefinidoFeminino;
+  if (nivel === "em_forma") return m ? P.gorduraEmFormaMasculino : P.gorduraEmFormaFeminino;
+  if (nivel === "media") return m ? P.gorduraMediaMasculino : P.gorduraMediaFeminino;
+  throw new ErroMotor("ENTRADA_INVALIDA", "Nível de definição desconhecido.", { nivel });
+}
+
+function exigirPercentual(v: number, nome: string) {
+  if (!(v > 0 && v < 100)) throw new ErroMotor("ENTRADA_INVALIDA", `O ${nome} precisa estar entre 0 e 100%.`, { [nome]: v });
+}
+
+/** Peso com o % de gordura desejado, mantendo a massa magra de hoje. */
+export function pesoParaGordura(e: { pesoKg: number; gorduraAtualPct: number; gorduraAlvoPct: number }): number {
+  exigirPositivo(e.pesoKg, "peso");
+  exigirPercentual(e.gorduraAtualPct, "percentual de gordura atual");
+  exigirPercentual(e.gorduraAlvoPct, "percentual de gordura desejado");
+  const massaMagra = e.pesoKg * (1 - e.gorduraAtualPct / 100);
+  return massaMagra / (1 - e.gorduraAlvoPct / 100);
+}
+
+/** % de gordura com outro peso, mantendo a massa magra de quando a meta começou. */
+export function gorduraComOPeso(e: { pesoInicialKg: number; gorduraInicialPct: number; pesoAtualKg: number }): number {
+  exigirPositivo(e.pesoInicialKg, "peso inicial");
+  exigirPositivo(e.pesoAtualKg, "peso atual");
+  exigirPercentual(e.gorduraInicialPct, "percentual de gordura inicial");
+  const massaMagra = e.pesoInicialKg * (1 - e.gorduraInicialPct / 100);
+  return Math.max((1 - massaMagra / e.pesoAtualKg) * 100, 0);
+}
+
+/**
+ * Os níveis para escolher: cada um com a meta de % e o peso de chegada. Um nível só fica disponível se a meta
+ * estiver abaixo do % de hoje (senão a pessoa já está nele e o objetivo é só manter).
+ */
+export function niveisDeDefinicao(e: { sexo: Sexo; pesoKg: number; gorduraAtualPct: number }, P: Parametros) {
+  exigirPercentual(e.gorduraAtualPct, "percentual de gordura atual");
+  return NIVEIS_GORDURA.map((nivel) => {
+    const alvoPct = alvoDoNivel(nivel, e.sexo, P);
+    const disponivel = alvoPct < e.gorduraAtualPct;
+    return {
+      nivel,
+      alvoPct,
+      disponivel,
+      pesoAlvoKg: disponivel ? pesoParaGordura({ pesoKg: e.pesoKg, gorduraAtualPct: e.gorduraAtualPct, gorduraAlvoPct: alvoPct }) : null,
+    };
+  });
+}
+
+/**
+ * Barra de progresso da definição: do % do começo até a meta. A fração fica entre 0 e 1 (gordura subindo conta
+ * como zero; passar da meta, como 1). `fracaoTempo` é quanto do prazo já passou, para comparar.
+ */
+export function progressoDaGordura(e: {
+  inicialPct: number; atualPct: number; alvoPct: number; diasPassados: number; diasTotais: number;
+}) {
+  const total = e.inicialPct - e.alvoPct;
+  const feito = e.inicialPct - e.atualPct;
+  const fracao = total <= 0 ? 1 : Math.min(Math.max(feito / total, 0), 1);
+  const fracaoTempo = e.diasTotais <= 0 ? 1 : Math.min(Math.max(e.diasPassados / e.diasTotais, 0), 1);
+  return { fracao, fracaoTempo, faltaPct: Math.max(e.atualPct - e.alvoPct, 0) };
+}

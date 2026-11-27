@@ -181,6 +181,7 @@ const ROTAS: Record<string, Rota> = {
     };
   },
   "POST /api/zerar": (o, c, hoje) => zerar.zerarDados(o.db, c, o.pastaCopias ?? null, hoje),
+  "POST /api/cadastro/objetivo/niveis": (o, c, hoje) => cadastro.niveisDeDefinicaoDoCadastro(o.db, o.usuarioId, c, hoje),
   "POST /api/cintura": (o, c, hoje) => cadastro.registrarCinturaDoDia(o.db, o.usuarioId, c.cm, hoje),
   "POST /api/rotina": (o, c, hoje) => cadastro.mudarRotina(o.db, o.usuarioId, c, hoje),
   "POST /api/semana/escolha": (o, c, hoje) => semanaPassada.escolherDaSemanaPassada(o.db, o.usuarioId, c, hoje),

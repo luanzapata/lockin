@@ -309,4 +309,42 @@ export const MIGRACOES: string[] = [
   );
   CREATE INDEX serie_registrada_exercicio ON serie_registrada(usuario_id, exercicio, data);
   `,
+  // 10: definir o corpo com nível de definição (decisão 92): % de gordura do começo, meta de %, nível e data;
+  //     e a tabela do bonequinho do Perfil (decisão 93; o bonequinho saiu do app, a tabela ficou sem uso)
+  `
+  CREATE TABLE meta_nova (
+    id INTEGER PRIMARY KEY,
+    usuario_id INTEGER NOT NULL REFERENCES usuario(id) ON DELETE CASCADE,
+    objetivo TEXT NOT NULL DEFAULT 'emagrecer' CHECK (objetivo IN ('emagrecer', 'recomposicao', 'manter')),
+    peso_alvo_kg REAL NOT NULL CHECK (peso_alvo_kg > 0),
+    modo TEXT NOT NULL CHECK (modo IN ('data', 'ritmo', 'manter')),
+    data_alvo TEXT,
+    ritmo_unidade TEXT CHECK (ritmo_unidade IN ('kg', 'percentual')),
+    ritmo_valor REAL CHECK (ritmo_valor > 0),
+    gordura_inicial_pct REAL CHECK (gordura_inicial_pct > 0 AND gordura_inicial_pct < 100),
+    gordura_alvo_pct REAL CHECK (gordura_alvo_pct > 0 AND gordura_alvo_pct < 100),
+    gordura_nivel TEXT CHECK (gordura_nivel IN ('definido', 'em_forma', 'media')),
+    gordura_metodo TEXT CHECK (gordura_metodo IN ('medida', 'cintura')),
+    ativa INTEGER NOT NULL DEFAULT 1 CHECK (ativa IN (0, 1)),
+    versao_parametros TEXT NOT NULL,
+    criada_em TEXT NOT NULL,
+    CHECK (
+      (objetivo = 'emagrecer' AND ((modo = 'data' AND data_alvo IS NOT NULL) OR (modo = 'ritmo' AND ritmo_unidade IS NOT NULL AND ritmo_valor IS NOT NULL)))
+      OR (objetivo IN ('recomposicao', 'manter') AND modo = 'manter')
+      OR (objetivo = 'recomposicao' AND modo = 'data' AND data_alvo IS NOT NULL AND gordura_inicial_pct IS NOT NULL
+          AND gordura_alvo_pct IS NOT NULL AND gordura_nivel IS NOT NULL AND gordura_metodo IS NOT NULL)
+    )
+  );
+  INSERT INTO meta_nova (id, usuario_id, objetivo, peso_alvo_kg, modo, data_alvo, ritmo_unidade, ritmo_valor, ativa, versao_parametros, criada_em)
+    SELECT id, usuario_id, objetivo, peso_alvo_kg, modo, data_alvo, ritmo_unidade, ritmo_valor, ativa, versao_parametros, criada_em FROM meta;
+  DROP TABLE meta;
+  ALTER TABLE meta_nova RENAME TO meta;
+  CREATE UNIQUE INDEX meta_uma_ativa ON meta(usuario_id) WHERE ativa = 1;
+
+  CREATE TABLE avatar (
+    usuario_id INTEGER PRIMARY KEY REFERENCES usuario(id) ON DELETE CASCADE,
+    aparencia_json TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL
+  );
+  `,
 ];

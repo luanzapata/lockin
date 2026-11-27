@@ -48,6 +48,15 @@ export interface Parametros {
   cinturaRiscoFeminino: number;
   proteinaEmagrecerGPorKg: number;
   proteinaRecomposicaoGPorKg: number;
+  rfmFatorAlturaCintura: number;
+  rfmConstanteMasculino: number;
+  rfmConstanteFeminino: number;
+  gorduraDefinidoMasculino: number;
+  gorduraEmFormaMasculino: number;
+  gorduraMediaMasculino: number;
+  gorduraDefinidoFeminino: number;
+  gorduraEmFormaFeminino: number;
+  gorduraMediaFeminino: number;
   metodosGorduraConfiaveis: string[];
 }
 
@@ -72,7 +81,7 @@ const NUMERICOS = [
   "lembretesMaximoPorDiaPendente", "fracaoMaximaMargemConsumo", "plausibilidadeFracaoBasal",
   "avisoPlanoAlimentarFracao", "pesoRefeicaoGrande", "pesoRefeicaoPequena", "arredondamentoPorcaoGramas",
   "opcoesPorRefeicao", "toleranciaPorcaoAbaixo", "avisoRefeicaoForaDoPlanoFracao", "proteinaFolgaAcimaFracao", "imcSobrepeso", "cinturaRiscoMasculino", "cinturaRiscoFeminino", "proteinaEmagrecerGPorKg",
-  "proteinaRecomposicaoGPorKg",
+  "proteinaRecomposicaoGPorKg", "rfmFatorAlturaCintura", "rfmConstanteMasculino", "rfmConstanteFeminino", "gorduraDefinidoMasculino", "gorduraEmFormaMasculino", "gorduraMediaMasculino", "gorduraDefinidoFeminino", "gorduraEmFormaFeminino", "gorduraMediaFeminino",
 ] as const;
 
 function erroParametro(nome: string, motivo: string): never {

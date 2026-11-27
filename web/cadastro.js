@@ -1543,7 +1543,125 @@ export const OBJETIVOS = {
   },
 };
 // "manter" (antes da decisão 49) é lido como definir o corpo.
-const objetivoDe = (m) => (m?.modo === "manter" ? "recomposicao" : "emagrecer");
+const objetivoDe = (m) => (m?.modo === "manter" || m?.objetivo === "recomposicao" ? "recomposicao" : "emagrecer");
+
+// ---------- Nível de definição (decisão 92) ----------
+
+export const NIVEIS = {
+  media: { titulo: "Saudável", texto: "Gordura na média saudável para adultos." },
+  em_forma: { titulo: "Em forma", texto: "Corpo firme, com os músculos começando a aparecer." },
+  definido: { titulo: "Bem definido", texto: "Nível de atleta: músculos bem marcados. Pede mais tempo e constância." },
+};
+const ORDEM_NIVEIS = ["media", "em_forma", "definido"];
+
+/**
+ * Bloco "até onde você quer definir?" do objetivo definir o corpo: a gordura de hoje (medida ou estimada pela cintura),
+ * os níveis com a meta de % e a data sugerida pelo servidor. `ler()` devolve o que entra na definição da meta.
+ */
+export function blocoDefinicao(caixa, { hoje, atual, aoMudar }) {
+  let dados = null;
+  let nivel = atual?.gordura?.nivel ?? "";
+  let data = atual?.gordura ? atual.dataAlvo : "";
+  let cintura = null;
+
+  // O campo da cintura é desenhado uma vez só (para não perder o cursor); a parte de baixo muda com os dados.
+  caixa.innerHTML = html`
+    <h2>Até onde você quer definir?</h2>
+    <p class="suave" id="defExplica">Para marcar uma data, o app precisa saber quanto de gordura você tem hoje.
+      Sem exame, ele estima pela medida da cintura e pela altura.</p>
+    <label class="campo curto" id="defCintura">Cintura hoje (cm)
+      <input type="number" name="cinturaDef" inputmode="decimal" min="1" step="0.5" placeholder="ex.: 88">
+      <small class="suave">Fita métrica no meio entre a última costela e o osso do quadril, sem apertar. <span id="defUltima"></span></small>
+    </label>
+    <div id="defNiveis"><p class="suave">Carregando…</p></div>`;
+  const area = caixa.querySelector("#defNiveis");
+
+  const desenhar = () => {
+    const d = dados;
+    const medida = d?.metodo === "medida";
+    caixa.querySelector("#defCintura").hidden = medida;
+    if (medida) caixa.querySelector("#defExplica").textContent = "Para marcar uma data, o app usa o percentual de gordura medido que você informou no cadastro.";
+    const campo = caixa.querySelector("[name=cinturaDef]");
+    if (cintura === null && !campo.value && d?.ultimaCintura) campo.value = d.ultimaCintura.cm;
+    caixa.querySelector("#defUltima").textContent = d?.ultimaCintura ? `Última medida: ${dataBr(d.ultimaCintura.data)}.` : "";
+    area.innerHTML = html`
+      ${d?.gorduraPct ? html`
+        <p class="gordura-hoje">Gordura hoje: <strong>cerca de ${nf(d.gorduraPct, 1)}%</strong>
+          <span class="suave">(${medida ? "medida informada no cadastro" : "estimativa pela cintura, com margem de erro"})</span></p>
+        <div class="escolhas niveis">
+          <label class="escolha ${nivel === "" ? "marcada" : ""}">
+            <input type="radio" name="nivel" value="" ${nivel === "" ? "checked" : ""}>
+            <strong>Só manter o peso, sem data</strong>
+            <span>Come o que gasta e troca gordura por músculo devagar. Sem barra de chegada.</span>
+          </label>
+          ${ORDEM_NIVEIS.map((k) => {
+            const n = d.niveis.find((x) => x.nivel === k);
+            const t = NIVEIS[k];
+            return html`
+              <label class="escolha ${nivel === k ? "marcada" : ""} ${n.disponivel ? "" : "desligada"}">
+                <input type="radio" name="nivel" value="${k}" ${nivel === k ? "checked" : ""} ${n.disponivel ? "" : "disabled"}>
+                <strong>${t.titulo} · ${nf(n.alvoPct)}% de gordura</strong>
+                <span>${t.texto} ${n.disponivel
+                  ? `Chegada perto de ${nf(n.pesoAlvoKg, 1)} kg${n.dataSugerida ? `, a partir de ${dataBr(n.dataSugerida)}` : ""}.`
+                  : "Você já está neste nível."}</span>
+              </label>`;
+          })}
+        </div>
+        ${nivel ? html`
+          <label class="campo curto">Chegar até
+            <input type="date" name="dataDef" min="${hoje}" value="${data}">
+            <small class="suave">A data sugerida é a primeira com ritmo tranquilo. Dá para escolher outra.</small>
+          </label>
+          <p class="suave dica">O peso de chegada supõe que os músculos ficam iguais e só a gordura sai. Se você ganhar músculo,
+            chega ao mesmo % de gordura com um pouco mais de peso, e tudo bem.</p>` : ""}`
+      : d ? html`<p class="suave">Informe a cintura para ver os níveis.</p>` : html`<p class="suave">Carregando…</p>`}`;
+  };
+
+  const carregar = async () => {
+    try {
+      dados = await api("cadastro/objetivo/niveis", { body: { cinturaCm: cintura } });
+    } catch (e) {
+      area.innerHTML = html`<div class="aviso erro">${e.message}</div>`;
+      return;
+    }
+    const n = dados.niveis.find((x) => x.nivel === nivel);
+    if (nivel && !n?.disponivel) nivel = "";
+    if (nivel && !data) data = n.dataSugerida ?? "";
+    desenhar();
+    aoMudar();
+  };
+  const recarregar = aoParar(carregar, 500);
+
+  caixa.addEventListener("input", (ev) => {
+    if (ev.target.name === "cinturaDef") {
+      const v = numero(ev.target.value);
+      cintura = v > 0 ? v : null;
+      recarregar();
+    }
+    if (ev.target.name === "dataDef") {
+      data = ev.target.value;
+      aoMudar();
+    }
+  });
+  caixa.addEventListener("change", (ev) => {
+    if (ev.target.name !== "nivel") return;
+    nivel = ev.target.value;
+    const n = dados?.niveis.find((x) => x.nivel === nivel);
+    data = n?.dataSugerida ?? "";
+    desenhar();
+    aoMudar();
+  });
+  carregar();
+
+  return {
+    /** Parte da definição da meta; null quando falta a data. */
+    ler() {
+      if (!nivel) return { cinturaCm: cintura };
+      return data ? { nivel, dataAlvo: data, cinturaCm: cintura } : null;
+    },
+    comNivel: () => nivel !== "",
+  };
+}
 
 /** Faixa de peso saudável com a posição de hoje e da meta (OMS: IMC 18,5 a 25). */
 export function faixaHtml(faixa, hojeKg, metaKg) {
@@ -1631,16 +1749,24 @@ function ajudaObjetivo(cartao, estado, ir) {
 export function destinoHtml(p) {
   const d = p.destino;
   const emagrecer = d.objetivo === "emagrecer";
-  const semanas = emagrecer && !p.deficit.metaAtingida ? Math.ceil(p.deficit.diasRestantes / 7) : null;
+  const g = d.gordura;
+  const comData = emagrecer || g;
+  const semanas = comData && !p.deficit.metaAtingida && p.deficit.diasRestantes > 0 ? Math.ceil(p.deficit.diasRestantes / 7) : null;
   return html`
     <div class="destino">
+      ${g ? html`
+      <div class="destino-colunas">
+        <div><span class="suave">Gordura hoje</span><strong>${nf(g.inicialPct, 1)}%</strong><small>${nf(d.pesoAtualKg, 1)} kg</small></div>
+        <div class="destino-seta" aria-hidden="true">→</div>
+        <div><span class="suave">Meta · ${NIVEIS[g.nivel].titulo}</span><strong>${nf(g.alvoPct)}%</strong><small>perto de ${nf(d.pesoAlvoKg, 1)} kg</small></div>
+      </div>` : html`
       <div class="destino-colunas">
         <div><span class="suave">Hoje</span><strong>${nf(d.pesoAtualKg, 1)} kg</strong><small>IMC ${nf(d.imcAtual, 1)}</small></div>
         <div class="destino-seta" aria-hidden="true">→</div>
         <div><span class="suave">${emagrecer ? "Destino" : "Peso de referência"}</span><strong>${nf(d.pesoAlvoKg, 1)} kg</strong>
           <small>${emagrecer ? `IMC ${nf(d.imcAlvo, 1)}` : "manter perto disso"}</small></div>
-      </div>
-      ${faixaHtml(d.faixaSaudavel, d.pesoAtualKg, emagrecer ? d.pesoAlvoKg : null)}
+      </div>`}
+      ${faixaHtml(d.faixaSaudavel, d.pesoAtualKg, comData ? d.pesoAlvoKg : null)}
       <ul class="destino-lista">
         ${semanas !== null ? html`<li><strong>Chegada:</strong> ${dataBr(p.deficit.dataAlvo)} (cerca de ${nf(semanas)} semanas)</li>` : ""}
         <li><strong>Proteína por dia:</strong> cerca de ${nf(d.proteina.gramas)} g (${nf(d.proteina.gPorKg, 1)} g por kg)</li>
@@ -1648,7 +1774,11 @@ export function destinoHtml(p) {
         <li><strong>Treino:</strong> ${d.objetivo === "recomposicao"
           ? "musculação 2 a 3 vezes por semana faz parte do plano: é ela que troca gordura por músculo."
           : "musculação ajuda a manter os músculos enquanto a gordura vai embora."}</li>
-        ${d.objetivo !== "emagrecer" ? html`<li><strong>Como acompanhar:</strong> o peso deve ficar parecido; a mudança aparece na cintura e nas fotos.</li>` : ""}
+        ${d.objetivo !== "emagrecer" ? html`<li><strong>Como acompanhar:</strong> ${g
+          ? (g.metodo === "cintura"
+            ? "meça a cintura no Perfil a cada uma ou duas semanas: é ela que move a barra de progresso."
+            : "o peso tendência move a barra de progresso; a cintura e as fotos ajudam a ver a mudança.")
+          : "o peso deve ficar parecido; a mudança aparece na cintura e nas fotos."}</li>` : ""}
       </ul>
     </div>`;
 }
@@ -1718,6 +1848,7 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
   const atual = estado.rascunhoMeta ?? estado.metaAtiva;
   const m = atual && objetivoDe(atual) === "emagrecer" ? atual : null;
   const emagrecer = objetivo === "emagrecer";
+  const metaDefinir = atual && objetivoDe(atual) === "recomposicao" ? atual : null;
   const faixa = estado.corpoAtual?.faixaSaudavel;
   cartao.innerHTML = html`
     <button type="button" class="link" id="trocar">← Trocar objetivo</button>
@@ -1749,7 +1880,7 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
               <option value="kg" ${m?.modo === "ritmo" && m.ritmo.unidade === "kg" ? "selected" : ""}>kg</option>
             </select>
           </label>
-        </div>` : ""}
+        </div>` : html`<div id="definicao" class="definicao"></div>`}
       <div id="previa" class="previa" aria-live="polite"></div>
       <div id="fotos" class="bloco-fotos"></div>
       ${erroBox}
@@ -1760,9 +1891,13 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
   const f = cartao.querySelector("#f");
   const caixa = cartao.querySelector("#previa");
   fotosHtml(cartao.querySelector("#fotos"));
+  let definicao = null;
 
   const ler = () => {
-    if (!emagrecer) return { objetivo };
+    if (!emagrecer) {
+      const parte = definicao?.ler();
+      return parte ? { objetivo, ...parte } : null;
+    }
     const alvo = numero(f.alvo.value);
     if (!alvo) return null;
     if (f.modo.value === "data") return f.data.value ? { objetivo, pesoAlvoKg: alvo, modo: "data", dataAlvo: f.data.value } : null;
@@ -1784,14 +1919,16 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
   };
 
   const desenharPrevia = (p) => {
-    caixa.innerHTML = html`${emagrecer ? ritmoHtml(p) : ""}${destinoHtml(p)}`;
+    caixa.innerHTML = html`${emagrecer || p.destino.gordura ? ritmoHtml(p) : ""}${destinoHtml(p)}`;
     caixa.querySelectorAll("[data-usar]").forEach((b) => b.addEventListener("click", () => usarData(b.dataset.usar)));
   };
 
   const atualizar = aoParar(async () => {
     const def = ler();
     if (!def) {
-      caixa.innerHTML = html`<p class="suave">Preencha o peso-alvo e a ${f.modo.value === "data" ? "data" : "velocidade"} para ver o seu destino.</p>`;
+      caixa.innerHTML = emagrecer
+        ? html`<p class="suave">Preencha o peso-alvo e a ${f.modo.value === "data" ? "data" : "velocidade"} para ver o seu destino.</p>`
+        : html`<p class="suave">Escolha a data para ver o seu destino.</p>`;
       return;
     }
     try {
@@ -1801,12 +1938,14 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
     }
   });
 
-  f.addEventListener("input", (ev) => ev.target.type !== "file" && atualizar());
+  const doBloco = (ev) => ev.target.closest?.("#definicao");
+  f.addEventListener("input", (ev) => ev.target.type !== "file" && !doBloco(ev) && atualizar());
   f.addEventListener("change", (ev) => {
-    if (ev.target.type === "file") return;
+    if (ev.target.type === "file" || doBloco(ev)) return;
     mostrarCampos();
     atualizar();
   });
+  if (!emagrecer) definicao = blocoDefinicao(cartao.querySelector("#definicao"), { hoje: estado.hoje, atual: metaDefinir, aoMudar: atualizar });
   mostrarCampos();
   atualizar();
 
@@ -1814,7 +1953,7 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
     ev.preventDefault();
     enviando(cartao, f.querySelector("[type=submit]"), async () => {
       const def = ler();
-      if (!def) throw new Error("Preencha o peso-alvo e a data ou o ritmo.");
+      if (!def) throw new Error(emagrecer ? "Preencha o peso-alvo e a data ou o ritmo." : "Escolha a data para chegar.");
       try {
         await api("cadastro/meta", { body: def });
       } catch (e) {

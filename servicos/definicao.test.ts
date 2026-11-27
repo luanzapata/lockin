@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { ErroMotor } from "../engine/erros";
+import { somarDias } from "../engine/datas";
+import { abrirBanco } from "../db/conexao";
+import { listarCinturas, obterMetaAtiva } from "../db/metas";
+import { cadastroCompleto } from "./apoioTestes";
+import { mudarMeta, niveisDeDefinicaoDoCadastro, perfilDoUsuario, registrarCinturaDoDia } from "./fluxoCadastro";
+
+const INICIO = "2026-11-23";
+const codigo = (f: () => unknown) => {
+  try {
+    f();
+  } catch (e) {
+    return e instanceof ErroMotor ? e.codigo : String(e);
+  }
+  return undefined;
+};
+// 178 cm, 90 kg, homem; com 100 cm de cintura, RFM = 64 − 20 × 1,78 = 28,4%.
+const pronto = () => {
+  const db = abrirBanco(":memory:");
+  const { u } = cadastroCompleto(db, INICIO);
+  return { db, u };
+};
+
+describe("definir o corpo com nível de definição (decisão 92)", () => {
+  it("sem cintura nem medida, pede a cintura", () => {
+    const { db, u } = pronto();
+    expect(niveisDeDefinicaoDoCadastro(db, u, {}, INICIO).gorduraPct).toBeNull();
+    expect(codigo(() => mudarMeta(db, u, { objetivo: "recomposicao", nivel: "em_forma", dataAlvo: "2027-12-01" }, INICIO))).toBe("ENTRADA_INVALIDA");
+  });
+
+  it("mostra a gordura pela cintura e os níveis com a data sugerida", () => {
+    const { db, u } = pronto();
+    const r = niveisDeDefinicaoDoCadastro(db, u, { cinturaCm: 100 }, INICIO);
+    expect(r.gorduraPct).toBeCloseTo(28.4, 6);
+    expect(r.metodo).toBe("cintura");
+    for (const n of r.niveis) {
+      expect(n.disponivel).toBe(true);
+      expect(n.dataSugerida! > INICIO).toBe(true);
+    }
+    // Só a prévia: a cintura não foi guardada.
+    expect(listarCinturas(db, u)).toEqual([]);
+  });
+
+  it("salva a meta com o % do começo, a meta do nível, o peso estimado e a data; guarda a cintura", () => {
+    const { db, u } = pronto();
+    const data = niveisDeDefinicaoDoCadastro(db, u, { cinturaCm: 100 }, INICIO).niveis.find((n) => n.nivel === "em_forma")!.dataSugerida!;
+    mudarMeta(db, u, { objetivo: "recomposicao", nivel: "em_forma", dataAlvo: data, cinturaCm: 100 }, INICIO);
+    const m = obterMetaAtiva(db, u)!;
+    expect(m).toMatchObject({ objetivo: "recomposicao", modo: "data", dataAlvo: data, gordura: { inicialPct: 28.4, alvoPct: 17, nivel: "em_forma", metodo: "cintura" } });
+    expect(m.pesoAlvoKg).toBeCloseTo(Math.round(((90 * (1 - 0.284)) / 0.83) * 10) / 10, 6);
+    expect(listarCinturas(db, u)).toEqual([{ data: INICIO, cm: 100 }]);
+  });
+
+  it("meta no vermelho não é salva (data perto demais)", () => {
+    const { db, u } = pronto();
+    expect(codigo(() => mudarMeta(db, u, { objetivo: "recomposicao", nivel: "definido", dataAlvo: somarDias(INICIO, 14), cinturaCm: 100 }, INICIO)))
+      .toBe("META_INSEGURA");
+  });
+
+  it("não aceita um nível em que a pessoa já está", () => {
+    const { db, u } = pronto();
+    // 70 cm: RFM ≈ 13,1%, abaixo da meta de "em forma" (17%).
+    expect(niveisDeDefinicaoDoCadastro(db, u, { cinturaCm: 70 }, INICIO).niveis.find((n) => n.nivel === "em_forma")!.disponivel).toBe(false);
+    expect(codigo(() => mudarMeta(db, u, { objetivo: "recomposicao", nivel: "em_forma", dataAlvo: "2027-12-01", cinturaCm: 70 }, INICIO))).toBe("ENTRADA_INVALIDA");
+  });
+
+  it("sem nível, continua só manter (sem data)", () => {
+    const { db, u } = pronto();
+    mudarMeta(db, u, { objetivo: "recomposicao" }, INICIO);
+    expect(obterMetaAtiva(db, u)!.modo).toBe("manter");
+    expect(perfilDoUsuario(db, u, INICIO).progresso).toBeNull();
+  });
+
+  it("a barra do Perfil anda com a cintura medida depois do começo", () => {
+    const { db, u } = pronto();
+    mudarMeta(db, u, { objetivo: "recomposicao", nivel: "em_forma", dataAlvo: "2027-12-01", cinturaCm: 100 }, INICIO);
+    db.prepare("UPDATE meta SET criada_em = ? WHERE ativa = 1").run(`${INICIO}T15:00:00.000Z`);
+    let pr = perfilDoUsuario(db, u, INICIO).progresso!;
+    expect(pr).toMatchObject({ tipo: "gordura", inicialPct: 28.4, alvoPct: 17, fracao: 0 });
+    const depois = somarDias(INICIO, 14);
+    registrarCinturaDoDia(db, u, 95, depois);
+    pr = perfilDoUsuario(db, u, depois).progresso!;
+    const atual = 64 - 20 * (178 / 95);
+    expect(pr.tipo).toBe("gordura");
+    if (pr.tipo !== "gordura") return;
+    expect(pr.atualPct).toBeCloseTo(Math.round(atual * 10) / 10, 6);
+    expect(pr.fracao).toBeCloseTo((28.4 - atual) / (28.4 - 17), 6);
+    expect(pr.fonte).toEqual({ tipo: "cintura", data: depois });
+  });
+
+  it("emagrecer tem a barra pelo peso", () => {
+    const { db, u } = pronto();
+    expect(perfilDoUsuario(db, u, INICIO).progresso).toMatchObject({ tipo: "peso", alvoKg: 80 });
+  });
+});

@@ -10,11 +10,24 @@ import { type Banco, agoraIso, transacao } from "./conexao";
 export type DefinicaoMeta =
   | { objetivo: "emagrecer"; pesoAlvoKg: number; modo: "data"; dataAlvo: string }
   | { objetivo: "emagrecer"; pesoAlvoKg: number; modo: "ritmo"; ritmo: { unidade: "kg" | "percentual"; valor: number } }
-  | { objetivo: "recomposicao"; pesoAlvoKg: number; modo: "manter" };
+  | { objetivo: "recomposicao"; pesoAlvoKg: number; modo: "manter" }
+  | { objetivo: "recomposicao"; pesoAlvoKg: number; modo: "data"; dataAlvo: string; gordura: GorduraDaMeta };
+
+/**
+ * Decisão 92: definir o corpo com um nível de definição. O % de gordura do começo (medido ou estimado pela cintura),
+ * a meta de % do nível escolhido e o peso de chegada estimado (massa magra igual).
+ */
+export interface GorduraDaMeta {
+  inicialPct: number;
+  alvoPct: number;
+  nivel: "definido" | "em_forma" | "media";
+  metodo: "medida" | "cintura";
+}
 
 /** Metas salvas antes da decisão 47 não têm objetivo: eram todas para emagrecer. */
 export function comObjetivo(d: Omit<DefinicaoMeta, "objetivo"> & { objetivo?: string }): DefinicaoMeta {
   if (d.modo === "manter") return { ...d, objetivo: "recomposicao" } as DefinicaoMeta;
+  if (d.objetivo === "recomposicao" && "gordura" in d) return d as DefinicaoMeta;
   return { ...d, objetivo: "emagrecer" } as DefinicaoMeta;
 }
 
@@ -28,6 +41,10 @@ interface LinhaMeta {
   data_alvo: string | null;
   ritmo_unidade: "kg" | "percentual" | null;
   ritmo_valor: number | null;
+  gordura_inicial_pct: number | null;
+  gordura_alvo_pct: number | null;
+  gordura_nivel: GorduraDaMeta["nivel"] | null;
+  gordura_metodo: GorduraDaMeta["metodo"] | null;
   versao_parametros: string;
   criada_em: string;
 }
@@ -35,6 +52,12 @@ interface LinhaMeta {
 function paraMeta(l: LinhaMeta): Meta {
   const base = { id: l.id, pesoAlvoKg: l.peso_alvo_kg, versaoParametros: l.versao_parametros, criadaEm: l.criada_em };
   if (l.modo === "manter") return { ...base, objetivo: "recomposicao", modo: "manter" };
+  if (l.objetivo === "recomposicao" && l.modo === "data") {
+    return {
+      ...base, objetivo: "recomposicao", modo: "data", dataAlvo: l.data_alvo!,
+      gordura: { inicialPct: l.gordura_inicial_pct!, alvoPct: l.gordura_alvo_pct!, nivel: l.gordura_nivel!, metodo: l.gordura_metodo! },
+    };
+  }
   return l.modo === "data"
     ? { ...base, objetivo: "emagrecer", modo: "data", dataAlvo: l.data_alvo! }
     : { ...base, objetivo: "emagrecer", modo: "ritmo", ritmo: { unidade: l.ritmo_unidade!, valor: l.ritmo_valor! } };
@@ -42,18 +65,21 @@ function paraMeta(l: LinhaMeta): Meta {
 
 export function salvarMeta(db: Banco, usuarioId: number, m: DefinicaoMeta, versaoParametros: string): number {
   if (m.modo === "data") validarData(m.dataAlvo);
+  const g = "gordura" in m ? m.gordura : null;
   return transacao(db, () => {
     db.prepare("UPDATE meta SET ativa = 0 WHERE usuario_id = ? AND ativa = 1").run(usuarioId);
     const r = db
       .prepare(
-        `INSERT INTO meta (usuario_id, objetivo, peso_alvo_kg, modo, data_alvo, ritmo_unidade, ritmo_valor, ativa, versao_parametros, criada_em)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+        `INSERT INTO meta (usuario_id, objetivo, peso_alvo_kg, modo, data_alvo, ritmo_unidade, ritmo_valor,
+           gordura_inicial_pct, gordura_alvo_pct, gordura_nivel, gordura_metodo, ativa, versao_parametros, criada_em)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
       )
       .run(
         usuarioId, m.objetivo, m.pesoAlvoKg, m.modo,
         m.modo === "data" ? m.dataAlvo : null,
         m.modo === "ritmo" ? m.ritmo.unidade : null,
         m.modo === "ritmo" ? m.ritmo.valor : null,
+        g?.inicialPct ?? null, g?.alvoPct ?? null, g?.nivel ?? null, g?.metodo ?? null,
         versaoParametros, agoraIso(),
       );
     return Number(r.lastInsertRowid);
