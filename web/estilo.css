@@ -726,3 +726,26 @@ form.linha-form { display: flex; flex-direction: row; flex-wrap: wrap; align-ite
   .tile strong { font-size: 0.9rem; }
   .cartao h2, .cartao .topo-cartao h2 { font-size: 0.72rem; }
 }
+
+/* ---------- Perfil: três janelas em cima, nível de definição e barra de progresso (decisão 92) ---------- */
+.grade-perfil { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.grade-perfil .cartao { margin-bottom: 0; }
+.grade-perfil + .grade-painel { margin-top: 18px; }
+@media (max-width: 1180px) { .grade-perfil { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .grade-perfil > :first-child { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .grade-perfil { grid-template-columns: 1fr; } }
+.progresso-meta { display: flex; flex-direction: column; gap: 8px; }
+.progresso-topo, .progresso-pontas { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+.progresso-topo strong, .progresso-pontas strong { font-family: var(--fonte-pixel); font-weight: 400; font-size: 0.78rem; }
+.progresso-pct { font-family: var(--fonte-pixel); font-size: 0.78rem; color: var(--destaque); }
+.progresso-pontas span { display: flex; flex-direction: column; gap: 4px; }
+.progresso-pontas .fim { text-align: right; align-items: flex-end; }
+.progresso-pontas small { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; }
+.barra.grossa { height: 18px; }
+.definicao { margin: 8px 0 4px; }
+.definicao h2 { margin-top: 0; }
+.gordura-hoje { margin: 10px 0 0; }
+.escolhas.niveis { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+label.escolha { position: relative; }
+label.escolha input[type=radio] { position: absolute; opacity: 0; pointer-events: none; }
+label.escolha.desligada { opacity: 0.5; cursor: not-allowed; }
+label.escolha:focus-within { border-color: var(--destaque); }
