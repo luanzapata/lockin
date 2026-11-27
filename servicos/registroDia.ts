@@ -12,9 +12,10 @@ import { ErroMotor } from "../engine/erros";
 import { buscarAtividade, faixaDeEsforco, gastoDoDia } from "../engine/gasto";
 import { projecaoChegada, ritmoReal } from "../engine/peso";
 import { progressoDaMeta, proteinaDiaria } from "../engine/objetivo";
-import { compararComAsOpcoes, macrosDaPorcao } from "../engine/alimentos";
+import { compararComAsOpcoes, macrosDaPorcao, refeicaoBoaParaOCardapio } from "../engine/alimentos";
 import {
-  type ItemRealizado, listarRefeicoes, marcarOpcaoComida, obterPlanoAlimentar, opcoesComidas, registrarRefeicao, removerRefeicao,
+  type ItemAlimento, type ItemRealizado, type RefeicaoParaSalvar, listarRefeicoes, marcarOpcaoComida, obterPlanoAlimentar, opcoesComidas,
+  registrarRefeicao, removerRefeicao, salvarPlanoAlimentar,
 } from "../db/alimentacao";
 import { type Banco, transacao } from "../db/conexao";
 import {
@@ -441,13 +442,61 @@ export function previaRefeicaoDoDia(
   if (!refeicao) invalido("Essa refeição não está no plano desse dia.", { refeicaoId });
   let kcal = 0;
   let proteinaG = 0;
+  let semProteina = false;
   for (const i of itens as { tacoId?: unknown; quantidade?: unknown }[]) {
     if (typeof i?.quantidade !== "number" || !(i.quantidade > 0)) continue;
     const { alimento, kcal: k } = porcaoTaco(taco!, i.tacoId, i.quantidade);
     kcal += k;
-    proteinaG += alimento.proteinaG === null ? 0 : macrosDaPorcao(alimento, i.quantidade).proteinaG!;
+    if (alimento.proteinaG === null) semProteina = true;
+    else proteinaG += macrosDaPorcao(alimento, i.quantidade).proteinaG!;
   }
-  return { kcal, proteinaG, comparacao: compararComAsOpcoes({ kcal, proteinaG }, refeicao!.opcoes, P.avisoRefeicaoForaDoPlanoFracao) };
+  // Decisão 94: sem a proteína de algum alimento, a refeição não pode ser confirmada como boa.
+  const proteinaAvaliada = semProteina ? null : proteinaG;
+  const comparacao = compararComAsOpcoes({ kcal, proteinaG: proteinaAvaliada }, refeicao!.opcoes, P.avisoRefeicaoForaDoPlanoFracao);
+  return {
+    kcal, proteinaG, comparacao,
+    boa: refeicaoBoaParaOCardapio(comparacao.avisos, proteinaAvaliada),
+    marcada: refeicao!.marcada,
+    opcoes: refeicao!.opcoes.map((o) => ({ numero: o.numero, nome: o.nome, kcal: o.kcal })),
+  };
+}
+
+/**
+ * Decisão 94, "adicionar ao cardápio fixo": a refeição que a pessoa comeu, quando é boa (ver `refeicaoBoaParaOCardapio`),
+ * entra no cardápio do tipo de dia no lugar da opção `substituirOpcao` da mesma refeição. As outras opções e as outras
+ * refeições ficam como estão, e os ids da refeição são mantidos. O dia não muda: o que foi comido continua registrado.
+ */
+export function adicionarRefeicaoAoCardapio(
+  db: Banco, usuarioId: number, data: unknown, refeicaoId: unknown, itens: unknown, substituirOpcao: unknown, hoje: Data,
+  taco: AlimentoTaco[] | null, P: Parametros = PARAMETROS,
+) {
+  const d = exigirDiaValido(db, usuarioId, data, hoje);
+  if (!taco) invalido("A tabela TACO não está instalada.");
+  if (!Array.isArray(itens) || itens.length === 0) invalido("Informe o que você comeu.");
+  const tipo = tipoDoDia(db, usuarioId, d) ?? "util";
+  const planoDoTipo = obterPlanoAlimentar(db, usuarioId, tipo);
+  const refeicao = planoDoTipo.find((r) => r.id === refeicaoId);
+  if (!refeicao) invalido("Essa refeição não está no plano desse dia.", { refeicaoId });
+  if (!refeicao!.opcoes.some((o) => o.numero === substituirOpcao)) invalido("Escolha qual opção do cardápio será trocada.", { substituirOpcao });
+  const previa = previaRefeicaoDoDia(db, usuarioId, d, refeicaoId, itens, hoje, taco, P);
+  if (!previa.boa) {
+    invalido("Esta refeição não está boa para o cardápio: passa muito das calorias das opções ou tem pouca proteína.", { refeicaoId });
+  }
+  const novaOpcao: ItemAlimento[] = itens.map((i: Record<string, unknown>) => {
+    const q = i?.quantidade;
+    if (typeof q !== "number" || !(q > 0)) invalido("Informe a quantidade de cada alimento.");
+    const { alimento, kcal } = porcaoTaco(taco, i.tacoId, q);
+    const nome = typeof i.apelido === "string" && i.apelido.trim() ? i.apelido.trim().slice(0, 60) : alimento.nome;
+    return { alimento: nome, quantidade: q, unidade: "g", kcal, tacoId: alimento.id };
+  });
+  const refeicoesParaSalvar: RefeicaoParaSalvar[] = planoDoTipo.map((r) => ({
+    nome: r.nome,
+    opcoes: r.opcoes.map((o) =>
+      r.id === refeicao!.id && o.numero === substituirOpcao ? { nome: null, itens: novaOpcao } : { nome: o.nome, itens: o.itens },
+    ),
+  }));
+  transacao(db, () => salvarPlanoAlimentar(db, usuarioId, tipo, refeicoesParaSalvar));
+  return { cardapio: obterPlanoAlimentar(db, usuarioId, tipo), kcal: previa.kcal, proteinaG: previa.proteinaG, proteina: proteinaDoDia(db, usuarioId, d, hoje, taco, P) };
 }
 
 /**

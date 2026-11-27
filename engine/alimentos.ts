@@ -57,6 +57,15 @@ export function compararComAsOpcoes(
 }
 
 /**
+ * Decisão 94: uma refeição comida "boa" pode entrar no cardápio fixo. Boa = não passa muito das calorias da maior
+ * opção e não fica com proteína muito abaixo da opção com menos proteína (os mesmos avisos da decisão 77). Calorias
+ * baixas não desqualificam, e uma refeição sem proteína conhecida não pode ser confirmada como boa.
+ */
+export function refeicaoBoaParaOCardapio(avisos: AvisoRefeicao[], proteinaG: number | null): boolean {
+  return proteinaG !== null && !avisos.includes("muito_acima") && !avisos.includes("pouca_proteina");
+}
+
+/**
  * Decisão 87: valores por 100 g de uma mistura feita de partes com fonte (por exemplo, café com leite + açúcar).
  * Cada parte entra com os seus gramas; o resultado é a média ponderada. Macro desconhecido (null) em alguma parte
  * conta como zero, como em `somarMacros`.

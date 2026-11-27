@@ -938,7 +938,13 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
       editorRefeicao(li.querySelector(".editor-refeicao"), base, medidas, async (itens) => {
         await api("dia/refeicao", { body: { data: pr.data, refeicaoId: id, itens } });
         recarregar();
-      }, (itens) => api("dia/refeicao/previa", { body: { data: pr.data, refeicaoId: id, itens } }));
+      }, (itens) => api("dia/refeicao/previa", { body: { data: pr.data, refeicaoId: id, itens } }),
+      // Decisão 94: a refeição boa vira opção do cardápio fixo, no lugar de uma opção da mesma refeição.
+      async (itens, substituirOpcao) => {
+        await api("dia/refeicao/cardapio", { body: { data: pr.data, refeicaoId: id, itens, substituirOpcao } });
+        avisoPainel = `${r.nome}: a refeição entrou no cardápio fixo, no lugar da opção escolhida. O cardápio de ${r.nome.toLowerCase()} mudou; o que você comeu hoje continua registrado.`;
+        recarregar();
+      });
     }),
   );
 }
@@ -1026,7 +1032,7 @@ function textoMedida(i) {
   return `${numero(i.valor) > 1 ? i.medida.plural : i.medida.singular} (≈ ${nf((numero(i.valor) || 0) * i.medida.gramas)} ${i.medida.ml ? "ml" : "g"})`;
 }
 
-function editorRefeicao(caixa, base, medidas, salvar, previa = null) {
+function editorRefeicao(caixa, base, medidas, salvar, previa = null, aoAdicionarAoCardapio = null) {
   const itens = base
     .filter((i) => i.tacoId)
     .map((i) => {
@@ -1054,7 +1060,26 @@ function editorRefeicao(caixa, base, medidas, salvar, previa = null) {
       alvo.innerHTML = html`
         <p class="suave">Esta refeição: <strong>${nf(r.kcal)} kcal</strong> · ${nf(r.proteinaG)} g de proteína
           <small>(opções da dieta: ${c.menorKcal === c.maiorKcal ? `${nf(c.maiorKcal)} kcal` : `${nf(c.menorKcal)} a ${nf(c.maiorKcal)} kcal`})</small></p>
-        ${c.avisos.length ? html`<p class="aviso atencao pequeno" role="status">${textoAvisosRefeicao(c)}</p>` : ""}`;
+        ${c.avisos.length ? html`<p class="aviso atencao pequeno" role="status">${textoAvisosRefeicao(c)}</p>` : ""}
+        ${r.boa && aoAdicionarAoCardapio ? html`<div class="cardapio-novo">
+            <p>Esta refeição ficou boa para a sua dieta. Quer que ela entre no cardápio fixo?</p>
+            <label>No lugar de
+              <select id="opcaoTroca" aria-label="Opção do cardápio que será trocada">${r.opcoes.map((o) => html`<option value="${o.numero}"${o.numero === (r.marcada ?? r.opcoes[0]?.numero) ? " selected" : ""}>${o.nome} (${nf(o.kcal)} kcal)</option>`)}</select>
+            </label>
+            <button type="button" class="botao pequeno" id="adicionarCardapio">Adicionar ao cardápio fixo</button>
+            <p class="aviso erro" role="alert" hidden></p>
+          </div>` : ""}`;
+      alvo.querySelector("#adicionarCardapio")?.addEventListener("click", async (ev) => {
+        const botao = ev.currentTarget;
+        const erroBox = alvo.querySelector(".cardapio-novo .aviso.erro");
+        botao.disabled = true;
+        try {
+          await aoAdicionarAoCardapio(l, Number(alvo.querySelector("#opcaoTroca").value));
+        } catch (e) {
+          mostrarErro(erroBox, e);
+          botao.disabled = false;
+        }
+      });
     } catch {
       alvo.innerHTML = "";
     }

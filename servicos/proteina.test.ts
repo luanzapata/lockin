@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { compararComAsOpcoes, macrosDaPorcao, somarMacros } from "../engine/alimentos";
+import { compararComAsOpcoes, macrosDaPorcao, refeicaoBoaParaOCardapio, somarMacros } from "../engine/alimentos";
+import { obterPlanoAlimentar } from "../db/alimentacao";
 import { ErroMotor } from "../engine/erros";
 import { abrirBanco, type Banco } from "../db/conexao";
 import { usuarioPrincipal } from "../db/usuarios";
 import { cadastroCompleto } from "./apoioTestes";
 import { adicionarTreinoDoCadastro, ajustarCardapioAMeta, balancoDoPlano, concluirEtapa, estadoDoCadastro, guardarRascunhoMeta, mudarMeta, perfilDoUsuario, responderTriagem, salvarCorpo, salvarDiasDoCadastro, salvarPlanoDoDia, salvarRotinaDoCadastro } from "./fluxoCadastro";
-import { ajustarRefeicaoDoDia, detalhesDoDia, marcarTreinoNaoFeito, previaRefeicaoDoDia, marcarComida, painel, proteinaDoDia, registrarPesoDoDia, registrarSeguiOPlano, salvarDetalhesDoDia } from "./registroDia";
+import { adicionarRefeicaoAoCardapio, ajustarRefeicaoDoDia, detalhesDoDia, marcarTreinoNaoFeito, previaRefeicaoDoDia, marcarComida, painel, proteinaDoDia, registrarPesoDoDia, registrarSeguiOPlano, salvarDetalhesDoDia } from "./registroDia";
 import type { AlimentoTaco } from "./taco";
 
 const INICIO = "2026-11-23"; // segunda-feira
@@ -365,5 +366,60 @@ describe("refeição longe das opções da dieta (decisão 77)", () => {
     expect(compararComAsOpcoes({ kcal: 299, proteinaG: 18 }, opcoes, 0.25).avisos).toEqual(["muito_abaixo", "pouca_proteina"]);
     expect(compararComAsOpcoes({ kcal: 450, proteinaG: null }, opcoes, 0.25).avisos).toEqual([]);
     expect(compararComAsOpcoes({ kcal: 450, proteinaG: 10 }, [], 0.25).avisos).toEqual([]);
+  });
+});
+
+describe("refeição boa entra no cardápio fixo (decisão 94)", () => {
+  it("boa = sem aviso de muitas calorias e sem pouca proteína; calorias baixas não desqualificam; proteína desconhecida não confirma", () => {
+    expect(refeicaoBoaParaOCardapio([], 20)).toBe(true);
+    expect(refeicaoBoaParaOCardapio(["muito_abaixo"], 20)).toBe(true);
+    expect(refeicaoBoaParaOCardapio(["muito_acima"], 20)).toBe(false);
+    expect(refeicaoBoaParaOCardapio(["pouca_proteina"], 20)).toBe(false);
+    expect(refeicaoBoaParaOCardapio([], null)).toBe(false);
+  });
+
+  let db: Banco;
+  let u: number;
+  beforeEach(() => {
+    db = abrirBanco(":memory:");
+    ({ u } = cadastroCompleto(db, INICIO));
+    salvarPlanoDoDia(db, u, "util", [
+      { nome: "Café da manhã", opcoes: [
+        { nome: "Ovos", itens: [{ tacoId: 488, quantidade: 90 }] },
+        { nome: "Iogurte", itens: [{ tacoId: 448, quantidade: 400 }] },
+      ] },
+      { nome: "Almoço", itens: [{ tacoId: 410, quantidade: 150 }] },
+    ], TACO);
+  });
+
+  it("a prévia diz se a refeição é boa e lista as opções do cardápio", () => {
+    const [cafe] = proteinaDoDia(db, u, INICIO, INICIO, TACO).refeicoes;
+    const ok = previaRefeicaoDoDia(db, u, INICIO, cafe!.id, [{ tacoId: 488, quantidade: 135 }], INICIO, TACO);
+    expect(ok.boa).toBe(true);
+    expect(ok.opcoes.map((o) => o.numero)).toEqual([1, 2]);
+    expect(previaRefeicaoDoDia(db, u, INICIO, cafe!.id, [{ tacoId: 410, quantidade: 300 }], INICIO, TACO).boa).toBe(false);
+  });
+
+  it("troca a opção escolhida pela refeição comida; as outras opções e refeições e os ids continuam", () => {
+    const [cafe, almoco] = obterPlanoAlimentar(db, u, "util");
+    const r = adicionarRefeicaoAoCardapio(db, u, INICIO, cafe!.id, [{ tacoId: 488, quantidade: 135, apelido: "Ovo cozido" }], 2, INICIO, TACO);
+    const plano = obterPlanoAlimentar(db, u, "util");
+    expect(plano.map((x) => x.id)).toEqual([cafe!.id, almoco!.id]);
+    expect(plano[0]!.opcoes).toHaveLength(2);
+    expect(plano[0]!.opcoes[0]).toMatchObject({ numero: 1, nome: "Ovos" });
+    expect(plano[0]!.opcoes[1]!.itens).toEqual([{ alimento: "Ovo cozido", quantidade: 135, unidade: "g", kcal: Math.round(145.7 * 1.35), tacoId: 488 }]);
+    expect(plano[1]!.kcal).toBe(almoco!.kcal);
+    expect(r.kcal).toBe(Math.round(145.7 * 1.35));
+    // O dia não muda: nada é registrado como comido; só o cardápio fixo muda.
+    expect(detalhesDoDia(db, u, INICIO, INICIO).refeicoes).toEqual([]);
+  });
+
+  it("recusa refeição que não é boa, opção inexistente e refeição fora do plano; o plano fica como estava", () => {
+    const [cafe] = obterPlanoAlimentar(db, u, "util");
+    const antes = JSON.stringify(obterPlanoAlimentar(db, u, "util"));
+    expect(codigo(() => adicionarRefeicaoAoCardapio(db, u, INICIO, cafe!.id, [{ tacoId: 410, quantidade: 300 }], 1, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
+    expect(codigo(() => adicionarRefeicaoAoCardapio(db, u, INICIO, cafe!.id, [{ tacoId: 488, quantidade: 135 }], 9, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
+    expect(codigo(() => adicionarRefeicaoAoCardapio(db, u, INICIO, 9999, [{ tacoId: 488, quantidade: 135 }], 1, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
+    expect(JSON.stringify(obterPlanoAlimentar(db, u, "util"))).toBe(antes);
   });
 });
