@@ -1,7 +1,7 @@
 # lockin: estado do projeto
 
 App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e projeção de chegada à meta.
-**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 91 na seção 11). Leia-o antes de propor mudanças.
+**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 93 na seção 11). Leia-o antes de propor mudanças.
 
 ## Sobre o usuário
 
@@ -99,7 +99,11 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
   recomeçar" (`servicos/zerar.ts`, `/api/zerar`, exige ZERAR e guarda uma cópia do banco em `dados/` antes).
 - **Visual 8-bit** (decisão 91): molduras de pixel, números e títulos na fonte Press Start 2P, barras em blocos e ícones
   em pixel (`web/pixel.js`, `icone("moeda" | "frango" | "haltere" | "bandeira" | "balanca" | "calendario" | "prato")`).
-  O boneco personalizável ficou para depois.
+- **Nível de definição e barra de progresso** (decisões 92 e 93): definir o corpo pode ter um nível de gordura (Saudável, Em forma,
+  Bem definido, da ACE) e uma data; a gordura de hoje vem da medida confiável ou da cintura (RFM, `engine/gordura.ts`),
+  o peso de chegada supõe a massa magra igual e a meta vira uma meta por data (mesmo semáforo). `niveisDeDefinicaoDoCadastro`
+  (rota `/api/cadastro/objetivo/niveis`), `blocoDefinicao` em `web/cadastro.js`. No Perfil, a janela "Seu progresso"
+  com a barra (`progressoDoPerfil`). Migração 10. O bonequinho (decisão 93) saiu do app por enquanto.
 - **Identidade** (decisão 48): nome "lockin" minúsculo desenhado em SVG no cabeçalho (`web/marca.svg`), logo de
   fechadura-pessoa (`web/icone.svg`), destaque vermelho em `web/estilo.css`.
 
