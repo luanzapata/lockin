@@ -332,10 +332,20 @@ export async function telaDia(alvo, data, irPara) {
   // Decisão 80: com medida caseira (fatia, peça, unidade), a quantidade é em medidas e as gramas saem dela.
   const gramasDe = (it) => (it.medida ? numero(it.quantidade) * it.medida.gramas : numero(it.quantidade));
   const unidadeDe = (it) => (it.medida ? (numero(it.quantidade) > 1 ? it.medida.plural : it.medida.singular) : "g");
-  const deRegistro = (i) => ({
-    alimento: i.alimento, quantidade: i.quantidade ?? "", unidade: i.unidade ?? "", kcal: i.kcal,
-    tacoId: null, medida: null, fonte: null, // itens já salvos voltam como texto; as calorias gravadas são mantidas
-  });
+  // Itens já salvos voltam como estavam: os da tabela (ou os seus alimentos) continuam ligados a ela, para a proteína
+  // e os macros não se perderem ao salvar o dia de novo; os digitados à mão voltam como texto, com as calorias gravadas.
+  const fonteDoId = (id) => (id < 0 ? "seu" : id > 100000 ? "IBGE" : "TACO");
+  const deRegistro = (i) => {
+    if (i.tacoId && i.quantidade > 0) {
+      const m = medidas[String(i.tacoId)] ?? null;
+      const qtd = m ? Math.round((i.quantidade / m.gramas) * 100) / 100 : i.quantidade;
+      return {
+        alimento: i.alimento, quantidade: qtd, unidade: m ? (qtd > 1 ? m.plural : m.singular) : "g", kcal: i.kcal,
+        tacoId: i.tacoId, medida: m, fonte: fonteDoId(i.tacoId),
+      };
+    }
+    return { alimento: i.alimento, quantidade: i.quantidade ?? "", unidade: i.unidade ?? "", kcal: i.kcal, tacoId: null, medida: null, fonte: null };
+  };
 
   // ----- estado da comida -----
   const refeicoes = d.plano.map((pr) => {
@@ -510,7 +520,7 @@ export async function telaDia(alvo, data, irPara) {
           const it = item();
           const m = medidas[String(a.id)] ?? null;
           const qtd = m ? 1 : numero(it.quantidade) > 0 && it.unidade === "g" ? it.quantidade : 100;
-          Object.assign(it, { tacoId: a.id, alimento: a.nome, medida: m, quantidade: qtd, fonte: /^IBGE/.test(a.categoria ?? "") ? "IBGE" : "TACO" });
+          Object.assign(it, { tacoId: a.id, alimento: a.nome, medida: m, quantidade: qtd, fonte: a.proprio ? "seu" : /^IBGE/.test(a.categoria ?? "") ? "IBGE" : "TACO" });
           it.unidade = unidadeDe(it);
           it.kcal = await kcalDaPorcao(a.id, gramasDe(it));
           desenhar();
@@ -606,7 +616,7 @@ export async function telaDia(alvo, data, irPara) {
   const itemVazio = (i) => !String(i.alimento).trim() && numero(i.quantidade) === null && numero(i.kcal) === null;
   const envioItem = (i) =>
     i.tacoId
-      ? { tacoId: i.tacoId, quantidade: gramasDe(i) }
+      ? { tacoId: i.tacoId, quantidade: gramasDe(i), apelido: i.alimento }
       : { alimento: i.alimento, quantidade: numero(i.quantidade), unidade: i.unidade, kcal: numero(i.kcal) };
 
   const montarEnvio = () => {
@@ -779,7 +789,7 @@ function macrosHtml(pr, metaKcal) {
       ${pr.macros ? barraMeta("Gordura", "prato", pr.macros.gordura.consumidaG, pr.macros.gordura.metaG, "g") : ""}
       ${pr.macros ? barraMeta("Carboidrato", "prato", pr.macros.carboidrato.consumidaG, pr.macros.carboidrato.metaG, "g") : ""}
     </div>
-    <p class="suave dica">Conta o que você marcou como comido. Gordura e carboidrato só dos alimentos da tabela (TACO/IBGE).</p>`;
+    <p class="suave dica">Conta o que você marcou como comido. Gordura e carboidrato só dos alimentos da tabela (TACO/IBGE) e dos seus alimentos.</p>`;
 }
 
 /** "−3,2", "+0,4" ou "0,0" (sem sinal quando arredonda para zero). */

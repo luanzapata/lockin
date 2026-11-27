@@ -4,6 +4,7 @@
  * Cada etapa só é concluída quando o que ela exige está salvo. A meta fica como rascunho até a revisão
  * final, quando o semáforo completo (com rotina e treinos) decide se ela pode ser salva.
  */
+import { medidasComProprias } from "./alimentosProprios";
 import {
   CARDAPIO, type Cardapio, CATALOGO, type Catalogo, type ConfigTreino, PARAMETROS, type Parametros, type Sexo, TREINO,
 } from "../engine/config";
@@ -955,7 +956,7 @@ export function estadoDoCadastro(
       restricoes: K.restricoes,
       estilos: K.estilos.map(({ codigo, nome }) => ({ codigo, nome })),
       quantidades: Object.keys(K.estruturas).map(Number),
-      medidas: K.medidas,
+      medidas: medidasComProprias(db, usuarioId, K.medidas),
       fonteMedidas: K.fonteMedidas,
       respostas: obterPreferenciaDieta<RespostasDieta>(db, usuarioId),
     },

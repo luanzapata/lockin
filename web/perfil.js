@@ -86,6 +86,8 @@ export async function telaPerfil(alvo) {
 
       <div class="coluna-painel">
 
+        <section class="cartao" id="seusAlimentos"></section>
+
         <section class="cartao zerar">
           <h2>Começar do zero</h2>
           <p class="suave">Apaga o cadastro, as metas, os dias, as refeições, os treinos, os pesos e as escolhas, e volta para o cadastro.
@@ -134,6 +136,7 @@ export async function telaPerfil(alvo) {
     }
   });
   galeria(alvo.querySelector("#galeria"));
+  seusAlimentos(alvo.querySelector("#seusAlimentos"));
 
   // Começar do zero (decisão 83): exige ZERAR digitado; o servidor guarda uma cópia antes de apagar.
   alvo.querySelector("#fZerar").addEventListener("submit", async (ev) => {
@@ -349,4 +352,70 @@ function barraProgresso(pr) {
       </div>
       <p class="suave dica">${g ? fonteDoProgresso(pr) : "Pelo peso tendência, a média dos últimos dias."}${semanas ? ` Faltam cerca de ${nf(semanas)} semanas.` : ""}</p>
     </div>`;
+}
+
+// ---------- Seus alimentos (decisão 97): whey e outros produtos que não estão na tabela ----------
+
+const CAMPOS_ALIMENTO = [
+  ["porcaoG", "Porção (g)", "30"],
+  ["kcal", "Calorias (kcal)", "120"],
+  ["proteinaG", "Proteína (g)", "24"],
+  ["carboidratoG", "Carboidrato (g)", "3"],
+  ["gorduraG", "Gordura (g)", "1,5"],
+];
+
+/** Lista dos alimentos da pessoa e o formulário para cadastrar ou editar, com os valores do rótulo. */
+async function seusAlimentos(caixa, editando = null) {
+  const lista = await api("alimentos/proprios").catch(() => []);
+  const e = editando ? lista.find((a) => a.id === editando) : null;
+  caixa.innerHTML = html`
+    <h2 class="com-icone">${icone("prato")}Seus alimentos</h2>
+    <p class="suave">Whey, barrinha ou outro produto que não está na tabela? Copie do rótulo a porção e os valores dela.
+      Depois é só procurar pelo nome ao registrar uma refeição.</p>
+    ${lista.length ? html`<ul class="itens compacta">${lista.map((a) => html`
+      <li><span><strong>${a.nome}</strong><br><small class="suave">1 ${a.medida} = ${nf(a.porcaoG, 1)} g · ${nf(a.kcal)} kcal ·
+        ${nf(a.proteinaG, 1)} g proteína · ${nf(a.carboidratoG, 1)} g carbo · ${nf(a.gorduraG, 1)} g gordura</small></span>
+        <span><button type="button" class="link" data-editar="${a.id}">Editar</button>
+        <button type="button" class="link" data-apagar="${a.id}" aria-label="Apagar ${a.nome}">✕</button></span></li>`)}</ul>` : ""}
+    <form id="fAlimento" novalidate>
+      <h3>${e ? `Editar ${e.nome}` : "Adicionar alimento"}</h3>
+      <div class="grade">
+        <label class="campo">Nome <input type="text" name="nome" maxlength="60" placeholder="ex.: Whey da marca X" value="${e?.nome ?? ""}"></label>
+        <label class="campo">Nome da porção <input type="text" name="medida" maxlength="20" placeholder="porção" value="${e?.medida ?? "scoop"}">
+          <small class="suave">Como aparece ao registrar: "1 scoop", "2 scoops".</small></label>
+      </div>
+      <div class="grade">
+        ${CAMPOS_ALIMENTO.map(([n, rotulo, ex]) => html`<label class="campo">${rotulo}
+          <input type="number" name="${n}" inputmode="decimal" min="0" step="0.1" placeholder="ex.: ${ex}" value="${e ? e[n] : ""}"></label>`)}
+      </div>
+      <p class="aviso erro" role="alert" hidden></p>
+      <div class="acoes esquerda">
+        <button class="botao" type="submit">${e ? "Salvar" : "Adicionar"}</button>
+        ${e ? html`<button class="botao secundario" type="button" id="cancelarAlimento">Cancelar</button>` : ""}
+      </div>
+      ${e ? html`<p class="suave dica">Os dias já registrados continuam com os valores antigos.</p>` : ""}
+    </form>`;
+  const f = caixa.querySelector("#fAlimento");
+  const erro = f.querySelector(".aviso.erro");
+  f.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      const corpo = { nome: f.nome.value, medida: f.medida.value };
+      for (const [n] of CAMPOS_ALIMENTO) corpo[n] = numero(f[n].value);
+      if (e) corpo.id = e.id;
+      await api("alimentos/proprios", { body: corpo });
+      await seusAlimentos(caixa);
+    } catch (err) {
+      mostrarErro(erro, err);
+    }
+  });
+  caixa.querySelector("#cancelarAlimento")?.addEventListener("click", () => seusAlimentos(caixa));
+  caixa.querySelectorAll("[data-editar]").forEach((b) => b.addEventListener("click", async () => {
+    await seusAlimentos(caixa, Number(b.dataset.editar));
+    caixa.querySelector("#fAlimento").scrollIntoView({ block: "nearest" });
+  }));
+  caixa.querySelectorAll("[data-apagar]").forEach((b) => b.addEventListener("click", async () => {
+    await api("alimentos/proprios/remover", { body: { id: Number(b.dataset.apagar) } });
+    await seusAlimentos(caixa);
+  }));
 }

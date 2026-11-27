@@ -77,7 +77,7 @@ export function ligarBuscaTaco(inp, aoEscolher) {
     opcoes = r.alimentos;
     lista.innerHTML = opcoes.length
       ? html`${opcoes.map((a, i) => html`<li role="option" id="${lista.id}-${i}" data-i="${i}">
-          <span>${a.nome}</span><small>${nf(a.kcal)} kcal / 100 g${/^IBGE/.test(a.categoria ?? "") ? " · IBGE" : ""}</small></li>`)}`
+          <span>${a.nome}</span><small>${nf(a.kcal)} kcal / 100 g${a.proprio ? " · seu" : /^IBGE/.test(a.categoria ?? "") ? " · IBGE" : ""}</small></li>`)}`
       : html`<li class="vazia">Nada na TACO com esse nome. Digite as calorias à mão.</li>`;
     lista.querySelectorAll("li[data-i]").forEach((li) =>
       li.addEventListener("mousedown", (ev) => {

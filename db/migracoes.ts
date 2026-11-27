@@ -347,4 +347,21 @@ export const MIGRACOES: string[] = [
     atualizado_em TEXT NOT NULL
   );
   `,
+  // 11: alimentos da própria pessoa (decisão 97), como o whey: nome, porção em gramas, medida caseira e os valores
+  //     da porção. Editar cria uma versão nova e desliga a antiga, para os dias já registrados não mudarem.
+  `
+  CREATE TABLE alimento_proprio (
+    id INTEGER PRIMARY KEY,
+    usuario_id INTEGER NOT NULL REFERENCES usuario(id) ON DELETE CASCADE,
+    nome TEXT NOT NULL,
+    medida TEXT NOT NULL,
+    porcao_g REAL NOT NULL CHECK (porcao_g > 0),
+    kcal REAL NOT NULL CHECK (kcal >= 0),
+    proteina_g REAL NOT NULL CHECK (proteina_g >= 0),
+    carboidrato_g REAL NOT NULL CHECK (carboidrato_g >= 0),
+    gordura_g REAL NOT NULL CHECK (gordura_g >= 0),
+    ativo INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0, 1)),
+    criado_em TEXT NOT NULL
+  );
+  `,
 ];

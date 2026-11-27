@@ -30,6 +30,10 @@ export interface AlimentoTaco {
   fibraG: number | null;
   /** Item do dia a dia (leite líquido, café coado, chás): aparece primeiro na busca (decisão 86). */
   basico?: boolean;
+  /** Alimento cadastrado pela própria pessoa (decisão 97): aparece antes de tudo na busca. */
+  proprio?: boolean;
+  /** Falso quando a pessoa apagou o alimento dela: some da busca, mas segue nas contas dos dias registrados. */
+  ativo?: boolean;
 }
 
 export interface BaseTaco {
@@ -137,6 +141,7 @@ export function buscarAlimentos(alimentos: AlimentoTaco[], termo: string, limite
   if (palavras.length === 0) return [];
   const opcoes = palavras.map((p) => ALTERNATIVAS.get(p) ?? [p]);
   const achados = alimentos
+    .filter((a) => a.ativo !== false)
     .map((a) => ({ a, n: normalizar(a.nome) }))
     .filter(({ n }) => opcoes.every((alt) => alt.some((p) => n.includes(p))));
   const comeca = (n: string) => (opcoes[0]!.some((p) => n.startsWith(p)) ? 0 : 1);
@@ -145,7 +150,8 @@ export function buscarAlimentos(alimentos: AlimentoTaco[], termo: string, limite
     const py = comeca(y.n);
     // Decisões 84 e 86: com o mesmo começo, primeiro os básicos (leite líquido, café, chás), depois a TACO
     // (tabela principal) e por fim os pratos do IBGE.
-    const ordem = (a: AlimentoTaco) => (a.basico ? 0 : a.id > 100000 ? 2 : 1);
+    // Decisão 97: os alimentos da própria pessoa (como o whey dela) vêm antes de todos.
+    const ordem = (a: AlimentoTaco) => (a.proprio ? -1 : a.basico ? 0 : a.id > 100000 ? 2 : 1);
     const ix = ordem(x.a);
     const iy = ordem(y.a);
     return px - py || ix - iy || x.n.length - y.n.length || x.a.id - y.a.id;

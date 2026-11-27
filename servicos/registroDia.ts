@@ -4,6 +4,7 @@
  * Fechamento: um dia passado é fechado automaticamente (o fuso define quando o dia acaba, SPEC 3.7);
  * qualquer mudança num dia (hoje ou passado) refecha esse dia na hora, para o saldo ficar sempre certo.
  */
+import { medidasComProprias } from "./alimentosProprios";
 import { CARDAPIO, CATALOGO, type Catalogo, PARAMETROS, type Parametros } from "../engine/config";
 import { type Data, diaDaSemana, somarDias, validarData } from "../engine/datas";
 import { type StatusDia, prazoDetalhamento, prazoExpirado } from "../engine/dia";
@@ -248,7 +249,7 @@ export function detalhesDoDia(db: Banco, usuarioId: number, data: unknown, hoje:
       : null,
     plano: obterPlanoAlimentar(db, usuarioId, tipo),
     // Medidas caseiras (decisões 51 e 80) para registrar "2 fatias de pizza" em vez de gramas.
-    medidas: CARDAPIO.medidas,
+    medidas: medidasComProprias(db, usuarioId, CARDAPIO.medidas),
     treinosPlanejados: treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(d)).map((t) => ({ ...t, nome: nomeAtividade(t.codigo) })),
     refeicoes: listarRefeicoes(db, usuarioId, d),
     ajustes: listarAjustesTreino(db, usuarioId, d).map((a) => ("codigo" in a ? { ...a, nome: nomeAtividade(a.codigo) } : a)),
@@ -677,6 +678,6 @@ export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros =
     // Pesos dos últimos 30 dias, para o mini gráfico do painel (decisão 60).
     pesosRecentes: pesos.filter((x) => x.data >= somarDias(hoje, -30)),
     // Medidas caseiras (IBGE), para a tela mostrar "3 unidades" ao ajustar uma refeição (decisões 51 e 63).
-    medidas: CARDAPIO.medidas,
+    medidas: medidasComProprias(db, usuarioId, CARDAPIO.medidas),
   };
 }
