@@ -11,7 +11,7 @@ import { deficitDoPeriodo, deficitFeito } from "../engine/resumo";
 import { ErroMotor } from "../engine/erros";
 import { buscarAtividade, faixaDeEsforco, gastoDoDia } from "../engine/gasto";
 import { projecaoChegada, ritmoReal } from "../engine/peso";
-import { progressoDaMeta, proteinaDiaria } from "../engine/objetivo";
+import { metasDeMacros, progressoDaMeta, proteinaDiaria } from "../engine/objetivo";
 import { compararComAsOpcoes, macrosDaPorcao, refeicaoBoaParaOCardapio } from "../engine/alimentos";
 import {
   type ItemAlimento, type ItemRealizado, type RefeicaoParaSalvar, listarRefeicoes, marcarOpcaoComida, obterPlanoAlimentar, opcoesComidas,
@@ -380,6 +380,28 @@ export function proteinaDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
     }
     restoDoDia = { ...restoDoDia, ajustado: true };
   }
+  // Decisão 95: gordura e carboidrato do que foi comido (alimentos da TACO/IBGE) contra as metas do dia.
+  const gorduraCarbo = (itens: { tacoId?: number | null; quantidade: number | null }[]) =>
+    itens.reduce(
+      (s, i) => {
+        const a = i.tacoId ? porId.get(i.tacoId) : undefined;
+        if (!a || !i.quantidade || i.quantidade <= 0) return s;
+        const m = macrosDaPorcao(a, i.quantidade);
+        return { gorduraG: s.gorduraG + (m.lipidiosG ?? 0), carboidratoG: s.carboidratoG + (m.carboidratoG ?? 0) };
+      },
+      { gorduraG: 0, carboidratoG: 0 },
+    );
+  const comidoGC = [
+    ...refeicoes
+      .filter((r) => !r.substituida && r.marcada !== null)
+      .map((r) => gorduraCarbo(r.opcoes.find((o) => o.numero === r.marcada)?.itens ?? [])),
+    ...fora.map((f) => gorduraCarbo(f.itens)),
+  ].reduce((s, x) => ({ gorduraG: s.gorduraG + x.gorduraG, carboidratoG: s.carboidratoG + x.carboidratoG }), { gorduraG: 0, carboidratoG: 0 });
+  const metasGC = metasDeMacros(metaKcal, alvo.gramas, P);
+  const macros = {
+    gordura: { consumidaG: comidoGC.gorduraG, metaG: metasGC.gorduraG },
+    carboidrato: { consumidaG: comidoGC.carboidratoG, metaG: metasGC.carboidratoG },
+  };
   const refeicoesComAjuste = refeicoes.map((r) => ({ ...r, ajuste: ajustes.get(r.id) ?? null }));
   // Decisão 77: a refeição registrada no lugar de uma do plano é comparada com as opções dela.
   const foraComparada = fora.map((f) => {
@@ -388,7 +410,7 @@ export function proteinaDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
   });
   return {
     data, metaG: alvo.gramas, gPorKg: alvo.gPorKg, consumidaG, faltaG: Math.max(alvo.gramas - consumidaG, 0), kcalMarcada,
-    refeicoes: refeicoesComAjuste, fora: foraComparada, restoDoDia,
+    refeicoes: refeicoesComAjuste, fora: foraComparada, restoDoDia, macros, metaKcal,
   };
 }
 
@@ -507,10 +529,22 @@ export function marcarTreinoNaoFeito(
   db: Banco, usuarioId: number, data: unknown, treinoPlanejadoId: unknown, naoFeito: unknown, hoje: Data,
   taco: AlimentoTaco[] | null, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO,
 ) {
+  if (typeof naoFeito !== "boolean") invalido("Diga se o treino foi feito ou não.");
+  return marcarTreinoDoDia(db, usuarioId, data, treinoPlanejadoId, naoFeito ? "nao_feito" : null, hoje, taco, P, C);
+}
+
+/**
+ * Decisão 96: o cartão de treino do painel marca "treinei" (feito como planejado), "não treinei hoje" ou desfaz
+ * (null, volta ao plano). "Treinei" não muda o gasto, só confirma o treino; "não treinei" segue a decisão 90.
+ */
+export function marcarTreinoDoDia(
+  db: Banco, usuarioId: number, data: unknown, treinoPlanejadoId: unknown, estado: unknown, hoje: Data,
+  taco: AlimentoTaco[] | null, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO,
+) {
   const d = exigirDiaValido(db, usuarioId, data, hoje);
   const treino = treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(d)).find((t) => t.id === treinoPlanejadoId);
   if (!treino) invalido("Esse treino não está planejado para esse dia.", { treinoPlanejadoId });
-  if (typeof naoFeito !== "boolean") invalido("Diga se o treino foi feito ou não.");
+  if (estado !== null && estado !== "feito" && estado !== "nao_feito") invalido("Diga se o treino foi feito ou não.");
   const registro = obterDia(db, usuarioId, d);
   const refeicoes = listarRefeicoes(db, usuarioId, d).map((x) => ({
     nome: x.nome,
@@ -524,7 +558,7 @@ export function marcarTreinoNaoFeito(
   const ajustes = listarAjustesTreino(db, usuarioId, d)
     .filter((a) => !("treinoPlanejadoId" in a) || a.treinoPlanejadoId !== treino!.id)
     .map((a) => ({ ...a }));
-  if (naoFeito) ajustes.push({ tipo: "nao_feito", treinoPlanejadoId: treino!.id } as unknown as (typeof ajustes)[number]);
+  if (estado) ajustes.push({ tipo: estado, treinoPlanejadoId: treino!.id, ...(estado === "feito" ? { minutos: null } : {}) } as unknown as (typeof ajustes)[number]);
   const fechamento = salvarDetalhesDoDia(db, usuarioId, d, { refeicoes, ajustes, estimativa: registro?.estimativa ?? false }, hoje, taco, P, C);
   return { fechamento, proteina: proteinaDoDia(db, usuarioId, d, hoje, taco, P) };
 }
@@ -625,6 +659,8 @@ export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros =
       treinos: treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(hoje)).map((t) => ({
         id: t.id,
         naoFeito: listarAjustesTreino(db, usuarioId, hoje).some((a) => a.tipo === "nao_feito" && a.treinoPlanejadoId === t.id),
+        // Decisão 96: "treinei" marcado no painel (feito, com ou sem outra duração).
+        feito: listarAjustesTreino(db, usuarioId, hoje).some((a) => a.tipo === "feito" && a.treinoPlanejadoId === t.id),
         nome: t.aproximado && t.atividadeReal ? t.atividadeReal : nomeAtividade(t.codigo),
         titulo: t.grupoMuscular,
         minutos: t.minutos,

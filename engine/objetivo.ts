@@ -34,6 +34,21 @@ export function proteinaDiaria(
   return { gramas: gPorKg * pesoBaseKg, gPorKg, pesoBaseKg };
 }
 
+/**
+ * Metas de gordura e de carboidrato do dia (decisão 95). Gordura: a fração da energia do parâmetro (OMS, até 30%).
+ * Carboidrato: o que sobra da meta de calorias depois da proteína e da gordura (fatores de Atwater), nunca negativo.
+ */
+export function metasDeMacros(
+  metaKcal: number,
+  proteinaG: number,
+  P: Parametros,
+): { gorduraG: number; carboidratoG: number } {
+  exigirPositivo(metaKcal, "meta de calorias");
+  const gorduraG = (metaKcal * P.gorduraFracaoEnergia) / P.kcalPorGramaGordura;
+  const sobra = metaKcal - proteinaG * P.kcalPorGramaProteina - gorduraG * P.kcalPorGramaGordura;
+  return { gorduraG, carboidratoG: Math.max(sobra, 0) / P.kcalPorGramaCarboidrato };
+}
+
 export type MotivoSugestao = "imc_sobrepeso" | "cintura_risco" | "peso_saudavel";
 
 /**

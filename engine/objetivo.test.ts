@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { PARAMETROS as P } from "./config";
 import { deficitManutencao } from "./deficit";
-import { faixaPesoSaudavel, progressoDaMeta, proteinaDiaria, sugerirObjetivo } from "./objetivo";
+import { faixaPesoSaudavel, metasDeMacros, progressoDaMeta, proteinaDiaria, sugerirObjetivo } from "./objetivo";
 import { avaliarSemaforo } from "./semaforo";
+
+describe("metas de gordura e carboidrato (decisão 95)", () => {
+  it("gordura é 30% das calorias; carboidrato é o que sobra depois da proteína e da gordura", () => {
+    const m = metasDeMacros(2000, 160, P);
+    expect(m.gorduraG).toBeCloseTo((2000 * 0.3) / 9, 6);
+    expect(m.carboidratoG).toBeCloseTo((2000 - 160 * 4 - 600) / 4, 6);
+    // As três metas somam a meta de calorias.
+    expect(160 * 4 + m.gorduraG * 9 + m.carboidratoG * 4).toBeCloseTo(2000, 6);
+  });
+
+  it("carboidrato nunca fica negativo", () => {
+    expect(metasDeMacros(1000, 300, P).carboidratoG).toBe(0);
+  });
+});
 
 describe("faixa de peso saudável (OMS: IMC de 18,5 até antes de 25)", () => {
   it("1,78 m: de 58,6 a 79,2 kg", () => {

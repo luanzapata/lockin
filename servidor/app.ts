@@ -189,7 +189,10 @@ const ROTAS: Record<string, Rota> = {
   "POST /api/dia/refeicao/previa": (o, c, hoje) => dia.previaRefeicaoDoDia(o.db, o.usuarioId, c.data, c.refeicaoId, c.itens, hoje, o.taco?.alimentos ?? null),
   "POST /api/dia/refeicao/cardapio": (o, c, hoje) =>
     dia.adicionarRefeicaoAoCardapio(o.db, o.usuarioId, c.data, c.refeicaoId, c.itens, c.substituirOpcao, hoje, o.taco?.alimentos ?? null),
-  "POST /api/dia/treino": (o, c, hoje) => dia.marcarTreinoNaoFeito(o.db, o.usuarioId, c.data, c.treinoPlanejadoId, c.naoFeito, hoje, o.taco?.alimentos ?? null),
+  "POST /api/dia/treino": (o, c, hoje) =>
+    "estado" in c
+      ? dia.marcarTreinoDoDia(o.db, o.usuarioId, c.data, c.treinoPlanejadoId, c.estado, hoje, o.taco?.alimentos ?? null)
+      : dia.marcarTreinoNaoFeito(o.db, o.usuarioId, c.data, c.treinoPlanejadoId, c.naoFeito, hoje, o.taco?.alimentos ?? null),
   "POST /api/dia/comi": (o, c, hoje) => dia.marcarComida(o.db, o.usuarioId, c.data, c.refeicaoId, c.opcao ?? null, hoje, o.taco?.alimentos ?? null),
   "GET /api/dia": (o, _c, hoje, url) => dia.detalhesDoDia(o.db, o.usuarioId, url.searchParams.get("data") ?? hoje, hoje),
   "POST /api/dia/segui": (o, c, hoje) => dia.registrarSeguiOPlano(o.db, o.usuarioId, c.data ?? hoje, hoje),

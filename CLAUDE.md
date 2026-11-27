@@ -1,7 +1,7 @@
 # lockin: estado do projeto
 
 App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e projeção de chegada à meta.
-**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 93 na seção 11). Leia-o antes de propor mudanças.
+**`SPEC.md` é a fonte de verdade** (v0.7, decisões fechadas 1 a 96 na seção 11). Leia-o antes de propor mudanças.
 
 ## Sobre o usuário
 
@@ -104,6 +104,9 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
   o peso de chegada supõe a massa magra igual e a meta vira uma meta por data (mesmo semáforo). `niveisDeDefinicaoDoCadastro`
   (rota `/api/cadastro/objetivo/niveis`), `blocoDefinicao` em `web/cadastro.js`. No Perfil, a janela "Seu progresso"
   com a barra (`progressoDoPerfil`). Migração 10. O bonequinho (decisão 93) saiu do app por enquanto.
+- **Painel com metas e treino na lateral** (decisões 95 e 96): janela "Metas de hoje" com quatro barras (calorias, proteína,
+  gordura, carboidrato; amarelo → verde conforme enche, vermelho ao passar da meta; `metasDeMacros`), no lugar do anel; janela
+  "Treino de hoje" separada das refeições, com "✓ Treinei" e "Não treinei hoje" (`marcarTreinoDoDia`).
 - **Identidade** (decisão 48): nome "lockin" minúsculo desenhado em SVG no cabeçalho (`web/marca.svg`), logo de
   fechadura-pessoa (`web/icone.svg`), destaque vermelho em `web/estilo.css`.
 

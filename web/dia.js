@@ -129,36 +129,32 @@ export async function telaPainel(alvo, irPara) {
         ${erroBox}
         ${avisoPainel ? html`<p class="aviso info" role="status">${avisoPainel}</p>` : ""}
         <div id="proteina"></div>
-        <ol class="linha-treinos">
-          ${h.treinos.map((t) => html`
-            <li class="linha-item treino ${t.naoFeito ? "descanso" : ""}">
-              <span class="marcador" aria-hidden="true"></span>
-              <div>
-                <strong class="com-icone">${icone("haltere", 14)}${t.titulo ?? t.nome}</strong> <span class="suave">· ${t.minutos} min${t.naoFeito ? " · não treinei hoje" : ""}</span>
-                ${t.naoFeito
-                  ? html`<button type="button" class="link" data-treino-feito="${t.id}">Desfazer</button>`
-                  : html`<button type="button" class="link" data-nao-treinei="${t.id}">Não vou treinar hoje</button>`}
-                ${t.exercicios.length ? html` <a class="link" href="#/treino">Registrar cargas</a>` : ""}
-                ${t.exercicios.length ? html`<details><summary>${t.exercicios.length} exercícios</summary>
-                  <ul class="ficha-mini">${t.exercicios.map((x) => html`<li><span>${x.nome}</span><span class="suave">${x.series} × ${x.repeticoes}</span></li>`)}</ul>
-                </details>` : ""}
-              </div>
-            </li>`)}
-          ${h.treinos.length === 0 ? html`<li class="linha-item treino descanso"><span class="marcador" aria-hidden="true"></span><div><strong>Sem treino hoje</strong> <span class="suave">· descanso</span></div></li>` : ""}
-        </ol>
       </section>
 
       <div class="coluna-painel">
-        <section class="cartao progresso-card">
-          ${anelHtml(p)}
-          <div>
-            ${p.progresso ? html`
-              <p class="rumo">Rumo aos ${nf(p.meta.pesoAlvoKg, 1)} kg</p>
-              <p class="grande">${sinalKg(-p.progresso.feitoKg)} kg <small>de ${nf(p.progresso.totalKg, 1)}</small></p>
-              <div class="barra" role="img" aria-label="${nf(p.progresso.fracao * 100)}% do caminho"><span style="width:${(p.progresso.fracao * 100).toFixed(1)}%"></span></div>`
-            : manter ? html`<p class="rumo">Definir o corpo</p><p class="suave dica">Peso de referência: ${nf(p.meta.pesoAlvoKg, 1)} kg. A mudança aparece na cintura e nas fotos.</p>`
-            : html`<p class="rumo">Registre o peso para ver o progresso.</p>`}
-          </div>
+        <section class="cartao" id="macros">${macrosHtml(pr, p.metaCalorica)}</section>
+
+        <section class="cartao cartao-treino" id="treinoHoje">
+          <h2>${icone("haltere")}Treino de hoje</h2>
+          ${h.treinos.length === 0 ? html`<p class="suave">Sem treino hoje · descanso</p>` : ""}
+          <ul class="treinos-hoje">
+            ${h.treinos.map((t) => html`
+              <li class="treino-hoje ${t.feito ? "feito" : t.naoFeito ? "nao-feito" : ""}">
+                <div class="treino-topo">
+                  <strong>${t.titulo ?? t.nome}</strong> <span class="suave">· ${t.minutos} min</span>
+                </div>
+                <div class="acoes esquerda treino-acoes">
+                  <button type="button" class="botao pequeno ${t.feito ? "" : "secundario"}" aria-pressed="${t.feito}" data-treino="${t.id}:${t.feito ? "" : "feito"}">${t.feito ? "Treinei ✓" : "✓ Treinei"}</button>
+                  <button type="button" class="botao pequeno ${t.naoFeito ? "" : "secundario"}" aria-pressed="${t.naoFeito}" data-treino="${t.id}:${t.naoFeito ? "" : "nao_feito"}">Não treinei hoje</button>
+                </div>
+                ${t.feito ? html`<p class="suave dica">Treino registrado.</p>` : t.naoFeito ? html`<p class="suave dica">Treino não realizado hoje. Toque de novo para desfazer.</p>` : ""}
+                ${t.exercicios.length ? html`<details><summary>${t.exercicios.length} exercícios</summary>
+                  <ul class="ficha-mini">${t.exercicios.map((x) => html`<li><span>${x.nome}</span><span class="suave">${x.series} × ${x.repeticoes}</span></li>`)}</ul>
+                </details>
+                <a class="link" href="#/treino">Registrar cargas</a>` : ""}
+              </li>`)}
+          </ul>
+          <a class="link" href="#/dia/${p.hoje}">+ Atividade extra ou outra duração</a>
         </section>
 
         <section class="cartao">
@@ -226,19 +222,19 @@ export async function telaPainel(alvo, irPara) {
     irPara("/");
   });
 
-  // ----- treino não feito (decisão 90) -----
-  const marcarTreino = (id, naoFeito) => async (ev) => {
-    ev.currentTarget.disabled = true;
-    try {
-      await api("dia/treino", { body: { data: p.hoje, treinoPlanejadoId: id, naoFeito } });
+  // ----- treino de hoje: treinei, não treinei ou desfazer (decisões 90 e 96) -----
+  alvo.querySelectorAll("[data-treino]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const [id, estado] = b.dataset.treino.split(":");
+      b.disabled = true;
+      try {
+        await api("dia/treino", { body: { data: p.hoje, treinoPlanejadoId: Number(id), estado: estado || null } });
+      } catch (e) {
+        avisoPainel = `Não foi possível marcar o treino: ${e.message}`;
+      }
       irPara("/");
-    } catch (e) {
-      avisoPainel = `Não foi possível marcar o treino: ${e.message}`;
-      irPara("/");
-    }
-  };
-  alvo.querySelectorAll("[data-nao-treinei]").forEach((b) => b.addEventListener("click", marcarTreino(Number(b.dataset.naoTreinei), true)));
-  alvo.querySelectorAll("[data-treino-feito]").forEach((b) => b.addEventListener("click", marcarTreino(Number(b.dataset.treinoFeito), false)));
+    }),
+  );
 
   // ----- ações de hoje -----
   const cartaoHoje = alvo.querySelector("#hoje");
@@ -254,6 +250,7 @@ export async function telaPainel(alvo, irPara) {
       // Decisão 72: os quadrados do topo mostram o que foi comido (marcado) até agora contra a meta.
       alvo.querySelector("#tileProteina").textContent = `${nf(novo.consumidaG)} g`;
       alvo.querySelector("#tileCalorias").textContent = nf(novo.kcalMarcada);
+      alvo.querySelector("#macros").innerHTML = macrosHtml(novo, p.metaCalorica);
     },
     { metaKcal: p.metaCalorica, medidas: p.medidas, recarregar: () => irPara("/"), foraDaMeta: h.cardapioForaDaMeta, planoKcal: h.planoKcal },
   );
@@ -755,23 +752,34 @@ function ligarSemanaPassada(cartao, sp, depois) {
 }
 
 /**
- * Anel do painel (decisão 53): no centro, a meta de calorias de hoje; em volta, o caminho até o peso-alvo
- * (emagrecer) ou os dias da semana registrados (definir o corpo).
+ * Uma barra de meta do dia (decisão 95): a cor vai do amarelo (vazia) ao verde (cheia) conforme enche, e fica
+ * vermelha só quando passa da meta.
  */
-function anelHtml(p) {
-  const fracao = p.progresso
-    ? p.progresso.fracao
-    : p.dias.filter((d) => d.status === "confirmado" || d.status === "alterado").length / Math.max(p.dias.length, 1);
-  const volta = 2 * Math.PI * 50;
-  const legenda = p.progresso ? `${Math.round(fracao * 100)}% do caminho` : "dias registrados";
+function barraMeta(rotulo, ic, feito, meta, unidade) {
+  const passou = Math.round(feito) > Math.round(meta);
+  const fracao = meta > 0 ? Math.min(feito / meta, 1) : 0;
+  const cor = passou ? "var(--vermelho)" : `color-mix(in oklab, var(--verde) ${Math.round(fracao * 100)}%, var(--amarelo))`;
+  const resto = passou ? `${nf(feito - meta)} ${unidade} acima` : Math.round(feito) === Math.round(meta) ? "na meta" : `faltam ${nf(meta - feito)} ${unidade}`;
   return html`
-    <svg class="anel" viewBox="0 0 120 120" role="img" aria-label="Meta de hoje: ${nf(p.metaCalorica)} kcal; ${legenda}">
-      <circle class="trilho" cx="60" cy="60" r="50"></circle>
-      <circle class="progresso" cx="60" cy="60" r="50" stroke-dasharray="${volta.toFixed(2)}" stroke-dashoffset="${(volta * (1 - fracao)).toFixed(2)}"></circle>
-      <text class="valor" x="60" y="60">${nf(p.metaCalorica)}</text>
-      <text class="legenda" x="60" y="75">kcal hoje</text>
-      <text class="legenda" x="60" y="88">${legenda}</text>
-    </svg>`;
+    <div class="macro ${passou ? "passou" : ""}">
+      <div class="macro-topo"><strong>${icone(ic, 14)}${rotulo}</strong><span>${nf(feito)} / ${nf(meta)} ${unidade}</span></div>
+      <div class="barra fina" role="img" aria-label="${rotulo}: ${nf(fracao * 100)}% da meta${passou ? ", acima da meta" : ""}"><span style="width:${(fracao * 100).toFixed(1)}%;background:${cor}"></span></div>
+      <small class="suave">${resto}</small>
+    </div>`;
+}
+
+/** Janela da lateral com as quatro barras de hoje: calorias em cima, depois proteína, gordura e carboidrato. */
+function macrosHtml(pr, metaKcal) {
+  if (!pr) return html`<h2>${icone("prato")}Hoje</h2><p class="suave">Monte o plano alimentar para acompanhar as metas do dia.</p>`;
+  return html`
+    <h2>${icone("prato")}Metas de hoje</h2>
+    <div class="macros">
+      ${barraMeta("Calorias", "moeda", pr.kcalMarcada, metaKcal, "kcal")}
+      ${barraMeta("Proteína", "frango", pr.consumidaG, pr.metaG, "g")}
+      ${pr.macros ? barraMeta("Gordura", "prato", pr.macros.gordura.consumidaG, pr.macros.gordura.metaG, "g") : ""}
+      ${pr.macros ? barraMeta("Carboidrato", "prato", pr.macros.carboidrato.consumidaG, pr.macros.carboidrato.metaG, "g") : ""}
+    </div>
+    <p class="suave dica">Conta o que você marcou como comido. Gordura e carboidrato só dos alimentos da tabela (TACO/IBGE).</p>`;
 }
 
 /** "−3,2", "+0,4" ou "0,0" (sem sinal quando arredonda para zero). */
@@ -789,20 +797,11 @@ function sinalKg(v) {
 function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
   if (!caixa || !pr) return;
   const { metaKcal = null, medidas = {}, recarregar = () => {} } = ctx;
-  const fracao = pr.metaG > 0 ? Math.min(pr.consumidaG / pr.metaG, 1) : 0;
-  const fracaoKcal = metaKcal ? Math.min(pr.kcalMarcada / metaKcal, 1) : 0;
   const registroDe = (id) => pr.fora.find((f) => f.substituiPlanoRefeicaoId === id);
   // Refeições comidas que a pessoa reabriu com "Trocar opção" (continuam abertas até escolher de novo).
   const abertas = (ctx.abertas ??= new Set());
   const resumoItens = (itens) => itens.map((i) => `${i.alimento} ${quantidadeTexto(i, medidas)}`).join(" · ");
   caixa.innerHTML = html`
-    <div class="proteina-linha">
-      <span><strong>${icone("frango", 14)}Proteína:</strong> ${nf(pr.consumidaG)} de ${nf(pr.metaG)} g · ${pr.faltaG > 0 ? `faltam ${nf(pr.faltaG)} g` : "meta batida"}</span>
-      <div class="barra fina" role="img" aria-label="${nf(fracao * 100)}% da meta de proteína"><span style="width:${(fracao * 100).toFixed(1)}%"></span></div>
-      ${metaKcal ? html`
-        <span><strong>${icone("moeda", 14)}Calorias:</strong> ${nf(pr.kcalMarcada)} de ${nf(metaKcal)} kcal · ${pr.kcalMarcada < metaKcal ? `faltam ${nf(metaKcal - pr.kcalMarcada)} kcal` : pr.kcalMarcada > metaKcal ? `${nf(pr.kcalMarcada - metaKcal)} kcal acima da meta` : "na meta"}</span>
-        <div class="barra fina kcal" role="img" aria-label="${nf(fracaoKcal * 100)}% da meta de calorias"><span style="width:${(fracaoKcal * 100).toFixed(1)}%"></span></div>` : ""}
-    </div>
     ${ctx.foraDaMeta && metaKcal ? html`
       <div class="aviso atencao aviso-acao">
         <span>Seu cardápio tem ${nf(ctx.planoKcal)} kcal e a meta de hoje é ${nf(metaKcal)} kcal (a meta muda com o peso e os treinos).</span>
@@ -863,7 +862,7 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
         <li class="linha-item feito extra"><span class="marcador" aria-hidden="true"></span><span class="comida-refeicao">${r.nome}</span>
           <span class="suave">${nf(r.kcal)} kcal · ${nf(r.proteinaG)} g de proteína${r.semInformacao ? ` · ${r.semInformacao} alimento(s) sem informação de proteína` : ""}</span></li>`)}
     </ol>
-    <div class="acoes esquerda"><a class="link" href="#/dia/${pr.data}">+ Refeição fora do plano ou atividade extra</a></div>
+    <div class="acoes esquerda"><a class="botao secundario pequeno" href="#/dia/${pr.data}">+ Refeição extra</a></div>
     <p class="aviso erro" role="alert" hidden id="erroProteina"></p>`;
 
   const erro = () => caixa.querySelector("#erroProteina");

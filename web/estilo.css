@@ -394,11 +394,6 @@ details.diferente summary { cursor: pointer; color: var(--destaque); margin-bott
 
 /* ---------- Painel: destaque do dia (decisão 53) ---------- */
 .destaque-dia { display: grid; grid-template-columns: 180px 1fr; gap: 28px; align-items: center; }
-.anel { width: 180px; height: 180px; }
-.anel .trilho { fill: none; stroke: var(--grade); stroke-width: 12; }
-.anel .progresso { fill: none; stroke: var(--destaque); stroke-width: 12; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 60px 60px; }
-.anel .valor { fill: var(--texto); font-size: 22px; font-weight: 700; text-anchor: middle; }
-.anel .legenda { fill: var(--texto-suave); font-size: 10px; text-anchor: middle; }
 .rumo { margin: 0; color: var(--texto-suave); font-size: 0.9rem; }
 .grande { margin: 2px 0 12px; font-size: 2.6rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
 .grande small { font-size: 1rem; font-weight: 600; color: var(--texto-suave); letter-spacing: 0; }
@@ -508,12 +503,26 @@ body { display: grid; grid-template-columns: 236px minmax(0, 1fr); align-items: 
 .grade-painel + .grade-painel { margin-top: 18px; }
 .coluna-painel { display: flex; flex-direction: column; gap: 18px; }
 .linha-dia .acoes { margin-top: 0; }
-.proteina-linha { display: flex; flex-direction: column; gap: 8px; margin: 18px 0 6px; }
 .barra.fina { height: 6px; }
-.progresso-card { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 16px; align-items: center; }
-.progresso-card .anel { width: 104px; height: 104px; }
-.progresso-card .rumo { font-size: 0.82rem; }
-.progresso-card .grande { font-size: 1.6rem; margin-bottom: 8px; white-space: nowrap; }
+
+/* Metas de hoje na lateral (decisão 95): a cor da barra vem do JS (amarelo → verde; vermelho ao passar). */
+.macros { display: flex; flex-direction: column; gap: 14px; }
+.macro { display: flex; flex-direction: column; gap: 5px; }
+.macro-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 0.9rem; }
+.macro-topo strong { display: inline-flex; align-items: center; gap: 6px; }
+.macro-topo span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.macro.passou small { color: var(--vermelho); }
+.macros + .dica { margin-top: 14px; }
+
+/* Treino de hoje, separado das refeições (decisão 96) */
+.treinos-hoje { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 14px; }
+.treino-hoje { padding-left: 12px; border-left: 3px solid var(--grade); }
+.treino-hoje.feito { border-left-color: var(--verde); }
+.treino-hoje.nao-feito { border-left-color: var(--texto-suave); }
+.treino-hoje.nao-feito .treino-topo strong { color: var(--texto-suave); }
+.treino-acoes { margin: 8px 0 4px; flex-wrap: wrap; }
+.treino-hoje .botao[aria-pressed="true"] { background: var(--verde); border-color: var(--verde); color: #0d1a12; }
+.treino-hoje.nao-feito .botao[aria-pressed="true"] { background: var(--grade); border-color: var(--grade); color: var(--texto); }
 
 /* Linha do tempo: refeições e treino */
 .comidas, .linha-treinos { list-style: none; padding: 0; margin: 4px 0 0; position: relative; }
@@ -577,7 +586,6 @@ form.linha .campo { flex: 1; }
 .detalhes-bloco .semaforo { background: var(--superficie); }
 
 /* ---------- Linha do dia: calorias marcadas e ajuste da refeição (decisões 63 e 64) ---------- */
-.barra.kcal > span { background: var(--amarelo); }
 .linha-item > .comido-real, .comido-real { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 0.9rem; }
 .acoes-mini { display: inline-flex; gap: 6px; }
 .acoes-mini .link { font-size: 0.85rem; padding: 2px 4px; }
@@ -720,7 +728,6 @@ form.linha-form { display: flex; flex-direction: row; flex-wrap: wrap; align-ite
 .numeros dd { font-family: var(--fonte-pixel); font-size: 0.95rem; font-weight: 400; letter-spacing: 0; line-height: 1.5; }
 .numeros dd.texto { font-family: inherit; font-size: 1rem; }
 .numeros dt { display: flex; align-items: center; gap: 8px; }
-.proteina-linha strong { display: inline-flex; align-items: center; gap: 6px; vertical-align: -2px; }
 .com-icone { display: inline-flex; align-items: center; gap: 8px; }
 @media (max-width: 600px) {
   .tile strong { font-size: 0.9rem; }

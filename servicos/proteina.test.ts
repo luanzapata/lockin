@@ -6,7 +6,7 @@ import { abrirBanco, type Banco } from "../db/conexao";
 import { usuarioPrincipal } from "../db/usuarios";
 import { cadastroCompleto } from "./apoioTestes";
 import { adicionarTreinoDoCadastro, ajustarCardapioAMeta, balancoDoPlano, concluirEtapa, estadoDoCadastro, guardarRascunhoMeta, mudarMeta, perfilDoUsuario, responderTriagem, salvarCorpo, salvarDiasDoCadastro, salvarPlanoDoDia, salvarRotinaDoCadastro } from "./fluxoCadastro";
-import { adicionarRefeicaoAoCardapio, ajustarRefeicaoDoDia, detalhesDoDia, marcarTreinoNaoFeito, previaRefeicaoDoDia, marcarComida, painel, proteinaDoDia, registrarPesoDoDia, registrarSeguiOPlano, salvarDetalhesDoDia } from "./registroDia";
+import { adicionarRefeicaoAoCardapio, ajustarRefeicaoDoDia, detalhesDoDia, marcarTreinoDoDia, marcarTreinoNaoFeito, previaRefeicaoDoDia, marcarComida, painel, proteinaDoDia, registrarPesoDoDia, registrarSeguiOPlano, salvarDetalhesDoDia } from "./registroDia";
 import type { AlimentoTaco } from "./taco";
 
 const INICIO = "2026-11-23"; // segunda-feira
@@ -121,6 +121,16 @@ describe("proteína do dia (decisão 57)", () => {
     expect(p.refeicoes[0]!.substituida).toBe(true);
     expect(p.consumidaG).toBeCloseTo(32, 6);
     expect(p.fora).toMatchObject([{ nome: "Café na padaria", proteinaG: 32, semInformacao: 0 }]);
+  });
+
+  it("decisão 95: gordura e carboidrato do que foi comido, com as metas do dia", () => {
+    const [cafe, almoco] = proteinaDoDia(db, u, INICIO, INICIO, TACO).refeicoes;
+    marcarComida(db, u, INICIO, cafe!.id, 1, INICIO, TACO);
+    const p = marcarComida(db, u, INICIO, almoco!.id, 1, INICIO, TACO);
+    expect(p.macros.gordura.consumidaG).toBeCloseTo(9.5 * 0.9 + 2.5 * 1.5, 6);
+    expect(p.macros.carboidrato.consumidaG).toBeCloseTo(0.6 * 0.9, 6);
+    expect(p.macros.gordura.metaG).toBeCloseTo((p.metaKcal * 0.3) / 9, 6);
+    expect(p.metaG * 4 + p.macros.gordura.metaG * 9 + p.macros.carboidrato.metaG * 4).toBeCloseTo(p.metaKcal, 6);
   });
 
   it("o painel traz a proteína de hoje; opção ou refeição inválida e dia futuro são recusados", () => {
@@ -339,6 +349,20 @@ describe("resto do dia se ajusta ao que foi comido (decisão 74)", () => {
     expect(detalhesDoDia(db, u, INICIO, INICIO).ajustes).toEqual([]);
     expect(antes.status).toBe("presumido");
     expect(codigo(() => marcarTreinoNaoFeito(db, u, INICIO, 99999, true, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
+  });
+
+  it("decisão 96: 'treinei' confirma o treino sem mudar o gasto; trocar para 'não treinei' e desfazer", () => {
+    const { db, u } = preparar();
+    const treinoId = painel(db, u, INICIO).hojeDia.treinos[0]!.id;
+    const r = marcarTreinoDoDia(db, u, INICIO, treinoId, "feito", INICIO, TACO);
+    expect(r.proteina.restoDoDia.semTreinoKcal).toBe(0);
+    expect(painel(db, u, INICIO).hojeDia.treinos[0]).toMatchObject({ feito: true, naoFeito: false });
+    expect(detalhesDoDia(db, u, INICIO, INICIO).ajustes).toMatchObject([{ tipo: "feito", treinoPlanejadoId: treinoId, minutos: null }]);
+    marcarTreinoDoDia(db, u, INICIO, treinoId, "nao_feito", INICIO, TACO);
+    expect(painel(db, u, INICIO).hojeDia.treinos[0]).toMatchObject({ feito: false, naoFeito: true });
+    marcarTreinoDoDia(db, u, INICIO, treinoId, null, INICIO, TACO);
+    expect(detalhesDoDia(db, u, INICIO, INICIO).ajustes).toEqual([]);
+    expect(codigo(() => marcarTreinoDoDia(db, u, INICIO, treinoId, "talvez", INICIO, TACO))).toBe("ENTRADA_INVALIDA");
   });
 
   it("decisão 89: o ajuste é só sugestão; mostra quanto o dia passa da meta seguindo o plano, e marcar a opção conta o plano", () => {
