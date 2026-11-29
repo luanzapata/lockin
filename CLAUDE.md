@@ -24,7 +24,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | 4. Telas no computador (navegador) | ✅ Pronta (blocos A a F: servidor, cadastro, dia a dia, resumos, deslize e saldo, ajustes) |
 | 5. Uso real por algumas semanas + calibração | ⏳ **Em andamento** (uso real desde 25/11/2026; calibrar após 2 a 3 semanas) |
 | 6. Montar dieta e treino junto com o usuário (SPEC §3.8) | 🟡 Boa parte adiantada (montadores de dieta e de treino, ficha própria, cargas); falta ganhar massa e marcas |
-| 7. Nuvem e versão para celular (PWA), opções gratuitas | 🟡 App do celular pronto para testar (dados no aparelho, decisões 105 e 106); falta publicar |
+| 7. Nuvem e versão para celular (PWA), opções gratuitas | 🟡 App do celular publicado em https://lockin-1d2.pages.dev (dados no aparelho, decisões 105 e 106); falta testar no iPhone e com amigos |
 | 8. IA + Telegram | Pendente |
 | 9. Contas, LGPD e abertura a outras pessoas | Pendente |
 

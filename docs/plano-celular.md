@@ -55,8 +55,9 @@ sentido depois, quando houver muitos usuários.
    "Exportar meus dados" e "Importar um arquivo" no Perfil (só no celular), e "Começar do zero" sem a cópia em pasta.
 
    Para testar no PC: `npm run celular` e depois `npm run celular:servir` (abre em http://localhost:4395).
-5. **Publicar o site** (Cloudflare Pages, gratuito, aceita repositório privado). Você cria a conta; eu deixo a
-   configuração pronta. Só publico com a sua aprovação.
+5. **Publicar o site** — feito em 29/11 no Cloudflare Pages (gratuito), projeto `lockin`:
+   **https://lockin-1d2.pages.dev**. Para publicar uma versão nova (só com a sua aprovação):
+   `npm run celular` e depois `npx wrangler@4.162.0 pages deploy dist-celular --project-name lockin --branch main`.
 6. **Teste com 2 ou 3 amigos** por algumas semanas, com o aviso de que o app está em teste.
 7. **App Store** (só se quiser seguir): o mesmo app vira um app de iPhone com o Capacitor, que embrulha estes
    arquivos num app nativo. Aqui **deixa de ser gratuito e precisa de um Mac**:
