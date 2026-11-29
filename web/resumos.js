@@ -53,7 +53,27 @@ function textoImpacto(dias) {
   return `a meta chega ${nf(Math.abs(v), 1)} dia${Math.abs(v) >= 2 ? "s" : ""} mais ${v > 0 ? "perto" : "longe"}`;
 }
 
+/** Cor com que o dia fechou (decisão 100), pela distância entre o que foi comido e a meta. */
+const COR_DO_DIA = {
+  verde: "Dia no verde: na meta ou perto dela",
+  amarelo: "Dia no amarelo: um pouco longe da meta",
+  vermelho: "Dia no vermelho: longe da meta",
+};
+
+/** Cor da semana (decisão 101): a mesma regra do dia, pela média por dia do que foi comido. */
+const COR_DA_SEMANA = {
+  verde: "Semana no verde: na meta ou perto dela",
+  amarelo: "Semana no amarelo: um pouco longe da meta",
+  vermelho: "Semana no vermelho: longe da meta",
+};
+
 const pct = (a, b) => (b ? `${nf((a / b) * 100)}%` : "—");
+
+/** "faltam 20 g", "na meta" ou "5 g acima" (mesmo arredondamento para o inteiro que a barra usa). */
+const textoProteina = (feito, meta) => {
+  const d = Math.round(feito) - Math.round(meta);
+  return d === 0 ? "na meta" : d < 0 ? `faltaram ${nf(-d)} g` : `${nf(d)} g acima`;
+};
 
 export async function telaResumos(alvo, resto) {
   const [tipoBruto, ref = ""] = resto.split("/");
@@ -70,7 +90,7 @@ export async function telaResumos(alvo, resto) {
     if (tipo === "mes") return await telaMensal(alvo, abas, ref);
     return await telaSemanal(alvo, abas, ref);
   } catch (e) {
-    alvo.innerHTML = html`<section class="cartao"><h1>Resumos</h1>${abas}
+    alvo.innerHTML = html`<section class="cartao resumo"><h1>Resumos</h1>${abas}
       <p class="aviso erro">${e.message}</p>
       <p><a href="#/resumos/${tipo}">Voltar ao período atual</a></p></section>`;
   }
@@ -90,7 +110,7 @@ async function telaDiario(alvo, abas, data) {
   const n = r.numeros;
   const s = SEMAFORO[r.semaforo];
   alvo.innerHTML = html`
-    <section class="cartao">
+    <section class="cartao resumo">
       <h1>Resumos</h1>
       ${abas}
       ${navegacao(`${r.data === r.hoje ? "Hoje" : diaSemana(r.data)}, ${dataBr(r.data)}`, `#/resumos/dia/${mais(r.data, -1)}`, `#/resumos/dia/${mais(r.data, 1)}`, r.data < r.hoje)}
@@ -100,23 +120,29 @@ async function telaDiario(alvo, abas, data) {
       ${r.emAndamento ? html`<p class="aviso info">O dia ainda está em andamento. Os números aparecem quando você registrar algo ou quando o dia acabar.</p>` : ""}
       ${r.status === "pendente" ? html`<p class="aviso atencao">Algo mudou e falta detalhar. Até lá, o dia fica fora da conta. <a href="#/dia/${r.data}">Detalhar</a></p>` : ""}
 
-      ${n ? html`
-        <dl class="numeros">
-          <div><dt>${icone("moeda")}Comeu</dt><dd>${nf(n.ingestao)} kcal</dd><small>meta do dia: ${nf(r.metaCalorica)} kcal${Math.round(n.comeuMenosMeta) > 0 ? ` · ${nf(n.comeuMenosMeta)} kcal acima` : Math.round(n.comeuMenosMeta) < 0 ? ` · ${nf(-n.comeuMenosMeta)} kcal abaixo` : " · na meta"}</small></div>
-          <div><dt>Gastou (estimado)</dt><dd>${nf(n.gastoTotal)} kcal</dd><small>${nf(n.gastoSemDigestao)} kcal + digestão</small></div>
-          <div><dt>${icone("bandeira")}Resultado do dia</dt><dd>${textoDeficit(n.deficitFeito)}</dd><small>planejado: déficit de ${nf(n.deficitPlanejado)} kcal · ${textoImpacto(n.impactoDias)}</small></div>
-        </dl>
-        ${EXPLICA_SALDO}` : ""}
+      <h2>${icone("maca")}Dieta</h2>
+      <dl class="numeros quatro">
+        ${n ? html`<div><dt>${icone("moeda")}Comeu</dt><dd>${nf(n.ingestao)} kcal</dd><small>meta do dia: ${nf(r.metaCalorica)} kcal<br>${Math.round(n.comeuMenosMeta) > 0 ? `${nf(n.comeuMenosMeta)} kcal acima` : Math.round(n.comeuMenosMeta) < 0 ? `${nf(-n.comeuMenosMeta)} kcal abaixo` : "na meta"}</small></div>
+        <div><dt>Gastou (estimado)</dt><dd>${nf(n.gastoTotal)} kcal</dd></div>` : ""}
+        <div><dt>${icone("frango")}Proteína</dt><dd>${r.proteina.registrado ? `${nf(r.proteina.consumidaG)} g` : "—"}</dd>
+          <small>${r.proteina.registrado ? html`meta do dia: ${nf(r.proteina.metaG)} g<br>${textoProteina(r.proteina.consumidaG, r.proteina.metaG)}` : html`meta do dia: ${nf(r.proteina.metaG)} g<br>nenhuma refeição marcada`}</small></div>
+        ${n ? html`<div><dt>${icone("bandeira")}Resultado do dia</dt><dd>${textoDeficit(n.deficitFeito)}</dd>
+          <small class="cor-do-dia"><span class="ponto ${n.cor}" aria-hidden="true"></span>${COR_DO_DIA[n.cor]}</small></div>` : ""}
+      </dl>
+      ${n ? EXPLICA_SALDO : ""}
 
       <h2>${icone("haltere")}Treino</h2>
       <dl class="numeros compacto">
         <div><dt>Planejado</dt><dd class="texto">${r.treinos.planejados.length ? r.treinos.planejados.map((t) => `${t.nome} (${t.minutos} min)`).join("; ") : "Nenhum"}</dd>
-          <small>${nf(r.treinos.kcalPrevista)} kcal de treino previstas</small></div>
-        <div><dt>Realizado</dt><dd class="texto">${r.treinos.realizados === null ? "Falta detalhar" : r.treinos.realizados.length ? r.treinos.realizados.map((t) => `${t.nome} (${t.minutos} min)`).join("; ") : "Nenhum"}</dd>
-          <small>${r.treinos.kcalReal === null ? "" : `${nf(r.treinos.kcalReal)} kcal de treino`}</small></div>
+          <small>${nf(r.treinos.kcalPrevista)} kcal de treino previstas</small>
+          <p class="checagem-treino">${r.treinos.realizados === null ? "Falta detalhar" : r.emAndamento && r.status === "presumido" ? "Ainda não marcado" : r.treinos.realizados.length ? "✓ Treinou" : "✗ Não treinou"}</p></div>
+        ${r.treinos.realizados && r.treinos.realizados.length > 1 ? html`<div><dt>Segundo treino</dt><dd class="texto">${r.treinos.realizados.slice(1).map((t) => `${t.nome} (${t.minutos} min)`).join("; ")}</dd>
+          <small>${nf(r.treinos.kcalReal)} kcal de treino no dia</small></div>` : ""}
       </dl>
-      <p class="suave dica">Calorias de treino são o que o treino gasta a mais do que você gastaria sentado no mesmo tempo. São estimativas.</p>
       <div class="acoes esquerda"><a class="botao secundario" href="#/dia/${r.data}">Ver ou corrigir este dia</a></div>
+
+      <h2>Resumo do dia</h2>
+      ${r.feedback.length ? html`<ul class="feedback-dia">${r.feedback.map((f) => html`<li>${f}</li>`)}</ul>` : html`<p class="suave">Ainda não há o que resumir: registre as refeições ou o treino.</p>`}
     </section>`;
 }
 
@@ -126,40 +152,52 @@ async function telaSemanal(alvo, abas, data) {
   const r = await api(`resumo/semana${data ? `?data=${data}` : ""}`);
   const t = r.treinos;
   const a = r.aderencia;
+  const s = SEMAFORO[r.semaforo];
+  const comeu = r.medias.ingestao;
+  // Proteína em média por dia, nos dias com refeição marcada (como a janela do dia).
+  const np = r.proteina.dias.length;
+  const protDia = np ? r.proteina.consumidaG / np : null;
+  const metaProtDia = np ? r.proteina.metaG / np : null;
+  const protPorDia = new Map(r.proteina.dias.map((p) => [p.data, p]));
+  const difKcal = comeu === null ? 0 : Math.round(comeu - r.metaCalorica);
   alvo.innerHTML = html`
-    <section class="cartao">
+    <section class="cartao resumo">
       <h1>Resumos</h1>
       ${abas}
       ${navegacao(`Semana de ${dataBr(r.segunda).slice(0, 5)} a ${dataBr(r.domingo)}`, `#/resumos/semana/${mais(r.segunda, -7)}`, `#/resumos/semana/${mais(r.segunda, 7)}`, r.domingo < r.hoje)}
+      <p class="suave">${a.registrados} de ${a.dias} dia${a.dias === 1 ? "" : "s"} registrado${a.registrados === 1 ? "" : "s"}${a.pendentes ? ` · ${a.pendentes} falta${a.pendentes === 1 ? "" : "m"} detalhar` : ""}
+        · semáforo da meta: <span class="ponto ${r.semaforo}" aria-hidden="true"></span> ${s.titulo}</p>
 
-      <dl class="numeros">
-        <div><dt>Meta da semana</dt><dd>${r.metaBatida === null ? "—" : r.metaBatida ? "Batida" : "Não batida"}</dd>
-          <small>${r.metaBatida === null ? "nenhum dia fechado ainda" : "déficit realizado vs planejado"}</small></div>
-        <div><dt>${icone("bandeira")}Resultado da semana</dt><dd>${textoDeficit(r.deficitDoPeriodo?.feito)}</dd><small>${r.deficitDoPeriodo ? `planejado: déficit de ${nf(r.deficitDoPeriodo.planejado)} kcal · ${textoImpacto(r.impactoDias)}` : "nenhum dia fechado ainda"}</small></div>
-        <div><dt>${icone("moeda")}Comeu em média</dt><dd>${r.medias.ingestao === null ? "—" : `${nf(r.medias.ingestao)} kcal`}</dd><small>meta: ${nf(r.metaCalorica)} kcal/dia</small></div>
-        <div><dt>Gasto médio</dt><dd>${r.medias.gastoSemDigestao === null ? "—" : `${nf(r.medias.gastoSemDigestao)} kcal`}</dd><small>sem a digestão</small></div>
+      <h2>${icone("maca")}Dieta</h2>
+      <dl class="numeros quatro">
+        <div><dt>${icone("moeda")}Comeu</dt><dd>${comeu === null ? "—" : `${nf(comeu)} kcal`}</dd>
+          <small>média por dia · meta: ${nf(r.metaCalorica)} kcal${comeu === null ? "" : html`<br>${difKcal > 0 ? `${nf(difKcal)} kcal acima` : difKcal < 0 ? `${nf(-difKcal)} kcal abaixo` : "na meta"}`}</small></div>
+        <div><dt>Gastou (estimado)</dt><dd>${r.medias.gasto === null ? "—" : `${nf(r.medias.gasto)} kcal`}</dd><small>média por dia</small></div>
+        <div><dt>${icone("frango")}Proteína</dt><dd>${protDia === null ? "—" : `${nf(protDia)} g`}</dd>
+          <small>${protDia === null ? "nenhuma refeição marcada" : html`média por dia · meta: ${nf(metaProtDia)} g<br>${textoProteina(protDia, metaProtDia)}`}</small></div>
+        <div><dt>${icone("bandeira")}Resultado da semana</dt><dd>${textoDeficit(r.deficitDoPeriodo?.feito)}</dd>
+          ${r.cor ? html`<small class="cor-do-dia"><span class="ponto ${r.cor}" aria-hidden="true"></span>${COR_DA_SEMANA[r.cor]}</small>` : html`<small>nenhum dia fechado ainda</small>`}</div>
       </dl>
-      ${EXPLICA_SALDO}
+      ${r.deficitDoPeriodo ? EXPLICA_SALDO : ""}
 
-      <h2>${icone("haltere")}Treinos</h2>
+      <h2>${icone("haltere")}Treino</h2>
       <dl class="numeros compacto">
-        <div><dt>Feitos / planejados</dt><dd>${t.feitos} de ${t.planejados}</dd>
-          <small>${t.naoFeitos ? `${t.naoFeitos} não feito${t.naoFeitos > 1 ? "s" : ""}` : ""}${t.naoFeitos && t.trocados ? " · " : ""}${t.trocados ? `${t.trocados} trocado${t.trocados > 1 ? "s" : ""}` : ""}</small></div>
-        <div><dt>Treinos extras</dt><dd>${t.extras}</dd></div>
-        <div><dt>Calorias de treino</dt><dd>${nf(t.kcalReal)} kcal</dd><small>previstas: ${nf(t.kcalPrevista)} kcal</small></div>
-        <div><dt>Efeito líquido</dt><dd>${Math.round(t.efeitoLiquido) === 0 ? "0" : `${t.efeitoLiquido > 0 ? "+" : "−"}${nf(Math.abs(t.efeitoLiquido))}`} kcal</dd><small>real menos previsto</small></div>
+        <div><dt>Planejados</dt><dd class="texto">${t.planejados ? `${t.feitos} de ${t.planejados} feitos` : "Nenhum até agora"}</dd>
+          ${t.naoFeitos || t.trocados ? html`<small>${[t.naoFeitos ? `${t.naoFeitos} não feito${t.naoFeitos > 1 ? "s" : ""}` : "", t.trocados ? `${t.trocados} trocado${t.trocados > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ")}</small>` : ""}</div>
+        ${t.extras ? html`<div><dt>Extras</dt><dd class="texto">${t.extras} treino${t.extras > 1 ? "s" : ""} a mais</dd></div>` : ""}
       </dl>
-      <p class="suave dica">Contam só os dias já fechados. Dias com alteração sem detalhes ficam de fora.</p>
 
-      <h2>Dias</h2>
-      ${r.dias.length ? html`<ul class="itens dias-lista">
+      <h2>${icone("calendario")}Dias</h2>
+      ${r.dias.length ? html`<ul class="dias-semana">
         ${r.dias.map((d) => html`<li>
-          <a href="#/resumos/dia/${d.data}"><strong>${diaSemana(d.data)}, ${dataBr(d.data).slice(0, 5)}</strong></a>
-          <span class="etiqueta ${d.status === "pendente" ? "atencao" : d.status === "presumido" ? "" : "ok"}">${d.semDetalhes ? "Sem detalhes" : STATUS[d.status]}</span>
-          <span class="saldo">${d.status === "pendente" ? "fora da conta" : textoDeficit(d.deficitFeito)}</span>
+          <a href="#/resumos/dia/${d.data}"><strong>${diaSemana(d.data)}, ${dataBr(d.data).slice(0, 5)}</strong>${d.status === "presumido" ? html` <span class="suave">· sem registro</span>` : ""}</a>
+          <span class="resultado">${d.status === "pendente" ? html`<span class="suave">falta detalhar</span>` : html`${d.cor ? html`<span class="ponto ${d.cor}" aria-hidden="true"></span>` : ""}${textoDeficit(d.deficitFeito)}`}</span>
+          <span class="suave">${protPorDia.has(d.data) ? `${nf(protPorDia.get(d.data).consumidaG)} / ${nf(protPorDia.get(d.data).metaG)} g de proteína` : ""}</span>
         </li>`)}
       </ul>` : html`<p class="suave">Nenhum dia fechado nesta semana ainda.</p>`}
-      <p class="suave">Registrados: ${a.registrados} de ${a.dias} dias (${pct(a.registrados, a.dias)}) · presumidos: ${a.presumidos}${a.pendentes ? ` · sem detalhes ou pendentes: ${a.pendentes}` : ""}</p>
+
+      <h2>Resumo da semana</h2>
+      ${r.feedback.length ? html`<ul class="feedback-dia">${r.feedback.map((f) => html`<li>${f}</li>`)}</ul>` : html`<p class="suave">Ainda não há o que resumir: registre as refeições ou o treino.</p>`}
     </section>`;
 }
 
@@ -171,7 +209,7 @@ async function telaMensal(alvo, abas, mes) {
   const proj = r.projecao;
   const ritmo = r.ritmoReal;
   alvo.innerHTML = html`
-    <section class="cartao">
+    <section class="cartao resumo">
       <h1>Resumos</h1>
       ${abas}
       ${navegacao(cap(nomeMes(r.mes)), `#/resumos/mes/${mesMais(r.mes, -1)}`, `#/resumos/mes/${mesMais(r.mes, 1)}`, r.ate < r.hoje)}

@@ -811,13 +811,23 @@ function cardapio(cartao, estado, avancar, proposta, ir) {
       ? `Proteína ${nf(macro(o, "proteinaG"))} g · Carbo ${nf(macro(o, "carboidratoG"))} g · Gordura ${nf(macro(o, "lipidiosG"))} g`
       : "";
   const metaProteina = estado.balanco?.proteina?.gramas ?? null;
+  // Decisão 103: na página Dieta (fora do cadastro), a dieta já foi escolhida. Os botões do cadastro somem:
+  // "Salvar alterações" só aparece depois de mudar algo, e montar outro cardápio fica recolhido.
+  const escolhida = Boolean(estado.foraDoCadastro);
+  let alterado = false;
+  const marcarAlterado = () => {
+    alterado = true;
+    const b = cartao.querySelector("#usar");
+    if (b) b.hidden = false;
+  };
 
   const desenhar = () => {
     cartao.innerHTML = html`
       <h1>Seu cardápio</h1>
+      ${escolhida ? html`<p class="suave">Em cada refeição, coma qualquer uma das opções. Para mudar, altere as quantidades ou troque as opções.</p>` : html`
       <p class="suave">Cada refeição tem opções com praticamente as mesmas calorias. No dia a dia, coma <strong>qualquer uma</strong>
         delas: o "Segui o plano" vale para todas. Você pode mudar as gramas ou trocar as opções.</p>
-      ${metaKcal ? html`<p><strong>Sua meta:</strong> ${nf(metaKcal)} kcal por dia.</p>` : ""}
+      ${metaKcal ? html`<p><strong>Sua meta:</strong> ${nf(metaKcal)} kcal por dia.</p>` : ""}`}
       ${refeicoes.map((r, ri) => html`
         <section class="refeicao">
           <div class="refeicao-topo">
@@ -856,18 +866,33 @@ function cardapio(cartao, estado, avancar, proposta, ir) {
       <p class="soma" id="total"></p>
       <div id="proteinaDia"></div>
       ${erroBox}
+      ${escolhida ? html`
+      <div class="acoes salvar-cardapio">
+        <button class="botao" id="usar" type="button" ${alterado ? "" : "hidden"}>Salvar alterações</button>
+      </div>
+      <details class="mais-opcoes">
+        <summary>Montar outro cardápio</summary>
+        <div class="acoes esquerda">
+          <button class="botao secundario pequeno" id="refazer" type="button">Refazer as perguntas</button>
+          <button class="botao secundario pequeno" id="manual" type="button">Informar minha dieta</button>
+        </div>
+      </details>` : html`
       <div class="acoes">
         <button class="botao" id="usar" type="button">Usar este cardápio</button>
         <button class="botao secundario" id="refazer" type="button">Refazer as perguntas</button>
         <button class="link" id="manual" type="button">Prefiro informar minha dieta</button>
-      </div>`;
+      </div>`}`;
     mostrarTotal();
 
-    cartao.querySelectorAll("input[data-r]").forEach((inp) => inp.addEventListener("input", () => recalcular(inp)));
+    cartao.querySelectorAll("input[data-r]").forEach((inp) => inp.addEventListener("input", () => {
+      marcarAlterado();
+      recalcular(inp);
+    }));
     cartao.querySelectorAll("[data-tirar]").forEach((b) =>
       b.addEventListener("click", () => {
         const [ri, oi] = b.dataset.tirar.split(":").map(Number);
         refeicoes[ri].opcoes.splice(oi, 1);
+        alterado = true;
         desenhar();
       }),
     );
@@ -881,6 +906,7 @@ function cardapio(cartao, estado, avancar, proposta, ir) {
           // Troca só a refeição pedida; se a quantidade de refeições mudou, troca tudo.
           if (nova.refeicoes.length === refeicoes.length && nova.refeicoes[ri].nome === refeicoes[ri].nome) refeicoes[ri] = nova.refeicoes[ri];
           else refeicoes.splice(0, refeicoes.length, ...nova.refeicoes);
+          alterado = true;
           desenhar();
         }),
       ),
@@ -910,8 +936,8 @@ function cardapio(cartao, estado, avancar, proposta, ir) {
   const mostrarTotal = () => {
     const total = totalDia();
     cartao.querySelector("#total").textContent = metaKcal
-      ? `Total do dia: ${nf(total)} kcal (meta: ${nf(metaKcal)} kcal). Conta a opção mais calórica de cada refeição.`
-      : `Total do dia: ${nf(total)} kcal. Conta a opção mais calórica de cada refeição.`;
+      ? `Total do dia: até ${nf(total)} kcal (meta: ${nf(metaKcal)} kcal)`
+      : `Total do dia: até ${nf(total)} kcal`;
     // Proteína do dia (decisão 56): depende de quais opções a pessoa come; mostra a faixa.
     const caixa = cartao.querySelector("#proteinaDia");
     if (!refeicoes.some((r) => r.opcoes.some((o) => o.itens.some((i) => i.macros)))) return (caixa.innerHTML = "");
@@ -1808,7 +1834,7 @@ async function fotosHtml(caixa) {
     return html`
       <div class="foto-slot">
         <span class="suave">${titulo}</span>
-        ${f ? html`<img src="/api/fotos/${f.id}" alt="${titulo}">` : html`<div class="foto-vazia" aria-hidden="true"></div>`}
+        ${f ? html`<img src="api/fotos/${f.id}" alt="${titulo}">` : html`<div class="foto-vazia" aria-hidden="true"></div>`}
         <label class="botao secundario pequeno">${f ? "Trocar foto" : "Escolher foto"}<input type="file" accept="image/*" data-tipo="${tipo}" hidden></label>
         ${f ? html`<button type="button" class="link" data-remover-foto="${f.id}">Remover</button>` : ""}
       </div>`;
@@ -2003,8 +2029,6 @@ function desenharBalanco(quadro, b, recarregar, podeAjustarMeta = true) {
       <div class="total"><dt>Meta de calorias</dt><dd>${p.metaCalorica !== null ? html`${nf(p.metaCalorica)} <span class="unidade">kcal</span>` : "—"}</dd>
         <small>${manter ? "no gasto do dia, para manter o peso" : `por dia · déficit de ${nf(p.deficit.D)} kcal`}</small></div>
     </dl>
-    <p class="suave dica">Gasto médio de ${nf(b.gastoMedio)} kcal por dia${b.gastoTotalNaMeta ? `, ou ${nf(b.gastoTotalNaMeta)} kcal contando a digestão` : ""}.
-      ${manter ? "Para definir o corpo, a meta fica no gasto." : `Para chegar a ${nf(b.meta.pesoAlvoKg, 1)} kg até ${dataBr(p.deficit.dataAlvo)}, come-se ${nf(p.deficit.D)} kcal a menos que o gasto.`}</p>
     ${manter ? "" : previaHtml(p, null, { completo: true, avaliacao: true })}
     ${p.cor === "vermelho" && p.sugestao ? html`
       <div class="sugestoes">

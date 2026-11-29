@@ -364,4 +364,17 @@ export const MIGRACOES: string[] = [
     criado_em TEXT NOT NULL
   );
   `,
+  // 12: água (decisão 102): o tamanho da garrafa da pessoa e quantas garrafas ela marcou como bebidas em cada dia.
+  `
+  CREATE TABLE agua_garrafa (
+    usuario_id INTEGER PRIMARY KEY REFERENCES usuario(id) ON DELETE CASCADE,
+    ml INTEGER NOT NULL CHECK (ml > 0)
+  );
+  CREATE TABLE agua_dia (
+    usuario_id INTEGER NOT NULL REFERENCES usuario(id) ON DELETE CASCADE,
+    data TEXT NOT NULL,
+    garrafas INTEGER NOT NULL CHECK (garrafas >= 0),
+    PRIMARY KEY (usuario_id, data)
+  );
+  `,
 ];

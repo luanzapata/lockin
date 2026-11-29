@@ -2,6 +2,7 @@
  * Regras dos resumos (SPEC 6.6 e decisões 42 a 44). Funções puras: recebem números e status, devolvem números.
  */
 import type { StatusDia } from "./dia";
+import type { AvisoRefeicao } from "./alimentos";
 import { exigirNumeroFinito } from "./erros";
 
 /**
@@ -68,4 +69,104 @@ export function aderencia(dias: { status: StatusDia; saldo: number | null }[]): 
     noPlanoOuMelhor: contabilizados.filter((d) => d.saldo! >= 0).length,
     contabilizados: contabilizados.length,
   };
+}
+
+/** Dados do dia que alimentam o resumo escrito (decisão 98). Tudo já calculado pelo motor e pelos serviços. */
+export interface EntradaFeedback {
+  /** Calorias comidas; null quando o dia ainda não foi fechado. */
+  comeu: number | null;
+  metaKcal: number;
+  proteina: { metaG: number; consumidaG: number; registrado: boolean };
+  gordura: { metaG: number; consumidaG: number } | null;
+  /** Treinos planejados no dia e se foram feitos (null = ainda falta detalhar). */
+  temTreinoPlanejado: boolean;
+  treinou: boolean | null;
+  /** Refeições comidas fora do plano ou no lugar de uma do plano, com os avisos da comparação com as opções. */
+  refeicoes: { nome: string; avisos: AvisoRefeicao[] }[];
+}
+
+const juntar = (nomes: string[]) => (nomes.length <= 1 ? nomes.join("") : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`);
+const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
+/**
+ * Resumo escrito do dia (decisão 99): no máximo duas frases neutras, sem bronca e sem prêmio (regra 11). A primeira
+ * fala das calorias e, se o dia passou da meta, das refeições que mais pesaram. A segunda traz o principal ponto a
+ * ajustar, nesta ordem: proteína que faltou, gordura acima da meta, treino planejado não feito. Diferenças dentro da
+ * folga (`feedbackFolgaFracao`) não são comentadas. Não é IA: cada frase vem de um número ou aviso já calculado.
+ */
+export function feedbackDoDia(e: EntradaFeedback, folga: number): string[] {
+  exigirNumeroFinito(folga, "folga");
+  const frases: string[] = [];
+  let caloriasNaMeta = false;
+  if (e.comeu !== null) {
+    const diff = e.comeu - e.metaKcal;
+    const pesaram = e.refeicoes.filter((r) => r.avisos.includes("muito_acima")).map((r) => minuscula(r.nome));
+    if (Math.abs(diff) <= e.metaKcal * folga) caloriasNaMeta = true;
+    else if (diff > 0) frases.push(`Você comeu ${Math.round(diff)} kcal acima da meta do dia${pesaram.length ? `, puxadas principalmente por ${juntar(pesaram)}` : ""}.`);
+    else frases.push(`Você comeu ${Math.round(-diff)} kcal abaixo da meta do dia.`);
+  }
+  const faltaProteina = e.proteina.metaG - e.proteina.consumidaG;
+  if (e.proteina.registrado && faltaProteina > e.proteina.metaG * folga) {
+    frases.push(`Faltaram ${Math.round(faltaProteina)} g de proteína: ovo, iogurte natural ou frango numa próxima refeição ajudam.`);
+  } else if (e.gordura && e.gordura.consumidaG > e.gordura.metaG * (1 + folga)) {
+    frases.push("A gordura passou da meta: vale escolher opções com menos óleo, queijo e frituras.");
+  } else if (e.temTreinoPlanejado && e.treinou === false) {
+    frases.push("O treino planejado não foi feito; o gasto do dia já considera isso.");
+  }
+  if (frases.length === 0 && (caloriasNaMeta || e.proteina.registrado)) frases.push("Dia dentro do plano: nada importante a ajustar.");
+  return frases;
+}
+
+export type CorDoDia = "verde" | "amarelo" | "vermelho";
+
+/**
+ * Decisão 100: a cor com que o dia fechou, pela distância entre o que foi comido e a meta de calorias do dia, para
+ * cima ou para baixo. Verde: até `diaVerdeFracao` da meta; amarelo: até `diaAmareloFracao`; vermelho: além disso.
+ */
+export function corDoDia(comeu: number, metaKcal: number, verde: number, amarelo: number): CorDoDia {
+  exigirNumeroFinito(comeu, "calorias comidas");
+  exigirNumeroFinito(metaKcal, "meta de calorias");
+  const distancia = Math.abs(comeu - metaKcal);
+  if (distancia <= metaKcal * verde) return "verde";
+  if (distancia <= metaKcal * amarelo) return "amarelo";
+  return "vermelho";
+}
+
+/** Dados da semana para o resumo escrito (decisão 101): médias por dia e somas dos dias com refeição marcada. */
+export interface EntradaFeedbackSemana {
+  /** Média por dia do que foi comido nos dias contabilizados; null sem nenhum dia fechado. */
+  mediaComeu: number | null;
+  metaKcal: number;
+  /** Somas dos dias com alguma refeição marcada. */
+  proteina: { metaG: number; consumidaG: number; dias: number };
+  gordura: { metaG: number; consumidaG: number } | null;
+  treinosNaoFeitos: number;
+}
+
+/**
+ * Decisão 101: o mesmo resumo escrito do dia (decisão 99), para a semana. No máximo duas frases: a média de calorias
+ * por dia contra a meta e o principal ajuste (proteína por dia que faltou, gordura acima da meta, treinos não feitos).
+ */
+export function feedbackDaSemana(e: EntradaFeedbackSemana, folga: number): string[] {
+  exigirNumeroFinito(folga, "folga");
+  const frases: string[] = [];
+  let caloriasNaMeta = false;
+  if (e.mediaComeu !== null) {
+    const diff = e.mediaComeu - e.metaKcal;
+    if (Math.abs(diff) <= e.metaKcal * folga) caloriasNaMeta = true;
+    else frases.push(`Em média, você comeu ${Math.round(Math.abs(diff))} kcal por dia ${diff > 0 ? "acima" : "abaixo"} da meta.`);
+  }
+  const p = e.proteina;
+  const faltaPorDia = p.dias > 0 ? (p.metaG - p.consumidaG) / p.dias : 0;
+  if (p.dias > 0 && faltaPorDia > (p.metaG / p.dias) * folga) {
+    frases.push(`Faltaram, em média, ${Math.round(faltaPorDia)} g de proteína por dia: ovo, iogurte natural ou frango ajudam a fechar.`);
+  } else if (e.gordura && e.gordura.consumidaG > e.gordura.metaG * (1 + folga)) {
+    frases.push("A gordura passou da meta na semana: vale escolher opções com menos óleo, queijo e frituras.");
+  } else if (e.treinosNaoFeitos > 0) {
+    frases.push(e.treinosNaoFeitos === 1
+      ? "Um treino planejado não foi feito; o gasto da semana já considera isso."
+      : `${e.treinosNaoFeitos} treinos planejados não foram feitos; o gasto da semana já considera isso.`);
+  }
+  if (frases.length === 0 && (caloriasNaMeta || p.dias > 0)) frases.push("Semana dentro do plano: nada importante a ajustar.");
+  return frases;
 }

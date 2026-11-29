@@ -27,6 +27,7 @@ import { listarPesos, registrarPeso } from "../db/pesos";
 import { fichasDosTreinos, obterBlocosDoPerfil, obterDiasDaSemana, tipoDoDia, treinosDoDiaDaSemana } from "../db/rotina";
 import { obterPerfil } from "../db/usuarios";
 import { algoMudou, alteracaoDetalhada, deveriaPedirConfirmacao, fecharDia, type ResultadoFechamento, seguiOPlano } from "./diaADia";
+import { aguaDoDia } from "./agua";
 import { hojeNoFuso } from "./fluxoCadastro";
 import { planoDaSemana, tendenciaAte } from "./semana";
 import { reescalarOpcao } from "../engine/cardapio";
@@ -228,7 +229,7 @@ export function salvarDetalhesDoDia(
 }
 
 /** Tudo o que a tela de um dia precisa: plano, treinos planejados, exceções já registradas e situação. */
-export function detalhesDoDia(db: Banco, usuarioId: number, data: unknown, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO) {
+export function detalhesDoDia(db: Banco, usuarioId: number, data: unknown, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO, taco: AlimentoTaco[] | null = null) {
   const d = exigirDiaValido(db, usuarioId, data, hoje);
   const tipo = obterDiasDaSemana(db, usuarioId)[diaDaSemana(d)]!;
   const registrado = obterDia(db, usuarioId, d);
@@ -248,6 +249,8 @@ export function detalhesDoDia(db: Banco, usuarioId: number, data: unknown, hoje:
           deficitFeito: deficitFeito(registrado.saldo, registrado.deficitPlanejado!) }
       : null,
     plano: obterPlanoAlimentar(db, usuarioId, tipo),
+    // Proteína do dia: meta e o que foi marcado como comido (mesma conta do painel, decisão 57).
+    proteina: proteinaDoDia(db, usuarioId, d, hoje, taco, P),
     // Medidas caseiras (decisões 51 e 80) para registrar "2 fatias de pizza" em vez de gramas.
     medidas: medidasComProprias(db, usuarioId, CARDAPIO.medidas),
     treinosPlanejados: treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(d)).map((t) => ({ ...t, nome: nomeAtividade(t.codigo) })),
@@ -403,11 +406,12 @@ export function proteinaDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
     gordura: { consumidaG: comidoGC.gorduraG, metaG: metasGC.gorduraG },
     carboidrato: { consumidaG: comidoGC.carboidratoG, metaG: metasGC.carboidratoG },
   };
-  const refeicoesComAjuste = refeicoes.map((r) => ({ ...r, ajuste: ajustes.get(r.id) ?? null }));
+  // Decisão 103: cada opção leva também gordura e carboidrato, para a linha do dia mostrar kcal, P, C e G.
+  const refeicoesComAjuste = refeicoes.map((r) => ({ ...r, opcoes: r.opcoes.map((o) => ({ ...o, ...gorduraCarbo(o.itens) })), ajuste: ajustes.get(r.id) ?? null }));
   // Decisão 77: a refeição registrada no lugar de uma do plano é comparada com as opções dela.
   const foraComparada = fora.map((f) => {
     const r = f.substituiPlanoRefeicaoId === null ? null : refeicoes.find((x) => x.id === f.substituiPlanoRefeicaoId);
-    return { ...f, comparacao: r ? compararComAsOpcoes({ kcal: f.kcal, proteinaG: f.proteinaG }, r.opcoes, P.avisoRefeicaoForaDoPlanoFracao) : null };
+    return { ...f, ...gorduraCarbo(f.itens), comparacao: r ? compararComAsOpcoes({ kcal: f.kcal, proteinaG: f.proteinaG }, r.opcoes, P.avisoRefeicaoForaDoPlanoFracao) : null };
   });
   return {
     data, metaG: alvo.gramas, gPorKg: alvo.gPorKg, consumidaG, faltaG: Math.max(alvo.gramas - consumidaG, 0), kcalMarcada,
@@ -647,6 +651,7 @@ export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros =
     projecao,
     progresso,
     proteina: proteinaDoDia(db, usuarioId, hoje, hoje, taco, P),
+    agua: aguaDoDia(db, usuarioId, hoje, P),
     hojeDia: {
       tipo: tipoHoje,
       status: (hojeReg?.status ?? "presumido") as StatusDia,

@@ -13,8 +13,8 @@ import { type Banco, agoraIso } from "../db/conexao";
 export type TipoFoto = "atual" | "objetivo";
 
 /** Limite técnico do arquivo depois de reduzido pela tela (não é regra de saúde). */
-const LIMITE_BYTES = 600_000;
-const PREFIXO = "data:image/jpeg;base64,";
+export const LIMITE_BYTES = 600_000;
+export const PREFIXO = "data:image/jpeg;base64,";
 
 export interface Foto {
   id: number;

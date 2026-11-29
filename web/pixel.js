@@ -12,6 +12,8 @@ const CORES = {
   s: "#dfe3e8", n: "#e5484d", // balança: corpo e ponteiro
   c: "#e5484d", d: "#f4ede0", e: "#7a7f87", // calendário
   o: "#f4ede0", f: "#9aa3ad", // prato e talher
+  A: "#e5484d", v: "#5fbf6a", // maçã e folha
+  W: "#4aa3df", L: "#bfe3fa", // gota de água
 };
 
 const DESENHOS = {
@@ -22,6 +24,8 @@ const DESENHOS = {
   balanca: ["........", ".ssssss.", "ssnssss.", "sssnssss", "ssssssss", "ssssssss", ".ssssss.", "........"],
   calendario: [".c....c.", "cccccccc", "dddddddd", "dededed.", "dddddddd", "dedeeded", "dddddddd", "........"],
   prato: ["f.......", "f.oooo..", "foooooo.", "ooo..ooo", "ooo..ooo", "foooooo.", "f.oooo..", "f......."],
+  maca: ["....vv..", "....k...", "..kkkkk.", ".kAAAAAk", "kAAAAAAk", "kAAAAAAk", ".kAAAAk.", "..kkkk.."],
+  agua: ["...kk...", "..kWWk..", ".kWWWWk.", "kWLWWWWk", "kWLWWWWk", "kWWWWWWk", ".kWWWWk.", "..kkkk.."],
 };
 
 /** Ícone em pixel como HTML (já seguro: não tem texto de quem usa o app). */

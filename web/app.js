@@ -78,3 +78,8 @@ async function mostrar() {
 
 window.addEventListener("hashchange", mostrar);
 mostrar();
+
+// App instalável e aberto sem internet (decisão 105). Só onde o navegador permite (https ou o próprio PC).
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}

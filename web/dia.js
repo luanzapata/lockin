@@ -70,7 +70,7 @@ export async function telaPainel(alvo, irPara) {
         return html`<li><span>${nomeDoDia(a.data, p.hoje)}: a ingestão registrada ficou muito baixa. Foi isso mesmo?</span>
           <a class="botao pequeno" href="#/dia/${a.data}">Conferir</a></li>`;
       case "presumidos_seguidos":
-        return html`<li><span>Faz ${a.quantidade} dias que nada é registrado. Esses dias seguiram o plano? Confira abaixo.</span></li>`;
+        return html`<li><span>Faz ${a.quantidade} dias que nada é registrado. Esses dias seguiram o plano? Confira na janela Semana.</span></li>`;
       default:
         return "";
     }
@@ -94,22 +94,10 @@ export async function telaPainel(alvo, irPara) {
     ${p.semanaPassada ? cartaoSemanaPassada(p.semanaPassada) : ""}
     ${p.margemDaSemana > 0 ? html`<p class="aviso info">Margem liberada nesta semana: até ${nf(p.margemDaSemana)} kcal a mais, sem contar como deslize.</p>` : ""}
 
-    <div class="tiles">
-      <div class="tile"><span>${icone("moeda")}Calorias comidas</span><strong id="tileCalorias">${pr ? nf(pr.kcalMarcada) : "—"}</strong><small>de ${nf(p.metaCalorica)} kcal (meta de hoje)</small></div>
-      <div class="tile"><span>${icone("frango")}Proteína comida</span><strong id="tileProteina">${pr ? `${nf(pr.consumidaG)} g` : "—"}</strong><small>de ${pr ? nf(pr.metaG) : "—"} g (meta de hoje)</small></div>
-      ${p.progresso
-        ? html`<div class="tile destaque"><span>${icone("bandeira")}Faltam</span><strong>${nf(p.progresso.faltaKg, 1)} kg</strong><small>até ${nf(p.meta.pesoAlvoKg, 1)} kg</small></div>`
-        : manter && p.peso.tendencia
-          ? html`<div class="tile destaque"><span>Referência</span><strong>${sinalKg(p.peso.tendencia.kg - p.meta.pesoAlvoKg)} kg</strong><small>de ${nf(p.meta.pesoAlvoKg, 1)} kg</small></div>`
-          : html`<div class="tile"><span>Peso</span><strong>—</strong><small>registre o peso</small></div>`}
-      <div class="tile"><span>${icone("calendario")}Semana</span><strong class="menor">${textoDeficit(p.deficitSemana?.feito)}</strong><small>${p.deficitSemana ? `desde segunda · planejado: ${nf(p.deficitSemana.planejado)} kcal` : "nenhum dia fechado ainda"}</small></div>
-    </div>
-
     <div class="grade-painel">
       <section class="cartao linha-dia" id="hoje">
         <div class="topo-cartao">
           <h2>${icone("prato")}Linha do dia</h2>
-          ${h.fechamento ? html`<span class="suave">previsão de hoje (plano + o que registrou): ${textoDeficit(h.fechamento.deficitFeito)}</span>` : ""}
         </div>
         <div class="acoes esquerda" id="acoesHoje">
           <button class="botao" id="segui" type="button">${h.status === "confirmado" ? "Segui o plano ✓" : "Segui o plano"}</button>
@@ -132,7 +120,7 @@ export async function telaPainel(alvo, irPara) {
       </section>
 
       <div class="coluna-painel">
-        <section class="cartao" id="macros">${macrosHtml(pr, p.metaCalorica)}</section>
+        <section class="cartao" id="macros">${macrosHtml(pr, p.metaCalorica, p.agua)}</section>
 
         <section class="cartao cartao-treino" id="treinoHoje">
           <h2>${icone("haltere")}Treino de hoje</h2>
@@ -147,18 +135,17 @@ export async function telaPainel(alvo, irPara) {
                   <button type="button" class="botao pequeno ${t.feito ? "" : "secundario"}" aria-pressed="${t.feito}" data-treino="${t.id}:${t.feito ? "" : "feito"}">${t.feito ? "Treinei ✓" : "✓ Treinei"}</button>
                   <button type="button" class="botao pequeno ${t.naoFeito ? "" : "secundario"}" aria-pressed="${t.naoFeito}" data-treino="${t.id}:${t.naoFeito ? "" : "nao_feito"}">Não treinei hoje</button>
                 </div>
-                ${t.feito ? html`<p class="suave dica">Treino registrado.</p>` : t.naoFeito ? html`<p class="suave dica">Treino não realizado hoje. Toque de novo para desfazer.</p>` : ""}
                 ${t.exercicios.length ? html`<details><summary>${t.exercicios.length} exercícios</summary>
                   <ul class="ficha-mini">${t.exercicios.map((x) => html`<li><span>${x.nome}</span><span class="suave">${x.series} × ${x.repeticoes}</span></li>`)}</ul>
-                </details>
-                <a class="link" href="#/treino">Registrar cargas</a>` : ""}
+                  <a class="link" href="#/treino">Registrar cargas</a>
+                </details>` : ""}
               </li>`)}
           </ul>
-          <a class="link" href="#/dia/${p.hoje}">+ Atividade extra ou outra duração</a>
+          <a class="link pequeno-link" href="#/dia/${p.hoje}">+ Atividade extra</a>
         </section>
 
         <section class="cartao">
-          <h2>${icone("calendario")}Semana</h2>
+          <div class="topo-cartao"><h2>${icone("calendario")}Semana</h2>${p.deficitSemana ? html`<span class="suave">${textoDeficit(p.deficitSemana.feito)}</span>` : ""}</div>
           <div class="semana-bolinhas">
             ${[...p.dias].reverse().map((d) => html`
               <a href="#/dia/${d.data}" class="bolinha ${d.data === p.hoje ? "hoje" : ""} ${d.status}" title="${nomeDoDia(d.data, p.hoje)}: ${STATUS[d.status].rotulo}">
@@ -179,39 +166,6 @@ export async function telaPainel(alvo, irPara) {
           <p class="aviso erro" role="alert" hidden id="erroPeso"></p>
         </section>
       </div>
-    </div>
-
-    <div class="grade-painel baixo">
-      <section class="cartao">
-        <h2>${icone("bandeira")}Sua meta</h2>
-        <div class="semaforo ${p.semaforo.cor}">
-          <div class="semaforo-topo"><span class="luz" aria-hidden="true"></span><strong>${s.titulo}</strong>: ${s.texto}</div>
-        </div>
-        <dl class="numeros">
-          ${manter ? html`<div><dt>Definir o corpo</dt><dd>${nf(p.meta.pesoAlvoKg, 1)} kg</dd>
-            <small>peso de referência · comer no gasto do dia</small></div>` : html`<div><dt>Meta</dt><dd>${nf(p.meta.pesoAlvoKg, 1)} kg</dd>
-            <small>${p.meta.metaAtingida ? "meta atingida" : `até ${dataBr(p.meta.dataAlvo)} · déficit de ${nf(p.meta.deficitDiario)} kcal/dia`}</small></div>`}
-          <div><dt>Ritmo real</dt>
-            <dd>${ritmo ? `${ritmo.kgPorSemana <= 0 ? "−" : "+"}${nf(Math.abs(ritmo.kgPorSemana), 2)} kg/sem` : "—"}</dd>
-            <small>${ritmo ? `${nf(Math.abs(ritmo.percentualPorSemana), 2)}% do peso por semana` : "precisa de mais registros de peso"}</small></div>
-          ${manter ? "" : html`<div><dt>Projeção de chegada</dt>
-            <dd>${proj.tipo === "data" ? dataBr(proj.data) : proj.tipo === "atingida" ? "Atingida" : "—"}</dd>
-            <small>${proj.tipo === "data" ? `em ${nf(proj.dias)} dias, no ritmo real` : proj.tipo === "sem_queda" ? "o peso não está caindo no ritmo atual" : proj.tipo === "atingida" ? "o peso tendência chegou ao alvo" : "dados insuficientes por enquanto"}</small></div>`}
-        </dl>
-      </section>
-
-      <section class="cartao">
-        <h2>${icone("calendario")}Últimos dias</h2>
-        <ul class="itens dias-lista">
-          ${p.dias.map((d) => html`
-            <li>
-              <a href="#/dia/${d.data}"><strong>${nomeDoDia(d.data, p.hoje)}</strong></a>
-              <span class="etiqueta ${STATUS[d.status].classe}">${d.semDetalhes ? "Sem detalhes" : d.data === p.hoje && d.status === "presumido" ? "Em andamento" : STATUS[d.status].rotulo}</span>
-              <span class="saldo">${d.status === "pendente" ? "fora da conta" : textoDeficit(d.deficitFeito)}</span>
-            </li>`)}
-        </ul>
-        <p class="suave dica">Dia presumido é o dia sem nenhum registro: o app considera que você seguiu o plano, mas ele nunca conta como adiantado.</p>
-      </section>
     </div>`;
 
   // ----- escolha da semana passada (bloco E, decisão 81) -----
@@ -244,16 +198,23 @@ export async function telaPainel(alvo, irPara) {
     ligarConfirmacao(caixa, data, () => irPara("/"));
   };
   avisoPainel = null;
-  desenharProteina(
-    alvo.querySelector("#proteina"), p.proteina,
-    (novo) => {
-      // Decisão 72: os quadrados do topo mostram o que foi comido (marcado) até agora contra a meta.
-      alvo.querySelector("#tileProteina").textContent = `${nf(novo.consumidaG)} g`;
-      alvo.querySelector("#tileCalorias").textContent = nf(novo.kcalMarcada);
-      alvo.querySelector("#macros").innerHTML = macrosHtml(novo, p.metaCalorica);
-    },
-    { metaKcal: p.metaCalorica, medidas: p.medidas, recarregar: () => irPara("/"), foraDaMeta: h.cardapioForaDaMeta, planoKcal: h.planoKcal },
-  );
+  // As barras de "Metas de hoje" acompanham o que foi marcado (comida e água) sem recarregar a página.
+  let ultimo = p.proteina;
+  const ctxLinha = { metaKcal: p.metaCalorica, medidas: p.medidas, recarregar: () => irPara("/"), foraDaMeta: h.cardapioForaDaMeta, planoKcal: h.planoKcal, agua: p.agua };
+  const redesenharMetas = () => {
+    alvo.querySelector("#macros").innerHTML = macrosHtml(ultimo, p.metaCalorica, ctxLinha.agua);
+    ligarGarrafa(alvo.querySelector("#macros"), (agua) => {
+      ctxLinha.agua = agua;
+      redesenharMetas();
+      desenharProteina(alvo.querySelector("#proteina"), ultimo, aoMudar, ctxLinha);
+    });
+  };
+  const aoMudar = (novo) => {
+    if (novo) ultimo = novo;
+    redesenharMetas();
+  };
+  desenharProteina(alvo.querySelector("#proteina"), p.proteina, aoMudar, ctxLinha);
+  redesenharMetas();
 
   alvo.querySelector("#segui").addEventListener("click", (ev) =>
     enviando(cartaoHoje, ev.currentTarget, async () => {
@@ -414,6 +375,8 @@ export async function telaDia(alvo, data, irPara) {
         <p class="suave">Registre só o que fugiu do plano. O resto continua valendo como planejado.</p>
         ${d.status === "pendente" && !d.semDetalhes ? html`<p class="aviso atencao">Falta detalhar o que mudou (prazo até o fim de ${dataBr(d.prazoDetalhamento)}).</p>` : ""}
         ${d.fechamento ? html`<p class="suave">Situação atual: comeu ${nf(d.fechamento.ingestao)} kcal · ${textoDeficit(d.fechamento.deficitFeito)} (planejado: ${nf(d.fechamento.deficitPlanejado)} kcal).</p>` : ""}
+        ${d.proteina ? html`<div class="macros proteina-dia">${barraMeta("Proteína do dia", "frango", d.proteina.consumidaG, d.proteina.metaG, "g")}</div>
+          <p class="suave dica">Meta de proteína deste dia. Conta as refeições do plano que você marcou como comidas e as que registrou fora dele.</p>` : ""}
 
         <h2>Comida</h2>
         ${comTaco ? html`<p class="suave dica">Ao trocar uma refeição, digite o alimento e escolha na lista (TACO e pratos prontos do IBGE, como pizza e sushi), ou informe as calorias à mão.</p>` : ""}
@@ -779,7 +742,7 @@ function barraMeta(rotulo, ic, feito, meta, unidade) {
 }
 
 /** Janela da lateral com as quatro barras de hoje: calorias em cima, depois proteína, gordura e carboidrato. */
-function macrosHtml(pr, metaKcal) {
+function macrosHtml(pr, metaKcal, agua = null) {
   if (!pr) return html`<h2>${icone("prato")}Hoje</h2><p class="suave">Monte o plano alimentar para acompanhar as metas do dia.</p>`;
   return html`
     <h2>${icone("prato")}Metas de hoje</h2>
@@ -788,8 +751,56 @@ function macrosHtml(pr, metaKcal) {
       ${barraMeta("Proteína", "frango", pr.consumidaG, pr.metaG, "g")}
       ${pr.macros ? barraMeta("Gordura", "prato", pr.macros.gordura.consumidaG, pr.macros.gordura.metaG, "g") : ""}
       ${pr.macros ? barraMeta("Carboidrato", "prato", pr.macros.carboidrato.consumidaG, pr.macros.carboidrato.metaG, "g") : ""}
-    </div>
-    <p class="suave dica">Conta o que você marcou como comido. Gordura e carboidrato só dos alimentos da tabela (TACO/IBGE) e dos seus alimentos.</p>`;
+      ${agua ? aguaHtml(agua) : ""}
+    </div>`;
+}
+
+/**
+ * Água (decisão 102): com a garrafa informada, a barra conta as garrafas bebidas; sem ela, pergunta o tamanho
+ * da garrafa (a meta em ml vem do servidor).
+ */
+function aguaHtml(agua) {
+  if (agua.garrafas === null) {
+    return html`
+      <form class="garrafa" data-garrafa novalidate>
+        <div class="macro-topo"><strong>${icone("agua", 14)}Água</strong><span>meta: ${nf(agua.metaMl / 1000, 1)} L</span></div>
+        <label class="campo">Quantos ml tem a sua garrafa?
+          <span class="linha"><input type="number" name="ml" min="100" step="50" inputmode="numeric" placeholder="ex.: 500" required>
+          <button class="botao secundario pequeno" type="submit">Salvar</button></span>
+        </label>
+        <p class="aviso erro" role="alert" hidden></p>
+      </form>`;
+  }
+  return barraGarrafas(agua);
+}
+
+/** Barra da água em garrafas: amarelo → verde, como as outras, e "na meta" ao completar (beber mais não é erro). */
+function barraGarrafas(agua) {
+  const fracao = agua.garrafas > 0 ? Math.min(agua.bebidas / agua.garrafas, 1) : 0;
+  const cor = `color-mix(in oklab, var(--verde) ${Math.round(fracao * 100)}%, var(--amarelo))`;
+  const falta = agua.garrafas - agua.bebidas;
+  return html`
+    <div class="macro">
+      <div class="macro-topo"><strong>${icone("agua", 14)}Água</strong><span>${agua.bebidas} / ${agua.garrafas} garrafas</span></div>
+      <div class="barra fina" role="img" aria-label="Água: ${agua.bebidas} de ${agua.garrafas} garrafas"><span style="width:${(fracao * 100).toFixed(1)}%;background:${cor}"></span></div>
+      <small class="suave">${falta > 0 ? `falta${falta > 1 ? "m" : ""} ${falta} garrafa${falta > 1 ? "s" : ""} de ${nf(agua.garrafaMl)} ml` : "na meta"}</small>
+    </div>`;
+}
+
+/** Liga o formulário da garrafa (quando aparece) e chama `depois` com a água recalculada. */
+function ligarGarrafa(caixa, depois) {
+  const f = caixa.querySelector("[data-garrafa]");
+  if (!f) return;
+  f.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const erro = f.querySelector(".aviso.erro");
+    mostrarErro(erro, null);
+    try {
+      depois(await api("agua/garrafa", { body: { ml: numero(f.ml.value) } }));
+    } catch (e) {
+      mostrarErro(erro, e);
+    }
+  });
 }
 
 /** "−3,2", "+0,4" ou "0,0" (sem sinal quando arredonda para zero). */
@@ -811,6 +822,23 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
   // Refeições comidas que a pessoa reabriu com "Trocar opção" (continuam abertas até escolher de novo).
   const abertas = (ctx.abertas ??= new Set());
   const resumoItens = (itens) => itens.map((i) => `${i.alimento} ${quantidadeTexto(i, medidas)}`).join(" · ");
+  // Decisão 102: lembretes de água depois das refeições. Cada lembrete cobre um trecho das garrafas do dia
+  // (de `inicio` a `fim`); tocar marca até o fim dele, e tocar de novo desmarca o trecho.
+  const agua = ctx.agua;
+  const lembreteAgua = (ri) => {
+    if (!agua?.porRefeicao) return "";
+    const n = agua.porRefeicao[ri] ?? 0;
+    if (n === 0) return "";
+    const inicio = agua.porRefeicao.slice(0, ri).reduce((s, x) => s + x, 0);
+    const fim = inicio + n;
+    const feito = agua.bebidas >= fim;
+    return html`<li class="linha-item agua ${feito ? "feito" : ""}">
+      <span class="marcador" aria-hidden="true"></span>
+      <button type="button" class="chip chip-agua" aria-pressed="${feito}" data-agua="${feito ? inicio : fim}">
+        ${icone("agua", 14)} ${n} garrafa${n > 1 ? "s" : ""} de água <small>${nf(n * agua.garrafaMl)} ml</small>
+      </button>
+    </li>`;
+  };
   caixa.innerHTML = html`
     ${ctx.foraDaMeta && metaKcal ? html`
       <div class="aviso atencao aviso-acao">
@@ -818,9 +846,8 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
         <button type="button" class="botao pequeno" id="ajustarCardapio">Ajustar o cardápio à meta</button>
       </div>` : ""}
     ${avisoRestoDoDia(pr.restoDoDia)}
-    <p class="suave dica">Toque no que você comeu em cada refeição. Comeu diferente? Toque no lápis (✎) para editar.</p>
     <ol class="comidas">
-      ${pr.refeicoes.map((r) => {
+      ${pr.refeicoes.map((r, ri) => {
         const reg = registroDe(r.id);
         const marcada = r.opcoes.find((o) => o.numero === r.marcada);
         return html`
@@ -828,25 +855,25 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
           <span class="marcador" aria-hidden="true"></span>
           <span class="comida-refeicao">${r.nome}</span>
           ${r.substituida && reg
-            ? html`<div class="comido-real">
-                <span>${resumoItens(reg.itens)}</span>
-                <small class="suave">${nf(reg.kcal)} kcal · ${nf(reg.proteinaG)} g de proteína</small>
+            ? html`<div class="comido-real escolhida">
+                ${macrosLinha(reg)}
                 ${reg.comparacao?.avisos.length ? html`<p class="aviso atencao pequeno">${textoAvisosRefeicao(reg.comparacao)}</p>` : ""}
-                <span class="acoes-mini">
+                <div class="acoes-mini">
                   <button type="button" class="lapis" data-ajustar="${r.id}" aria-label="Editar o que comi em ${r.nome}" title="Editar">✎</button>
                   <button type="button" class="link" data-voltar="${r.id}">Voltar ao plano</button>
-                </span>
+                </div>
+                <details class="detalhes-refeicao"><summary>Mostrar detalhes</summary><p>${resumoItens(reg.itens)}</p></details>
               </div>`
             : marcada && !abertas.has(r.id)
-            // Refeição já comida: fecha as opções e mostra só a escolhida (pedido de 25/11).
+            // Refeição já comida: fecha as opções e mostra só a escolhida, com os macros; os alimentos ficam em "Mostrar detalhes".
             ? html`<div class="comido-real escolhida">
                 <strong>${marcada.nome}</strong>
-                <span>${resumoItens(marcada.itens)}</span>
-                <small class="suave">${nf(marcada.kcal)} kcal${marcada.proteinaG !== null ? ` · ${nf(marcada.proteinaG)} g de proteína` : ""}</small>
-                <span class="acoes-mini">
+                ${macrosLinha(marcada)}
+                <div class="acoes-mini">
                   <button type="button" class="lapis" data-ajustar="${r.id}" aria-label="Editar o que comi em ${r.nome}" title="Editar">✎</button>
                   <button type="button" class="link" data-trocar-opcao="${r.id}">Trocar opção</button>
-                </span>
+                </div>
+                <details class="detalhes-refeicao"><summary>Mostrar detalhes</summary><p>${resumoItens(marcada.itens)}</p></details>
               </div>`
             : html`<span class="chips">${r.opcoes.map((o) => {
                 // Decisão 89: a opção é sempre a do plano; a versão ajustada é só sugestão (abaixo).
@@ -863,14 +890,15 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
                 <p class="suave">Opcional. Se comer como no plano, é só tocar na opção acima.</p>
                 <ul>${r.ajuste.opcoes.map((a) => html`<li><span><strong>${r.opcoes.find((o) => o.numero === a.numero)?.nome}</strong>:
                   ${resumoItens(a.itens)} · ${nf(a.kcal)} kcal</span>
-                  <button type="button" class="link" data-usar-ajuste="${r.id}:${a.numero}">Comi esta versão</button></li>`)}</ul></details>` : ""}
-              ${marcada ? html`<div class="comido-real"><span class="suave">${resumoItens(marcada.itens)} · ${nf(marcada.kcal)} kcal</span></div>` : ""}`}
+                  <button type="button" class="link" data-usar-ajuste="${r.id}:${a.numero}">Comi esta versão</button></li>`)}</ul></details>` : ""}`}
           <div class="editor-refeicao" hidden></div>
-        </li>`;
+        </li>
+        ${lembreteAgua(ri)}`;
       })}
       ${pr.fora.filter((r) => r.substituiPlanoRefeicaoId === null).map((r) => html`
         <li class="linha-item feito extra"><span class="marcador" aria-hidden="true"></span><span class="comida-refeicao">${r.nome}</span>
-          <span class="suave">${nf(r.kcal)} kcal · ${nf(r.proteinaG)} g de proteína${r.semInformacao ? ` · ${r.semInformacao} alimento(s) sem informação de proteína` : ""}</span></li>`)}
+          <div class="comido-real escolhida">${macrosLinha(r)}
+            <details class="detalhes-refeicao"><summary>Mostrar detalhes</summary><p>${resumoItens(r.itens)}</p></details></div></li>`)}
     </ol>
     <div class="acoes esquerda"><a class="botao secundario pequeno" href="#/dia/${pr.data}">+ Refeição extra</a></div>
     <p class="aviso erro" role="alert" hidden id="erroProteina"></p>`;
@@ -890,6 +918,17 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
       botao.textContent = "Ajustar o cardápio à meta";
     }
   });
+  caixa.querySelectorAll("[data-agua]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      try {
+        ctx.agua = await api("agua/dia", { body: { data: pr.data, garrafas: Number(b.dataset.agua) } });
+        desenharProteina(caixa, pr, aoMudar, ctx);
+        aoMudar(null);
+      } catch (e) {
+        mostrarErro(erro(), e);
+      }
+    }),
+  );
   caixa.querySelectorAll("[data-trocar-opcao]").forEach((b) =>
     b.addEventListener("click", () => {
       abertas.add(Number(b.dataset.trocarOpcao));
@@ -956,6 +995,12 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
       });
     }),
   );
+}
+
+/** Decisão 103: kcal, proteína, carboidrato e gordura de uma refeição comida, numa linha só. */
+function macrosLinha(x) {
+  const g = (v) => (v === null || v === undefined ? "—" : nf(v));
+  return html`<span class="macros-linha"><strong>${nf(x.kcal)} kcal</strong><span>P ${g(x.proteinaG)} g</span><span>C ${g(x.carboidratoG)} g</span><span>G ${g(x.gorduraG)} g</span></span>`;
 }
 
 /**

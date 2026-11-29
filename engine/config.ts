@@ -42,6 +42,14 @@ export interface Parametros {
   opcoesPorRefeicao: number;
   toleranciaPorcaoAbaixo: number;
   avisoRefeicaoForaDoPlanoFracao: number;
+  feedbackFolgaFracao: number;
+  diaVerdeFracao: number;
+  diaAmareloFracao: number;
+  aguaMlPorKcal: number;
+  aguaMlPorDiaMasculino: number;
+  aguaMlPorDiaFeminino: number;
+  aguaGarrafaMinMl: number;
+  aguaGarrafaMaxMl: number;
   proteinaFolgaAcimaFracao: number;
   imcSobrepeso: number;
   cinturaRiscoMasculino: number;
@@ -84,7 +92,7 @@ const NUMERICOS = [
   "deslizesRepetidosJanelaDias", "presumidosSeguidosParaConfirmacao", "prazoDetalhamentoDias",
   "lembretesMaximoPorDiaPendente", "fracaoMaximaMargemConsumo", "plausibilidadeFracaoBasal",
   "avisoPlanoAlimentarFracao", "pesoRefeicaoGrande", "pesoRefeicaoPequena", "arredondamentoPorcaoGramas",
-  "opcoesPorRefeicao", "toleranciaPorcaoAbaixo", "avisoRefeicaoForaDoPlanoFracao", "proteinaFolgaAcimaFracao", "imcSobrepeso", "cinturaRiscoMasculino", "cinturaRiscoFeminino", "proteinaEmagrecerGPorKg",
+  "opcoesPorRefeicao", "toleranciaPorcaoAbaixo", "avisoRefeicaoForaDoPlanoFracao", "feedbackFolgaFracao", "diaVerdeFracao", "diaAmareloFracao", "aguaMlPorKcal", "aguaMlPorDiaMasculino", "aguaMlPorDiaFeminino", "aguaGarrafaMinMl", "aguaGarrafaMaxMl", "proteinaFolgaAcimaFracao", "imcSobrepeso", "cinturaRiscoMasculino", "cinturaRiscoFeminino", "proteinaEmagrecerGPorKg",
   "proteinaRecomposicaoGPorKg", "rfmFatorAlturaCintura", "rfmConstanteMasculino", "rfmConstanteFeminino", "gorduraDefinidoMasculino", "gorduraEmFormaMasculino", "gorduraMediaMasculino", "gorduraDefinidoFeminino", "gorduraEmFormaFeminino", "gorduraMediaFeminino",
   "gorduraFracaoEnergia", "kcalPorGramaProteina", "kcalPorGramaCarboidrato", "kcalPorGramaGordura",
 ] as const;

@@ -4,3 +4,5 @@ dados/
 *.sqlite
 *.sqlite3
 *.db
+# App do celular montado por npm run celular (decisão 106)
+dist-celular/

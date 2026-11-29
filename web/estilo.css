@@ -756,3 +756,77 @@ label.escolha { position: relative; }
 label.escolha input[type=radio] { position: absolute; opacity: 0; pointer-events: none; }
 label.escolha.desligada { opacity: 0.5; cursor: not-allowed; }
 label.escolha:focus-within { border-color: var(--destaque); }
+
+/* ---------- Páginas de resumo: espaço entre as seções, título da data centralizado, avisos e resumo escrito ---------- */
+.resumo > h2 { margin: 28px 0 10px; }
+.resumo > .abas + .navegacao-periodo { margin-top: 20px; }
+.navegacao-periodo h2 { justify-content: center; }
+.navegacao-periodo .botao { min-width: 40px; display: inline-flex; align-items: center; justify-content: center; }
+.resumo > p.suave { margin: 8px 0 0; }
+.resumo > .aviso { margin: 14px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; line-height: 1.5; }
+.resumo > .aviso a { font-weight: 600; }
+.resumo > .numeros { margin: 12px 0; }
+.resumo .numeros small { display: block; margin-top: 6px; line-height: 1.6; }
+.resumo > .explica { margin: 4px 0 0; }
+.resumo > .acoes { margin-top: 20px; }
+.checagem-treino { margin: 12px 0 0; font-weight: 600; }
+.feedback-dia { margin: 0; padding-left: 1.2rem; line-height: 1.6; }
+.feedback-dia li + li { margin-top: 6px; }
+.numeros.quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .numeros.quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .numeros.quatro { grid-template-columns: minmax(0, 1fr); } }
+.cor-do-dia { display: flex !important; align-items: center; gap: 8px; }
+.cor-do-dia .ponto { flex: none; }
+/* Lista de dias do resumo da semana (decisão 101): dia, resultado com a cor e proteína, alinhados em colunas. */
+.dias-semana { list-style: none; margin: 0; padding: 0; }
+.dias-semana li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--borda); }
+.dias-semana li:last-child { border-bottom: 0; }
+.dias-semana a { color: inherit; text-decoration: none; }
+.dias-semana a:hover strong { color: var(--destaque); }
+.dias-semana .resultado { display: flex; align-items: center; gap: 8px; }
+.dias-semana .resultado .ponto { flex: none; }
+.dias-semana li > span:last-child { text-align: right; font-size: 0.88rem; }
+@media (max-width: 600px) {
+  .dias-semana li { grid-template-columns: minmax(0, 1fr) auto; }
+  .dias-semana li > span:last-child { grid-column: 1 / -1; text-align: left; }
+}
+
+/* ---------- Painel mais limpo (decisões 102 e 103) ---------- */
+.linha-dia .acoes { margin: 4px 0 16px; }
+.macros-linha { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 0.9rem; }
+.macros-linha span { color: var(--texto-suave); font-variant-numeric: tabular-nums; }
+.comido-real.escolhida { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.comido-real.escolhida .acoes-mini { margin: 0; align-items: center; }
+.detalhes-refeicao summary { font-size: 0.82rem; font-weight: 500; margin: 0; }
+.detalhes-refeicao p { margin: 6px 0 0; font-size: 0.88rem; color: var(--texto-suave); line-height: 1.5; }
+.linha-item.agua { padding-top: 2px; padding-bottom: 2px; }
+.chip-agua { display: inline-flex; align-items: center; gap: 8px; }
+.chip-agua[aria-pressed="true"] { border-color: #4aa3df; background: color-mix(in oklab, #4aa3df 18%, transparent); }
+.garrafa .linha { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.garrafa input { flex: 1; min-width: 0; }
+.garrafa .campo { font-size: 0.85rem; color: var(--texto-suave); }
+.cartao-treino .pequeno-link { display: inline-block; margin-top: 12px; font-size: 0.88rem; }
+.cartao-treino details { margin-top: 8px; }
+.cartao-treino details .link { display: inline-block; margin-top: 8px; }
+.coluna-painel .topo-cartao { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.coluna-painel .topo-cartao h2 { margin: 0; }
+.coluna-painel .topo-cartao .suave { font-size: 0.82rem; }
+.salvar-cardapio { margin-top: 8px; }
+.mais-opcoes { margin-top: 16px; }
+.mais-opcoes summary { font-size: 0.88rem; }
+.mais-opcoes .acoes { margin-top: 10px; }
+
+/* ---------- Perfil organizado (decisão 103): meta e dados em cima, acompanhamento no meio, o resto recolhido ---------- */
+.grade-perfil-topo { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.grade-perfil-meio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start; margin-top: 18px; }
+.grade-perfil-topo .cartao, .grade-perfil-meio .cartao { margin-bottom: 0; }
+.grade-perfil-meio .coluna-painel { display: flex; flex-direction: column; gap: 18px; }
+.mais-perfil { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
+.mais-perfil details > summary { font-size: 0.95rem; }
+.mais-perfil details[open] > summary { margin-bottom: 10px; }
+.form-alimento { margin-top: 12px; }
+.form-alimento[open] > summary { margin-bottom: 10px; }
+.grade-perfil-topo .progresso-meta { margin: 14px 0; }
+.lista-dados dd { text-align: right; }
+@media (max-width: 1100px) { .grade-perfil-meio { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 800px) { .grade-perfil-topo, .grade-perfil-meio { grid-template-columns: minmax(0, 1fr); } }

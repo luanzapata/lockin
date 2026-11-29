@@ -11,15 +11,17 @@ export async function telaPerfil(alvo) {
   const m = p.meta;
   const manter = m.modo === "manter";
   const definir = m.objetivo === "recomposicao";
+  // No celular (decisão 106) não há servidor nem pasta de dados: aparece o backup por arquivo.
+  const celular = Boolean(globalThis.lockinPronto);
   const s = SEMAFORO[p.previa.cor];
   alvo.innerHTML = html`
     <header class="cabeca-dia">
       <div><p class="sobre">Perfil</p><h1>Seus dados e a sua meta</h1></div>
     </header>
 
-    <div class="grade-perfil">
+    <div class="grade-perfil-topo">
       <section class="cartao">
-        <h2>Sua meta</h2>
+        <h2 class="com-icone">${icone("bandeira")}Sua meta</h2>
         <p class="meta-titulo">${OBJETIVOS[definir ? "recomposicao" : "emagrecer"].titulo}
           <span class="suave">· ${manter ? `peso de referência ${nf(m.pesoAlvoKg, 1)} kg`
             : m.gordura ? `${NIVEIS[m.gordura.nivel].titulo}, ${nf(m.gordura.alvoPct)}% de gordura até ${dataBr(m.dataAlvo)}`
@@ -27,97 +29,89 @@ export async function telaPerfil(alvo) {
         <div class="semaforo ${p.previa.cor}">
           <div class="semaforo-topo"><span class="luz" aria-hidden="true"></span><strong>${s.titulo}</strong>: ${s.texto}</div>
         </div>
+        ${p.progresso ? barraProgresso(p.progresso) : ""}
         ${destinoHtml({ ...p.previa, destino: p.destino })}
         <div class="acoes esquerda"><button class="botao" id="mudarMeta" type="button">Mudar a meta</button></div>
         <div id="editorMeta"></div>
       </section>
 
       <section class="cartao">
-        <h2 class="com-icone">${icone("bandeira")}Seu progresso</h2>
-        ${barraProgresso(p.progresso)}
+        <h2>Seus dados</h2>
+        <dl class="lista-dados">
+          <div><dt>Sexo biológico</dt><dd>${p.corpo.sexo === "masculino" ? "Masculino" : "Feminino"}</dd></div>
+          <div><dt>Idade</dt><dd>${p.corpo.idade} anos</dd></div>
+          <div><dt>Altura</dt><dd>${nf(p.corpo.alturaCm)} cm</dd></div>
+          <div><dt>Peso hoje</dt><dd>${p.peso.tendencia ? `${nf(p.peso.tendencia.kg, 1)} kg` : "—"}</dd></div>
+          <div><dt>Peso no início</dt><dd>${p.peso.primeiro ? `${nf(p.peso.primeiro.kg, 1)} kg` : "—"}</dd></div>
+          ${p.corpoAtual ? html`<div><dt>IMC</dt><dd>${nf(p.corpoAtual.imc, 1)}</dd></div>` : ""}
+          ${p.cintura ? html`<div><dt>Cintura</dt><dd>${nf(p.cintura.cm, 1)} cm</dd></div>` : ""}
+          ${p.corpo.gordura ? html`<div><dt>Gordura corporal</dt><dd>${nf(p.corpo.gordura.percentual, 1)}%</dd></div>` : ""}
+          <div><dt>Metabolismo basal</dt><dd>${nf(p.tmb.tmb)} kcal</dd></div>
+          <div><dt>Gasto médio por dia</dt><dd>${nf(p.composicao.basal + p.composicao.rotina + p.composicao.treinos)} kcal</dd></div>
+        </dl>
       </section>
-
-        <section class="cartao">
-          <h2>Seus dados</h2>
-          <dl class="lista-dados">
-            <div><dt>Sexo biológico</dt><dd>${p.corpo.sexo === "masculino" ? "Masculino" : "Feminino"}</dd></div>
-            <div><dt>Idade</dt><dd>${p.corpo.idade} anos</dd></div>
-            <div><dt>Altura</dt><dd>${nf(p.corpo.alturaCm)} cm</dd></div>
-            <div><dt>Peso (tendência)</dt><dd>${p.peso.tendencia ? `${nf(p.peso.tendencia.kg, 1)} kg` : "—"}</dd></div>
-            <div><dt>Peso no início</dt><dd>${p.peso.primeiro ? `${nf(p.peso.primeiro.kg, 1)} kg em ${dataBr(p.peso.primeiro.data)}` : "—"}</dd></div>
-            ${p.corpoAtual ? html`<div><dt>IMC</dt><dd>${nf(p.corpoAtual.imc, 1)}</dd></div>` : ""}
-            ${p.cintura ? html`<div><dt>Cintura</dt><dd>${nf(p.cintura.cm, 1)} cm em ${dataBr(p.cintura.data)}</dd></div>` : ""}
-            ${p.corpo.gordura ? html`<div><dt>Gordura corporal</dt><dd>${nf(p.corpo.gordura.percentual, 1)}% (${METODOS[p.corpo.gordura.metodo] ?? p.corpo.gordura.metodo})</dd></div>` : ""}
-            <div><dt>Metabolismo basal</dt><dd>${nf(p.tmb.tmb)} kcal/dia</dd></div>
-            <div><dt>Gasto médio</dt><dd>${nf(p.composicao.basal + p.composicao.rotina + p.composicao.treinos)} kcal/dia</dd></div>
-          </dl>
-          <p class="suave dica">Altura e data de nascimento vêm do cadastro. O peso muda pelos registros do painel.</p>
-        </section>
     </div>
 
-    <div class="grade-painel baixo">
-      <div class="coluna-painel">
+    <div class="grade-perfil-meio">
+      <section class="cartao" id="corpo">
+        <h2 class="com-icone">${icone("balanca")}Acompanhar o corpo</h2>
+        <form id="fCintura" class="linha-form" novalidate>
+          <label class="campo curto">Cintura hoje (cm)
+            <input type="number" name="cm" min="1" step="0.5" inputmode="decimal" placeholder="ex.: 90">
+          </label>
+          <button class="botao secundario" type="submit">Registrar</button>
+        </form>
+        ${p.cinturas?.length >= 2 ? html`<p class="suave">Desde ${dataBr(p.cinturas[0].data)}: ${sinalCm(p.cinturas.at(-1).cm - p.cinturas[0].cm)} cm de cintura.</p>` : ""}
+        <p class="aviso erro" role="alert" hidden id="erroCintura"></p>
+        <h3>Fotos de progresso</h3>
+        <div id="galeria"></div>
+      </section>
 
+      <div class="coluna-painel">
+        <section class="cartao" id="aguaPerfil"></section>
         <section class="cartao">
           <h2>Sua rotina</h2>
-          <p class="suave">O trabalho, o deslocamento, o sono e as tarefas somam cerca de <strong>${nf(p.composicao.rotina)} kcal</strong>
-            por dia ao basal. Mudou de emprego, de horário ou de jeito de ir ao trabalho? Atualize aqui.</p>
-          <div class="acoes esquerda"><a class="botao secundario" href="#/rotina">Mudar a rotina</a></div>
-        </section>
-
-        <section class="cartao" id="corpo">
-          <h2>Acompanhar o corpo</h2>
-          <p class="suave">${definir
-            ? "Para definir o corpo, o peso muda pouco: a cintura e as fotos mostram melhor o progresso."
-            : "A balança é o principal, mas a cintura e as fotos ajudam a ver a mudança."}</p>
-          <form id="fCintura" class="linha-form" novalidate>
-            <label class="campo curto">Cintura hoje (cm)
-              <input type="number" name="cm" min="1" step="0.5" inputmode="decimal" placeholder="ex.: 90">
-            </label>
-            <button class="botao secundario" type="submit">Registrar</button>
-          </form>
-          ${p.cinturas?.length ? html`<ul class="itens compacta">${[...p.cinturas].reverse().map((c) => html`<li><span>${dataBr(c.data)}</span><strong>${nf(c.cm, 1)} cm</strong></li>`)}</ul>
-            ${p.cinturas.length >= 2 ? html`<p class="suave">Desde ${dataBr(p.cinturas[0].data)}: ${sinalCm(p.cinturas.at(-1).cm - p.cinturas[0].cm)} cm.</p>` : ""}` : ""}
-          <p class="aviso erro" role="alert" hidden id="erroCintura"></p>
-          <h3>Fotos de progresso</h3>
-          <div id="galeria"></div>
+          <p class="suave">Trabalho, deslocamento e tarefas: cerca de <strong>${nf(p.composicao.rotina)} kcal</strong> por dia.</p>
+          <div class="acoes esquerda"><a class="botao secundario pequeno" href="#/rotina">Mudar a rotina</a></div>
         </section>
       </div>
 
-      <div class="coluna-painel">
+      <section class="cartao" id="seusAlimentos"></section>
+    </div>
 
-        <section class="cartao" id="seusAlimentos"></section>
-
-        <section class="cartao zerar">
-          <h2>Começar do zero</h2>
-          <p class="suave">Apaga o cadastro, as metas, os dias, as refeições, os treinos, os pesos e as escolhas, e volta para o cadastro.
-            Antes de apagar, o app guarda uma cópia de tudo na pasta <code>dados</code>.</p>
-          <form id="fZerar" class="linha-form" novalidate>
-            <label class="campo curto">Digite ZERAR para confirmar
-              <input type="text" name="confirmacao" autocomplete="off" placeholder="ZERAR">
-            </label>
-            <button class="botao perigo" type="submit">Apagar e recomeçar</button>
-          </form>
-          <p class="aviso erro" role="alert" hidden id="erroZerar"></p>
-        </section>
-
-        <section class="cartao">
-          <h2>Histórico de metas</h2>
-          <ol class="itens historico-metas">
-            ${[...p.historicoDeMetas].reverse().map((h, i) => html`
-              <li><span>${h.objetivo === "recomposicao" ? `Definir o corpo${h.gordura ? ` · ${NIVEIS[h.gordura.nivel].titulo} (${nf(h.gordura.alvoPct)}%)` : ""}` : `Emagrecer até ${nf(h.pesoAlvoKg, 1)} kg`}</span>
-                <span class="suave">${i === 0 ? "atual · " : ""}desde ${dataBr(h.criadaEm.slice(0, 10))}</span></li>`)}
-          </ol>
-        </section>
-
-        <section class="cartao">
-          <h2>Para outra pessoa usar</h2>
-          <p class="suave">O lockin guarda os dados neste computador, de uma pessoa só. Para um amigo usar com os dados dele,
-            ele instala o app no computador dele e faz o próprio cadastro. Perfis de várias pessoas no mesmo app chegam
-            junto com as contas, quando o app for para a nuvem.</p>
-        </section>
-      </div>
-    </div>`;
+    <section class="cartao mais-perfil">
+      <details>
+        <summary>Histórico de metas</summary>
+        <ol class="itens historico-metas">
+          ${[...p.historicoDeMetas].reverse().map((h, i) => html`
+            <li><span>${h.objetivo === "recomposicao" ? `Definir o corpo${h.gordura ? ` · ${NIVEIS[h.gordura.nivel].titulo} (${nf(h.gordura.alvoPct)}%)` : ""}` : `Emagrecer até ${nf(h.pesoAlvoKg, 1)} kg`}</span>
+              <span class="suave">${i === 0 ? "atual · " : ""}desde ${dataBr(h.criadaEm.slice(0, 10))}</span></li>`)}
+        </ol>
+      </details>
+      ${celular ? html`
+      <details id="backup">
+        <summary>Seus dados neste celular</summary>
+        <p class="suave">Tudo fica só neste aparelho. Exporte de vez em quando para não perder nada se trocar ou perder o celular.
+          O arquivo leva o cadastro, as metas, os dias e os pesos; as fotos ficam só no aparelho.</p>
+        <div class="acoes esquerda">
+          <button class="botao secundario" type="button" id="exportar">Exportar meus dados</button>
+          <label class="botao secundario">Importar um arquivo<input type="file" id="importar" accept=".sqlite,application/octet-stream" hidden></label>
+        </div>
+        <p class="aviso erro" role="alert" hidden id="erroBackup"></p>
+      </details>` : ""}
+      <details class="zerar">
+        <summary>Começar do zero</summary>
+        <p class="suave">Apaga o cadastro, as metas, os dias, as refeições, os treinos, os pesos e as escolhas, e volta para o cadastro.
+          ${celular ? "Se quiser guardar uma cópia, use antes \"Exportar meus dados\"." : html`Antes de apagar, o app guarda uma cópia de tudo na pasta <code>dados</code>.`}</p>
+        <form id="fZerar" class="linha-form" novalidate>
+          <label class="campo curto">Digite ZERAR para confirmar
+            <input type="text" name="confirmacao" autocomplete="off" placeholder="ZERAR">
+          </label>
+          <button class="botao perigo" type="submit">Apagar e recomeçar</button>
+        </form>
+        <p class="aviso erro" role="alert" hidden id="erroZerar"></p>
+      </details>
+    </section>`;
 
   alvo.querySelector("#mudarMeta").addEventListener("click", () => editorMeta(alvo.querySelector("#editorMeta"), p, () => telaPerfil(alvo)));
 
@@ -137,6 +131,8 @@ export async function telaPerfil(alvo) {
   });
   galeria(alvo.querySelector("#galeria"));
   seusAlimentos(alvo.querySelector("#seusAlimentos"));
+  aguaPerfil(alvo.querySelector("#aguaPerfil"));
+  if (celular) ligarBackup(alvo.querySelector("#backup"), p.hoje);
 
   // Começar do zero (decisão 83): exige ZERAR digitado; o servidor guarda uma cópia antes de apagar.
   alvo.querySelector("#fZerar").addEventListener("submit", async (ev) => {
@@ -157,6 +153,68 @@ export async function telaPerfil(alvo) {
   });
 }
 
+/**
+ * Backup no celular (decisão 106): os dados ficam só no aparelho. Exportar baixa o banco num arquivo; importar
+ * confere se o arquivo é do lockin, troca os dados e recarrega o app.
+ */
+function ligarBackup(caixa, hoje) {
+  const erro = caixa.querySelector("#erroBackup");
+  caixa.querySelector("#exportar").addEventListener("click", async () => {
+    mostrarErro(erro, null);
+    try {
+      const motor = await globalThis.lockinPronto;
+      const blob = new Blob([motor.exportar()], { type: "application/octet-stream" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `lockin-${hoje ?? new Date().toISOString().slice(0, 10)}.sqlite`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    } catch (e) {
+      mostrarErro(erro, e);
+    }
+  });
+  caixa.querySelector("#importar").addEventListener("change", async (ev) => {
+    mostrarErro(erro, null);
+    const arquivo = ev.currentTarget.files?.[0];
+    if (!arquivo) return;
+    if (!confirm("Importar troca todos os dados deste celular pelos do arquivo. Continuar?")) return;
+    try {
+      const motor = await globalThis.lockinPronto;
+      await motor.importar(new Uint8Array(await arquivo.arrayBuffer()));
+      location.hash = "#/";
+      location.reload();
+    } catch (e) {
+      mostrarErro(erro, e);
+    }
+  });
+}
+
+/** Água (decisão 102): a meta do dia e o tamanho da garrafa, que dá para mudar aqui. */
+async function aguaPerfil(caixa) {
+  const a = await api("agua").catch(() => null);
+  if (!a) return (caixa.hidden = true);
+  caixa.innerHTML = html`
+    <h2 class="com-icone">${icone("agua")}Água</h2>
+    <p class="suave">Meta de hoje: <strong>${nf(a.metaMl / 1000, 1)} L</strong>${a.garrafas ? html` · ${a.garrafas} garrafa${a.garrafas > 1 ? "s" : ""} de ${nf(a.garrafaMl)} ml` : ""}.
+      Cerca de 1 ml para cada kcal que você gasta no dia, então é maior em dia de treino.</p>
+    <form id="fGarrafa" class="linha-form" novalidate>
+      <label class="campo curto">Sua garrafa (ml)
+        <input type="number" name="ml" min="100" step="50" inputmode="numeric" placeholder="ex.: 500" value="${a.garrafaMl ?? ""}">
+      </label>
+      <button class="botao secundario" type="submit">Salvar</button>
+    </form>
+    <p class="aviso erro" role="alert" hidden></p>`;
+  caixa.querySelector("#fGarrafa").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      await api("agua/garrafa", { body: { ml: numero(ev.currentTarget.ml.value) } });
+      await aguaPerfil(caixa);
+    } catch (e) {
+      mostrarErro(caixa.querySelector(".aviso.erro"), e);
+    }
+  });
+}
+
 const sinalCm = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${nf(Math.abs(v), 1)}`;
 
 /** Fotos de progresso (decisão 82): todas as fotos "atual", com a data; ficam só neste computador. */
@@ -170,9 +228,9 @@ async function galeria(caixa) {
   const objetivo = fotos.find((f) => f.tipo === "objetivo");
   caixa.innerHTML = html`
     <div class="galeria">
-      ${atuais.map((f) => html`<figure><img src="/api/fotos/${f.id}" alt="Foto de ${dataBr(f.data)}" loading="lazy">
+      ${atuais.map((f) => html`<figure><img src="api/fotos/${f.id}" alt="Foto de ${dataBr(f.data)}" loading="lazy">
         <figcaption>${dataBr(f.data)} <button type="button" class="link" data-remover="${f.id}" aria-label="Apagar a foto de ${dataBr(f.data)}">✕</button></figcaption></figure>`)}
-      ${objetivo ? html`<figure class="objetivo"><img src="/api/fotos/${objetivo.id}" alt="Onde quero chegar" loading="lazy"><figcaption>Onde quero chegar</figcaption></figure>` : ""}
+      ${objetivo ? html`<figure class="objetivo"><img src="api/fotos/${objetivo.id}" alt="Onde quero chegar" loading="lazy"><figcaption>Onde quero chegar</figcaption></figure>` : ""}
     </div>
     ${atuais.length === 0 ? html`<p class="suave">Nenhuma foto ainda. Uma por mês, sempre no mesmo lugar e com a mesma luz, já ajuda a comparar.</p>` : ""}
     <label class="botao secundario pequeno arquivo">+ Foto de hoje<input type="file" accept="image/*" hidden></label>
@@ -370,15 +428,15 @@ async function seusAlimentos(caixa, editando = null) {
   const e = editando ? lista.find((a) => a.id === editando) : null;
   caixa.innerHTML = html`
     <h2 class="com-icone">${icone("prato")}Seus alimentos</h2>
-    <p class="suave">Whey, barrinha ou outro produto que não está na tabela? Copie do rótulo a porção e os valores dela.
-      Depois é só procurar pelo nome ao registrar uma refeição.</p>
     ${lista.length ? html`<ul class="itens compacta">${lista.map((a) => html`
-      <li><span><strong>${a.nome}</strong><br><small class="suave">1 ${a.medida} = ${nf(a.porcaoG, 1)} g · ${nf(a.kcal)} kcal ·
-        ${nf(a.proteinaG, 1)} g proteína · ${nf(a.carboidratoG, 1)} g carbo · ${nf(a.gorduraG, 1)} g gordura</small></span>
+      <li><span><strong>${a.nome}</strong><br><small class="suave">1 ${a.medida} (${nf(a.porcaoG, 1)} g) · ${nf(a.kcal)} kcal ·
+        P ${nf(a.proteinaG, 1)} g · C ${nf(a.carboidratoG, 1)} g · G ${nf(a.gorduraG, 1)} g</small></span>
         <span><button type="button" class="link" data-editar="${a.id}">Editar</button>
-        <button type="button" class="link" data-apagar="${a.id}" aria-label="Apagar ${a.nome}">✕</button></span></li>`)}</ul>` : ""}
+        <button type="button" class="link" data-apagar="${a.id}" aria-label="Apagar ${a.nome}">✕</button></span></li>`)}</ul>`
+      : html`<p class="suave">Whey, barrinha ou outro produto que não está na tabela? Cadastre com os valores do rótulo.</p>`}
+    <details class="form-alimento" ${e ? "open" : ""}>
+    <summary>${e ? `Editar ${e.nome}` : "+ Adicionar alimento"}</summary>
     <form id="fAlimento" novalidate>
-      <h3>${e ? `Editar ${e.nome}` : "Adicionar alimento"}</h3>
       <div class="grade">
         <label class="campo">Nome <input type="text" name="nome" maxlength="60" placeholder="ex.: Whey da marca X" value="${e?.nome ?? ""}"></label>
         <label class="campo">Nome da porção <input type="text" name="medida" maxlength="20" placeholder="porção" value="${e?.medida ?? "scoop"}">
@@ -394,7 +452,8 @@ async function seusAlimentos(caixa, editando = null) {
         ${e ? html`<button class="botao secundario" type="button" id="cancelarAlimento">Cancelar</button>` : ""}
       </div>
       ${e ? html`<p class="suave dica">Os dias já registrados continuam com os valores antigos.</p>` : ""}
-    </form>`;
+    </form>
+    </details>`;
   const f = caixa.querySelector("#fAlimento");
   const erro = f.querySelector(".aviso.erro");
   f.addEventListener("submit", async (ev) => {

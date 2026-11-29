@@ -9,15 +9,16 @@ import { ErroMotor } from "../engine/erros";
 import { type Treino, gastoDoDia } from "../engine/gasto";
 import { gastoTotal } from "../engine/metaCalorica";
 import { pesoTendencia, projecaoChegada, ritmoReal } from "../engine/peso";
-import { aderencia, deficitDoPeriodo, deficitFeito, impactoEmDias, metaSemanalBatida } from "../engine/resumo";
+import { aderencia, corDoDia, deficitDoPeriodo, deficitFeito, feedbackDaSemana, feedbackDoDia, impactoEmDias, metaSemanalBatida } from "../engine/resumo";
 import type { Banco } from "../db/conexao";
 import { listarAjustesTreino, listarDias, listarEscolhas, obterDia } from "../db/dias";
 import { obterMetaAtiva } from "../db/metas";
 import { listarPesos } from "../db/pesos";
 import { obterBlocosDoPerfil, treinosDoDiaDaSemana } from "../db/rotina";
 import { treinosDoDia } from "./diaADia";
-import { exigirDiaValido, fecharDiasPassados, inicioDoAcompanhamento } from "./registroDia";
+import { exigirDiaValido, fecharDiasPassados, inicioDoAcompanhamento, proteinaDoDia } from "./registroDia";
 import { planoDaSemana, type PlanoSemana } from "./semana";
+import type { AlimentoTaco } from "./taco";
 
 const maior = (a: Data, b: Data) => (a > b ? a : b);
 const menor = (a: Data, b: Data) => (a < b ? a : b);
@@ -77,12 +78,16 @@ function kcalTreinos(plano: PlanoSemana, db: Banco, usuarioId: number, data: Dat
 
 const media = (xs: number[]) => (xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : null);
 
+/** Um dia entra na conta da proteína do período só se a pessoa marcou alguma refeição (ou registrou uma fora do plano). */
+const temRegistro = (pr: ReturnType<typeof proteinaDoDia>) => pr.refeicoes.some((r) => r.marcada !== null) || pr.fora.length > 0;
+
 // ---------- Diário ----------
 
-export function resumoDiario(db: Banco, usuarioId: number, data: unknown, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO) {
+export function resumoDiario(db: Banco, usuarioId: number, data: unknown, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO, taco: AlimentoTaco[] | null = null) {
   const d = exigirDiaValido(db, usuarioId, data, hoje);
   fecharDiasPassados(db, usuarioId, hoje, P, C);
   const plano = planoDaSemana(db, usuarioId, d, P, C);
+  const pr = proteinaDoDia(db, usuarioId, d, hoje, taco, P);
   const r = obterDia(db, usuarioId, d);
   const status: StatusDia = r?.status ?? "presumido";
   const fechado = Boolean(r?.fechadoEm) && r!.saldo !== null;
@@ -103,6 +108,8 @@ export function resumoDiario(db: Banco, usuarioId: number, data: unknown, hoje: 
       impactoDias: impactoEmDias(r!.saldo!, r!.deficitPlanejado!),
       // Decisão 89: quanto o que foi comido ficou acima (positivo) ou abaixo da meta de calorias do dia.
       comeuMenosMeta: r!.ingestao! - plano.metaCalorica,
+      // Decisão 100: verde (na meta ou perto), amarelo ou vermelho.
+      cor: corDoDia(r!.ingestao!, plano.metaCalorica, P.diaVerdeFracao, P.diaAmareloFracao),
     };
   }
   return {
@@ -117,6 +124,18 @@ export function resumoDiario(db: Banco, usuarioId: number, data: unknown, hoje: 
     metaCalorica: plano.metaCalorica,
     semaforo: plano.semaforo.cor,
     numeros,
+    // Proteína do dia: meta e o que foi marcado como comido (só o que a pessoa registrou).
+    proteina: { metaG: pr.metaG, consumidaG: pr.consumidaG, registrado: temRegistro(pr) },
+    feedback: feedbackDoDia({
+      comeu: numeros ? numeros.ingestao : null,
+      metaKcal: plano.metaCalorica,
+      proteina: { metaG: pr.metaG, consumidaG: pr.consumidaG, registrado: temRegistro(pr) },
+      gordura: pr.macros.gordura,
+      temTreinoPlanejado: planejados.length > 0,
+      treinou: realizados === null ? null : realizados.length > 0,
+      // Refeição pulada (registro sem alimentos) não é avaliada.
+      refeicoes: pr.fora.flatMap((f) => (f.comparacao && f.itens.length > 0 ? [{ nome: f.nome, avisos: f.comparacao.avisos }] : [])),
+    }, P.feedbackFolgaFracao),
     treinos: {
       planejados: planejados.map((t) => ({ nome: nomeAtividade(t.codigo, C), minutos: t.minutos })),
       realizados: realizados?.map((t) => ({ nome: nomeAtividade(t.codigo, C), minutos: t.minutos })) ?? null,
@@ -128,7 +147,7 @@ export function resumoDiario(db: Banco, usuarioId: number, data: unknown, hoje: 
 
 // ---------- Semanal ----------
 
-export function resumoSemanal(db: Banco, usuarioId: number, data: unknown, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO) {
+export function resumoSemanal(db: Banco, usuarioId: number, data: unknown, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO, taco: AlimentoTaco[] | null = null) {
   if (typeof data !== "string") throw new ErroMotor("ENTRADA_INVALIDA", "Data inválida.", { data });
   validarData(data);
   const inicio = exigirInicio(db, usuarioId);
@@ -156,9 +175,27 @@ export function resumoSemanal(db: Banco, usuarioId: number, data: unknown, hoje:
     t.kcalReal += kcalTreinos(plano, db, usuarioId, d.data, treinosDoDia(db, usuarioId, d.data, d.status), P, C);
   }
 
+  // Proteína: dias já chegados do período com alguma refeição marcada; a meta soma só esses dias.
+  const proteinaDias: { data: Data; consumidaG: number; metaG: number }[] = [];
+  const gordura = { consumidaG: 0, metaG: 0 };
+  for (let d = maior(segunda, inicio); d <= menor(domingo, hoje); d = somarDias(d, 1)) {
+    const pr = proteinaDoDia(db, usuarioId, d, hoje, taco, P);
+    if (!temRegistro(pr)) continue;
+    proteinaDias.push({ data: d, consumidaG: pr.consumidaG, metaG: pr.metaG });
+    gordura.consumidaG += pr.macros.gordura.consumidaG;
+    gordura.metaG += pr.macros.gordura.metaG;
+  }
+  const proteina = {
+    consumidaG: proteinaDias.reduce((s, d) => s + d.consumidaG, 0),
+    metaG: proteinaDias.reduce((s, d) => s + d.metaG, 0),
+    dias: proteinaDias,
+  };
+
   const contabilizados = dias.filter((d) => d.saldo !== null);
   const saldo = contabilizados.reduce((s, d) => s + d.saldo!, 0);
   const nasMedias = contabilizados.filter((d) => entraNasMedias(d.status));
+  const mediaComeu = media(nasMedias.map((d) => d.ingestao!));
+  const cor = (comeu: number) => corDoDia(comeu, plano.metaCalorica, P.diaVerdeFracao, P.diaAmareloFracao);
   return {
     segunda,
     domingo,
@@ -166,7 +203,17 @@ export function resumoSemanal(db: Banco, usuarioId: number, data: unknown, hoje:
     metaCalorica: plano.metaCalorica,
     deficitPlanejado: plano.deficit.D,
     semaforo: plano.semaforo.cor,
-    dias,
+    // Decisão 101: cada dia fechado ganha a cor do dia (decisão 100); a semana, a cor da média por dia.
+    dias: dias.map((d) => ({ ...d, cor: d.ingestao !== null && d.status !== "pendente" ? cor(d.ingestao) : null })),
+    cor: mediaComeu === null ? null : cor(mediaComeu),
+    feedback: feedbackDaSemana({
+      mediaComeu,
+      metaKcal: plano.metaCalorica,
+      proteina: { metaG: proteina.metaG, consumidaG: proteina.consumidaG, dias: proteinaDias.length },
+      gordura: proteinaDias.length ? gordura : null,
+      treinosNaoFeitos: t.naoFeitos,
+    }, P.feedbackFolgaFracao),
+    proteina,
     treinos: { ...t, efeitoLiquido: t.kcalReal - t.kcalPrevista },
     saldo,
     deficitDoPeriodo: deficitDoPeriodo(contabilizados),
@@ -175,8 +222,10 @@ export function resumoSemanal(db: Banco, usuarioId: number, data: unknown, hoje:
     aderencia: aderencia(dias),
     semDetalhes: dias.filter((d) => d.semDetalhes).map((d) => d.data),
     medias: {
-      ingestao: media(nasMedias.map((d) => d.ingestao!)),
+      ingestao: mediaComeu,
       gastoSemDigestao: media(nasMedias.map((d) => d.gastoReal!)),
+      // O gasto total por dia (o mesmo número do "Gastou" do resumo do dia).
+      gasto: media(nasMedias.map((d) => gastoTotal(d.gastoReal!, d.ingestao!, P.tef))),
     },
   };
 }

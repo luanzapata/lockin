@@ -24,7 +24,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | 4. Telas no computador (navegador) | ✅ Pronta (blocos A a F: servidor, cadastro, dia a dia, resumos, deslize e saldo, ajustes) |
 | 5. Uso real por algumas semanas + calibração | ⏳ **Em andamento** (uso real desde 25/11/2026; calibrar após 2 a 3 semanas) |
 | 6. Montar dieta e treino junto com o usuário (SPEC §3.8) | 🟡 Boa parte adiantada (montadores de dieta e de treino, ficha própria, cargas); falta ganhar massa e marcas |
-| 7. Nuvem e versão para celular (PWA), opções gratuitas | Pendente |
+| 7. Nuvem e versão para celular (PWA), opções gratuitas | 🟡 App do celular pronto para testar (dados no aparelho, decisões 105 e 106); falta publicar |
 | 8. IA + Telegram | Pendente |
 | 9. Contas, LGPD e abertura a outras pessoas | Pendente |
 
@@ -110,6 +110,13 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 - **Seus alimentos** (decisão 97): no Perfil, a pessoa cadastra o whey ou outro produto com os valores do rótulo
   (`servicos/alimentosProprios.ts`, migração 11, rotas `/api/alimentos/proprios`). Entram na base com id negativo e a porção
   como medida caseira (`baseComProprios`, `medidasComProprias`); o servidor junta à TACO e ao IBGE em `alimentos(o)`.
+- **Resumos e telas limpas** (decisões 98 a 101 e 103): proteína no dia e nos resumos; resumo do dia e da semana com Dieta
+  (Comeu → Gastou → Proteína → Resultado, com a cor verde/amarelo/vermelho de `corDoDia`), Treino numa janela e um resumo
+  escrito de até 2 frases (`feedbackDoDia`, `feedbackDaSemana` em `engine/resumo.ts`). Painel sem os quadrados do topo nem
+  "Sua meta"/"Últimos dias"; refeição escolhida mostra kcal, P, C e G, com "Mostrar detalhes". Dieta esconde os botões do
+  cadastro depois de escolhida; Perfil reorganizado.
+- **Água** (decisão 102): meta da EFSA, garrafa da pessoa, lembretes entre as refeições e barra em "Metas de hoje"
+  (`engine/agua.ts`, `servicos/agua.ts`, migração 12, rotas `/api/agua`).
 - **Identidade** (decisão 48): nome "lockin" minúsculo desenhado em SVG no cabeçalho (`web/marca.svg`), logo de
   fechadura-pessoa (`web/icone.svg`), destaque vermelho em `web/estilo.css`.
 
@@ -162,6 +169,9 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `scripts/importar-taco.ts`, `scripts/xlsx.ts` | `npm run taco`: lê o .xlsx oficial (sem pacotes) e gera `dados/taco.json` |
 | `servicos/fluxoCadastro.ts` | Etapas do cadastro para as telas: validação de entrada, rascunho da meta, revisão |
 | `servidor/app.ts` | Servidor local (`node:http`, só 127.0.0.1): entrega `web/` e as operações `/api/...` |
+| `servidor/rotas.ts` | As operações `/api/...` sem nada do PC: usadas pelo servidor e pelo app do celular (decisão 106) |
+| `celular/` | App do celular: `principal.ts` (motor no navegador, banco no aparelho, backup), `sqlite.ts` (node:sqlite sobre sql.js), `node-falso.ts` |
+| `docs/plano-celular.md` | Plano do celular e da App Store, com custos e decisões |
 | `servidor/iniciar.ts` | Liga o servidor e abre o navegador (`npm start`) |
 | `servidor/carregador.mjs` | Deixa o Node rodar o TypeScript do projeto sem pacotes extras |
 | `web/` | Telas em JS puro, sem cálculo (pedem tudo à `/api`): `app.js` (rotas), `ui.js` (utilidades), `cadastro.js` (inclui os montadores de dieta e de treino), `dia.js` (painel e dia), `resumos.js`, `alimentos.js` (busca TACO) |
@@ -182,6 +192,8 @@ npm start            # abre o app (servidor local + navegador em http://localhos
 npm run atalho       # cria o atalho "lockin" na área de trabalho
 npm run taco         # converte a planilha da TACO (dados/taco-original/) em dados/taco.json
 npm run pof          # converte a tabela do IBGE (dados/pof-original/) em dados/pof.json
+npm run celular      # monta o app do celular em dist-celular/ (precisa de dados/taco.json e pof.json)
+npm run celular:servir  # serve dist-celular/ em http://localhost:4395 para testar
 ```
 
 **Abrir o app:** dois cliques no atalho "lockin" da área de trabalho. A janela preta abre minimizada e

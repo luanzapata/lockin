@@ -3,6 +3,8 @@
 
 /** Pede dados ao servidor; devolve o JSON ou lança um erro com a mensagem em português. */
 export async function api(caminho, opcoes = {}) {
+  // No celular (decisão 106), o motor roda aqui mesmo, sem servidor: as mesmas operações, os mesmos dados de volta.
+  if (globalThis.lockinPronto) return (await globalThis.lockinPronto).chamar(caminho, opcoes);
   let r;
   try {
     r = await fetch(`/api/${caminho}`, {

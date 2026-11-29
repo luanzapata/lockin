@@ -7,6 +7,7 @@ import { usuarioPrincipal } from "../db/usuarios";
 import { cadastroCompleto } from "./apoioTestes";
 import { adicionarTreinoDoCadastro, ajustarCardapioAMeta, balancoDoPlano, concluirEtapa, estadoDoCadastro, guardarRascunhoMeta, mudarMeta, perfilDoUsuario, responderTriagem, salvarCorpo, salvarDiasDoCadastro, salvarPlanoDoDia, salvarRotinaDoCadastro } from "./fluxoCadastro";
 import { adicionarRefeicaoAoCardapio, ajustarRefeicaoDoDia, detalhesDoDia, marcarTreinoDoDia, marcarTreinoNaoFeito, previaRefeicaoDoDia, marcarComida, painel, proteinaDoDia, registrarPesoDoDia, registrarSeguiOPlano, salvarDetalhesDoDia } from "./registroDia";
+import { resumoDiario, resumoSemanal } from "./resumos";
 import type { AlimentoTaco } from "./taco";
 
 const INICIO = "2026-11-23"; // segunda-feira
@@ -139,6 +140,55 @@ describe("proteína do dia (decisão 57)", () => {
     expect(codigo(() => marcarComida(db, u, INICIO, cafe!.id, 9, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
     expect(codigo(() => marcarComida(db, u, INICIO, 9999, 1, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
     expect(codigo(() => marcarComida(db, u, "2026-11-30", cafe!.id, 1, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
+  });
+});
+
+describe("proteína no dia e nos resumos (decisão 98)", () => {
+  let db: Banco;
+  let u: number;
+  beforeEach(() => {
+    db = abrirBanco(":memory:");
+    ({ u } = cadastroCompleto(db, INICIO));
+    salvarPlanoDoDia(db, u, "util", [
+      { nome: "Café da manhã", opcoes: [
+        { nome: "Ovos", itens: [{ tacoId: 488, quantidade: 45 }] },
+        { nome: "Iogurte", itens: [{ tacoId: 448, quantidade: 400 }] },
+      ] },
+      { nome: "Almoço", itens: [{ tacoId: 410, quantidade: 150 }] },
+    ], TACO);
+  });
+
+  it("o dia traz a meta de proteína e o que foi marcado como comido", () => {
+    expect(detalhesDoDia(db, u, INICIO, INICIO, undefined, undefined, TACO).proteina).toMatchObject({ metaG: 160, consumidaG: 0 });
+    const [cafe] = proteinaDoDia(db, u, INICIO, INICIO, TACO).refeicoes;
+    marcarComida(db, u, INICIO, cafe!.id, 2, INICIO, TACO);
+    expect(detalhesDoDia(db, u, INICIO, INICIO, undefined, undefined, TACO).proteina.consumidaG).toBeCloseTo(16.4, 6);
+  });
+
+  it("resumo diário traz meta e comido; sem nada marcado, 'registrado' é falso", () => {
+    expect(resumoDiario(db, u, INICIO, INICIO, undefined, undefined, TACO).proteina).toEqual({ metaG: 160, consumidaG: 0, registrado: false });
+    const [cafe] = proteinaDoDia(db, u, INICIO, INICIO, TACO).refeicoes;
+    marcarComida(db, u, INICIO, cafe!.id, 2, INICIO, TACO);
+    expect(resumoDiario(db, u, INICIO, INICIO, undefined, undefined, TACO).proteina).toMatchObject({ metaG: 160, registrado: true });
+  });
+
+  it("resumo semanal soma só os dias já chegados com refeição marcada", () => {
+    const TER = "2026-11-24";
+    const QUA = "2026-11-25";
+    const [cafe] = proteinaDoDia(db, u, INICIO, INICIO, TACO).refeicoes;
+    marcarComida(db, u, INICIO, cafe!.id, 2, INICIO, TACO);
+    // Terça sem nada marcado fica de fora; quarta ainda não chegou (hoje é terça).
+    let s = resumoSemanal(db, u, INICIO, TER, undefined, undefined, TACO);
+    expect(s.proteina.dias.map((d) => d.data)).toEqual([INICIO]);
+    expect(s.proteina.consumidaG).toBeCloseTo(16.4, 6);
+    expect(s.proteina.metaG).toBeCloseTo(160, 6);
+    // Terça com o almoço marcado entra na conta; a meta da semana soma os dois dias.
+    const [, almoco] = proteinaDoDia(db, u, TER, TER, TACO).refeicoes;
+    marcarComida(db, u, TER, almoco!.id, 1, TER, TACO);
+    s = resumoSemanal(db, u, INICIO, QUA, undefined, undefined, TACO);
+    expect(s.proteina.dias.map((d) => d.data)).toEqual([INICIO, TER]);
+    expect(s.proteina.consumidaG).toBeCloseTo(16.4 + 48, 6);
+    expect(s.proteina.metaG).toBeCloseTo(320, 6);
   });
 });
 
