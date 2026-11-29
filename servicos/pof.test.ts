@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { misturaPor100g } from "../engine/alimentos";
 import { CAMINHO_POF, CATEGORIA_POF, carregarBasePof, comMisturas, converterPof, idPof, juntarBases, SELECAO_POF, selecionarPof } from "./pof";
 import { alimentosDeMarca } from "./marcas";
+import { alimentosDaTbca } from "./tbca";
 import { type AlimentoTaco, type BaseTaco, buscarAlimentos, CAMINHO_TACO, carregarBaseTaco, comNomesClaros, normalizar, porcaoTaco } from "./taco";
 
 // Linhas como saem do PDF oficial com `pdftotext -raw` (Tabela 1 do IBGE, POF 2008-2009).
@@ -39,7 +40,7 @@ describe("tabela do IBGE, POF 2008-2009 (decisão 80)", () => {
     const base: BaseTaco = { fonte: "IBGE", arquivoOrigem: "tabela1.txt", sha256Origem: "y", alimentos: pof };
     const juntas = juntarBases(taco, base)!;
     // Decisão 110: os produtos de marca entram junto.
-    const marcas = alimentosDeMarca().length;
+    const marcas = alimentosDeMarca().length + alimentosDaTbca().length;
     expect(juntas.alimentos).toHaveLength(1 + pof.length + marcas);
     expect(juntarBases(null, base)!.alimentos).toHaveLength(pof.length + marcas);
     expect(juntarBases(taco, null)!.alimentos).toHaveLength(1 + marcas);

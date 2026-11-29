@@ -12,6 +12,7 @@ import type { MedidaCaseira } from "../engine/config";
 import { type Banco, agoraIso, transacao } from "../db/conexao";
 import type { AlimentoTaco } from "./taco";
 import { medidasDeMarca } from "./marcas";
+import { medidasDaTbca } from "./tbca";
 
 export const CATEGORIA_PROPRIA = "Seus alimentos";
 const NOME_MAXIMO = 60;
@@ -127,7 +128,7 @@ function plural(medida: string): string {
  */
 export function medidasComProprias(db: Banco, usuarioId: number, medidas: Record<string, MedidaCaseira>): Record<string, MedidaCaseira> {
   const proprios = listarAlimentosProprios(db, usuarioId, true);
-  const r = { ...medidas, ...medidasDeMarca() };
+  const r = { ...medidas, ...medidasDaTbca(), ...medidasDeMarca() };
   for (const a of proprios) {
     r[String(idNaBase(a.id))] = { singular: a.medida, plural: plural(a.medida), gramas: a.porcaoG, passo: 0.5, referencia: `${a.nome}: rótulo informado por você` };
   }

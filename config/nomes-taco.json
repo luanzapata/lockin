@@ -2,6 +2,8 @@
   "criterio": "Decisão 86: nomes mais claros na busca para alguns itens da TACO cujo nome técnico confunde (por exemplo, 'Café, infusão 10%' é o café coado sem açúcar). Muda só o nome mostrado; os valores e o número do alimento continuam os da TACO. 'basicos' são itens do dia a dia (café coado, chás) que aparecem primeiro na busca.",
   "nomes": {
     "471": "Café coado (sem açúcar)",
+    "316": "Salmão cru, sem pele (sashimi)",
+    "278": "Atum fresco cru (sashimi)",
     "511": "Café em pó (torrado, antes de passar)",
     "455": "Leite achocolatado (pronto para beber)",
     "459": "Leite integral em pó",

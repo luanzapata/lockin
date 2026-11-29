@@ -1,0 +1,436 @@
+{
+  "fonte": "Tabela Brasileira de Composição de Alimentos (TBCA). Universidade de São Paulo (USP), Food Research Center (FoRC). Versão 7.2. São Paulo, 2023. Disponível em https://www.tbca.net.br/base-dados/composicao_alimentos.php (consultada em 29/11/2026; valores por 100 g, primeira coluna da tabela). Medidas caseiras: IBGE, Tabela de Medidas Referidas da POF 2008-2009.",
+  "criterio": "Decisão 117: da TBCA entram só alimentos que a TACO e o IBGE não têm (tilápia, peixes regionais e pratos japoneses). O código de cada item é o da TBCA, para conferir no site.",
+  "itens": [
+    {
+      "id": 980000001,
+      "codigo": "BRC0031E",
+      "nome": "Tilápia, filé cru",
+      "kcal": 93,
+      "proteinaG": 18.1,
+      "lipidiosG": 2.3,
+      "carboidratoG": 0,
+      "fibraG": 0,
+      "apelidos": [
+        "peixe"
+      ]
+    },
+    {
+      "id": 980000002,
+      "codigo": "BRC0098E",
+      "nome": "Tilápia, filé cozido (sem óleo)",
+      "kcal": 108,
+      "proteinaG": 22.2,
+      "lipidiosG": 2.07,
+      "carboidratoG": 0,
+      "fibraG": 0,
+      "medida": {
+        "singular": "filé médio",
+        "plural": "filés médios",
+        "gramas": 120,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Peixe cozido - filé médio, 120 g"
+      },
+      "apelidos": [
+        "peixe"
+      ]
+    },
+    {
+      "id": 980000003,
+      "codigo": "BRC0486E",
+      "nome": "Tilápia, filé grelhado (sem óleo)",
+      "kcal": 90,
+      "proteinaG": 18.5,
+      "lipidiosG": 1.73,
+      "carboidratoG": 0,
+      "fibraG": 0,
+      "medida": {
+        "singular": "filé médio",
+        "plural": "filés médios",
+        "gramas": 120,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Peixe cozido - filé médio, 120 g"
+      },
+      "apelidos": [
+        "peixe"
+      ]
+    },
+    {
+      "id": 980000004,
+      "codigo": "BRC0488E",
+      "nome": "Tilápia, filé grelhado com óleo",
+      "kcal": 114,
+      "proteinaG": 18,
+      "lipidiosG": 4.68,
+      "carboidratoG": 0,
+      "fibraG": 0,
+      "medida": {
+        "singular": "filé médio",
+        "plural": "filés médios",
+        "gramas": 120,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Peixe cozido - filé médio, 120 g"
+      },
+      "apelidos": [
+        "peixe"
+      ]
+    },
+    {
+      "id": 980000005,
+      "codigo": "BRC0304E",
+      "nome": "Hot roll (hot filadélfia)",
+      "kcal": 282,
+      "proteinaG": 9.06,
+      "lipidiosG": 14.5,
+      "carboidratoG": 30.4,
+      "fibraG": 3.06,
+      "medida": {
+        "singular": "peça",
+        "plural": "peças",
+        "gramas": 30,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Sushi recheado de pepino/kanikama - unidade, 30 g"
+      },
+      "apelidos": [
+        "sushi",
+        "japonesa",
+        "japones"
+      ]
+    },
+    {
+      "id": 980000006,
+      "codigo": "BRC0985A",
+      "nome": "Uramaki de salmão e pepino",
+      "kcal": 144,
+      "proteinaG": 6.72,
+      "lipidiosG": 4.67,
+      "carboidratoG": 20.2,
+      "fibraG": 2.68,
+      "medida": {
+        "singular": "peça",
+        "plural": "peças",
+        "gramas": 30,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Sushi recheado de pepino/kanikama - unidade, 30 g"
+      },
+      "apelidos": [
+        "sushi",
+        "japonesa",
+        "japones"
+      ]
+    },
+    {
+      "id": 980000007,
+      "codigo": "BRC0306E",
+      "nome": "Sushi Califórnia",
+      "kcal": 140,
+      "proteinaG": 7.57,
+      "lipidiosG": 2.77,
+      "carboidratoG": 23.8,
+      "fibraG": 5.07,
+      "medida": {
+        "singular": "peça",
+        "plural": "peças",
+        "gramas": 30,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Sushi recheado de pepino/kanikama - unidade, 30 g"
+      },
+      "apelidos": [
+        "japonesa",
+        "uramaki",
+        "kani"
+      ]
+    },
+    {
+      "id": 980000008,
+      "codigo": "BRC0305E",
+      "nome": "Hossomaki de salmão grelhado com cream cheese",
+      "kcal": 167,
+      "proteinaG": 9.06,
+      "lipidiosG": 5.43,
+      "carboidratoG": 21.8,
+      "fibraG": 2.59,
+      "medida": {
+        "singular": "peça",
+        "plural": "peças",
+        "gramas": 30,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Sushi recheado de pepino/kanikama - unidade, 30 g"
+      },
+      "apelidos": [
+        "sushi",
+        "japonesa",
+        "japones",
+        "filadelfia"
+      ]
+    },
+    {
+      "id": 980000009,
+      "codigo": "BRC1207A",
+      "nome": "Sushi de pepino, manga e salmão cru",
+      "kcal": 117,
+      "proteinaG": 6.07,
+      "lipidiosG": 1.76,
+      "carboidratoG": 20.6,
+      "fibraG": 2.87,
+      "medida": {
+        "singular": "peça",
+        "plural": "peças",
+        "gramas": 30,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Sushi recheado de pepino/kanikama - unidade, 30 g"
+      },
+      "apelidos": [
+        "japonesa"
+      ]
+    },
+    {
+      "id": 980000010,
+      "codigo": "BRC0867A",
+      "nome": "Sushi de pepino (kappamaki)",
+      "kcal": 122,
+      "proteinaG": 5.28,
+      "lipidiosG": 1.19,
+      "carboidratoG": 25,
+      "fibraG": 4.73,
+      "medida": {
+        "singular": "peça",
+        "plural": "peças",
+        "gramas": 30,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Sushi recheado de pepino/kanikama - unidade, 30 g"
+      },
+      "apelidos": [
+        "japonesa",
+        "hossomaki"
+      ]
+    },
+    {
+      "id": 980000011,
+      "codigo": "BRC1173A",
+      "nome": "Temaki (sem shoyu)",
+      "kcal": 165,
+      "proteinaG": 8.73,
+      "lipidiosG": 5.42,
+      "carboidratoG": 21.5,
+      "fibraG": 2.25,
+      "apelidos": [
+        "sushi",
+        "japonesa",
+        "japones"
+      ]
+    },
+    {
+      "id": 980000012,
+      "codigo": "BRC0711A",
+      "nome": "Arroz de sushi (shari)",
+      "kcal": 131,
+      "proteinaG": 2.34,
+      "lipidiosG": 0.4,
+      "carboidratoG": 30.2,
+      "fibraG": 1.18,
+      "apelidos": [
+        "japonesa"
+      ]
+    },
+    {
+      "id": 980000013,
+      "codigo": "BRC0876A",
+      "nome": "Guioza caseiro",
+      "kcal": 224,
+      "proteinaG": 10.7,
+      "lipidiosG": 6.7,
+      "carboidratoG": 31,
+      "fibraG": 1.29,
+      "apelidos": [
+        "japonesa",
+        "gyoza"
+      ]
+    },
+    {
+      "id": 980000014,
+      "codigo": "BRC0893A",
+      "nome": "Yakisoba",
+      "kcal": 122,
+      "proteinaG": 7.48,
+      "lipidiosG": 2.6,
+      "carboidratoG": 18.2,
+      "fibraG": 1.05,
+      "apelidos": [
+        "japonesa",
+        "chinesa"
+      ]
+    },
+    {
+      "id": 980000015,
+      "codigo": "BRC0478E",
+      "nome": "Tambaqui cru",
+      "kcal": 140,
+      "proteinaG": 19.9,
+      "lipidiosG": 6.67,
+      "carboidratoG": 0,
+      "fibraG": 0,
+      "apelidos": [
+        "peixe"
+      ]
+    },
+    {
+      "id": 980000016,
+      "codigo": "BRC0527E",
+      "nome": "Tambaqui grelhado (sem óleo)",
+      "kcal": 125,
+      "proteinaG": 26.4,
+      "lipidiosG": 2.18,
+      "carboidratoG": 0,
+      "fibraG": 0,
+      "medida": {
+        "singular": "posta média",
+        "plural": "postas médias",
+        "gramas": 120,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Peixe cozido - filé médio, 120 g (usado também para a posta)"
+      },
+      "apelidos": [
+        "peixe"
+      ]
+    },
+    {
+      "id": 980000017,
+      "codigo": "BRC0525E",
+      "nome": "Tambaqui frito",
+      "kcal": 161,
+      "proteinaG": 24.4,
+      "lipidiosG": 7.02,
+      "carboidratoG": 0,
+      "fibraG": 0,
+      "medida": {
+        "singular": "posta média",
+        "plural": "postas médias",
+        "gramas": 120,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Peixe cozido - filé médio, 120 g (usado também para a posta)"
+      },
+      "apelidos": [
+        "peixe"
+      ]
+    },
+    {
+      "id": 980000018,
+      "codigo": "BRC0474E",
+      "nome": "Pirarucu cru",
+      "kcal": 107,
+      "proteinaG": 20.6,
+      "lipidiosG": 2.74,
+      "carboidratoG": 0,
+      "fibraG": 0,
+      "apelidos": [
+        "peixe"
+      ]
+    },
+    {
+      "id": 980000019,
+      "codigo": "BRC0508E",
+      "nome": "Pirarucu assado (sem óleo)",
+      "kcal": 145,
+      "proteinaG": 27.8,
+      "lipidiosG": 3.7,
+      "carboidratoG": 0,
+      "fibraG": 0,
+      "medida": {
+        "singular": "posta média",
+        "plural": "postas médias",
+        "gramas": 120,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Peixe cozido - filé médio, 120 g (usado também para a posta)"
+      },
+      "apelidos": [
+        "peixe"
+      ]
+    },
+    {
+      "id": 980000020,
+      "codigo": "BRC0479E",
+      "nome": "Pirarucu frito",
+      "kcal": 206,
+      "proteinaG": 25.7,
+      "lipidiosG": 11.4,
+      "carboidratoG": 0,
+      "fibraG": 0,
+      "medida": {
+        "singular": "posta média",
+        "plural": "postas médias",
+        "gramas": 120,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Peixe cozido - filé médio, 120 g (usado também para a posta)"
+      },
+      "apelidos": [
+        "peixe"
+      ]
+    },
+    {
+      "id": 980000021,
+      "codigo": "BRC0511E",
+      "nome": "Pirarucu à milanesa",
+      "kcal": 255,
+      "proteinaG": 23.9,
+      "lipidiosG": 11.4,
+      "carboidratoG": 14.7,
+      "fibraG": 0.71,
+      "medida": {
+        "singular": "posta média",
+        "plural": "postas médias",
+        "gramas": 120,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Peixe cozido - filé médio, 120 g (usado também para a posta)"
+      },
+      "apelidos": [
+        "peixe",
+        "empanado"
+      ]
+    },
+    {
+      "id": 980000022,
+      "codigo": "BRC0465E",
+      "nome": "Linguado assado ou grelhado",
+      "kcal": 109,
+      "proteinaG": 23.4,
+      "lipidiosG": 1.68,
+      "carboidratoG": 0.1,
+      "fibraG": 0,
+      "medida": {
+        "singular": "filé médio",
+        "plural": "filés médios",
+        "gramas": 120,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Peixe cozido - filé médio, 120 g"
+      },
+      "apelidos": [
+        "peixe"
+      ]
+    },
+    {
+      "id": 980000023,
+      "codigo": "BRC0036E",
+      "nome": "Abadejo (badejo), filé grelhado",
+      "kcal": 121,
+      "proteinaG": 27.3,
+      "lipidiosG": 1.3,
+      "carboidratoG": 0.04,
+      "fibraG": 0,
+      "medida": {
+        "singular": "filé médio",
+        "plural": "filés médios",
+        "gramas": 120,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Peixe cozido - filé médio, 120 g"
+      },
+      "apelidos": [
+        "peixe"
+      ]
+    },
+    {
+      "id": 980000024,
+      "codigo": "BRC0125E",
+      "nome": "Abadejo (badejo) à milanesa, frito",
+      "kcal": 237,
+      "proteinaG": 17.9,
+      "lipidiosG": 11.6,
+      "carboidratoG": 15.6,
+      "fibraG": 0.96,
+      "medida": {
+        "singular": "filé médio",
+        "plural": "filés médios",
+        "gramas": 120,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Peixe cozido - filé médio, 120 g"
+      },
+      "apelidos": [
+        "peixe",
+        "empanado"
+      ]
+    }
+  ]
+}

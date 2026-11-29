@@ -13,6 +13,7 @@ import SELECAO_JSON from "../config/pof-selecao.json";
 import { misturaPor100g } from "../engine/alimentos";
 import type { AlimentoTaco, BaseTaco } from "./taco";
 import { alimentosDeMarca } from "./marcas";
+import { alimentosDaTbca } from "./tbca";
 
 export interface SelecaoPof {
   fonte: string;
@@ -107,7 +108,8 @@ export function carregarBasePof(caminho: string = CAMINHO_POF): BaseTaco | null 
 export function juntarBases(taco: BaseTaco | null, pof: BaseTaco | null): BaseTaco | null {
   if (!taco && !pof) return null;
   // Decisão 110: os produtos de marca (config/marcas.json) entram sempre que há uma tabela instalada.
-  const comMarcas = (b: BaseTaco): BaseTaco => ({ ...b, alimentos: [...b.alimentos, ...alimentosDeMarca()] });
+  // Decisão 117: e os itens da TBCA (config/tbca.json): tilápia, peixes regionais e pratos japoneses.
+  const comMarcas = (b: BaseTaco): BaseTaco => ({ ...b, alimentos: [...b.alimentos, ...alimentosDaTbca(), ...alimentosDeMarca()] });
   if (!pof) return comMarcas(taco!);
   if (!taco) return comMarcas(pof);
   return comMarcas({

@@ -154,6 +154,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `config/catalogo.json` | Rotina (§3.3) e atividades (Apêndice A), Compendium 2024 |
 | `config/pof-selecao.json` | Itens do IBGE que entram (só o que falta na TACO) e nomes mais claros (decisão 84) |
 | `config/nomes-taco.json` | Nomes mais claros na busca para itens da TACO e os básicos que aparecem primeiro (decisão 86) |
+| `config/tbca.json` | Tilápia, peixes regionais e comida japonesa da TBCA (USP), com o código de cada item (decisão 117) |
 | `config/marcas.json` | Produtos de marca com o rótulo e a página consultada (decisão 110) |
 | `config/cardapio.json` | Cardápio base do montador de dieta: refeições com alimentos da TACO e restrições (decisão 45) |
 | `servicos/fotos.ts` | Fotos de referência do objetivo, só no computador (`dados/fotos/`) |
