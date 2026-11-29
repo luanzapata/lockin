@@ -348,7 +348,7 @@ const ETAPAS = {
       if (modo === "propria") {
         return quantosTreinos(cartao, (ficha) => editorFicha(cartao, atual, ficha, {
           titulo: "Digite a sua ficha",
-          intro: "Escreva os exercícios como estão na sua ficha, com séries, repetições e descanso, e marque os dias de cada treino.",
+          intro: 'Em cada treino, use "+ Escolher da lista" para pôr os exercícios da sua ficha e ajuste séries, repetições e descanso. Marque os dias de cada treino. Se um exercício não estiver na lista, escolha "Outro (digitar)" no fim dela.',
           aoSalvar: depoisDeSalvar, voltar: () => ir("propria"),
         }), () => recarregar("inicio-forcado"));
       }
@@ -1284,8 +1284,8 @@ function fichaSalvaParaEditar(estado) {
 }
 
 /**
- * "Sim, já tenho uma ficha": quantos treinos diferentes ela tem (A, AB, ABC…). O editor abre em branco, com uma linha
- * por treino para a pessoa digitar os exercícios dela; nada é sugerido pelo app.
+ * "Sim, já tenho uma ficha": quantos treinos diferentes ela tem (A, AB, ABC…). O editor abre em branco: a pessoa escolhe
+ * os exercícios da lista de cada grupo (ou "Outro (digitar)" no fim da lista); nada é sugerido pelo app.
  */
 function quantosTreinos(cartao, aoEscolher, voltar) {
   const LETRAS = "ABCDE";
@@ -1304,14 +1304,11 @@ function quantosTreinos(cartao, aoEscolher, voltar) {
   cartao.querySelectorAll("[data-n]").forEach((b) =>
     b.addEventListener("click", () =>
       aoEscolher(LETRAS.slice(0, Number(b.dataset.n)).split("").map((letra) => ({
-        letra, nome: `Treino ${letra}`, diasDaSemana: [], minutos: 60, exercicios: [exercicioEmBranco()],
+        letra, nome: `Treino ${letra}`, diasDaSemana: [], minutos: 60, exercicios: [],
       }))),
     ),
   );
 }
-
-/** Linha vazia para a pessoa digitar um exercício da ficha dela. */
-const exercicioEmBranco = (base = {}) => ({ grupo: "outro", nome: "", series: base.series ?? 3, repeticoes: base.repeticoes ?? "10", descanso: base.descanso ?? "" });
 
 /**
  * Editor da ficha (decisão 75): cada treino com nome, dias e duração; cada exercício com troca (lista do grupo ou um
@@ -1362,9 +1359,8 @@ function editorFicha(cartao, estado, ficha, { titulo = "Sua ficha de treino", in
             </tbody>
           </table>
           <div class="acoes esquerda">
-            <button type="button" class="botao secundario pequeno" data-digitar="${ti}">+ Exercício</button>
             <select data-novo-grupo="${ti}" aria-label="Escolher um exercício da lista">
-              <option value="">+ Escolher da lista…</option>
+              <option value="">+ Escolher da lista (grupo muscular)…</option>
               ${grupos.map((g) => html`<option value="${g.codigo}">${g.nome}</option>`)}
               <option value="__outro">Outro (digitar)</option>
             </select>
@@ -1431,17 +1427,9 @@ function editorFicha(cartao, estado, ficha, { titulo = "Sua ficha de treino", in
         desenharNoLugar();
       }),
     );
-    cartao.querySelectorAll("[data-digitar]").forEach((b) =>
-      b.addEventListener("click", () => {
-        const t = ficha[b.dataset.digitar];
-        t.exercicios.push(exercicioEmBranco(t.exercicios.at(-1)));
-        desenharNoLugar();
-        cartao.querySelectorAll(`input[data-t="${b.dataset.digitar}"][data-c="nome"]`).forEach((i, k, todos) => k === todos.length - 1 && i.focus());
-      }),
-    );
     cartao.querySelector("#novoTreino").addEventListener("click", () => {
       const letra = LETRAS[ficha.length] ?? String(ficha.length + 1);
-      ficha.push({ letra, nome: `Treino ${letra}`, diasDaSemana: [], minutos: 60, exercicios: [exercicioEmBranco()] });
+      ficha.push({ letra, nome: `Treino ${letra}`, diasDaSemana: [], minutos: 60, exercicios: [] });
       desenharNoLugar();
     });
     const salvar = cartao.querySelector("#salvarFicha");
