@@ -20,7 +20,7 @@ import { imc } from "../engine/basal";
 import { macrosDaPorcao } from "../engine/alimentos";
 import { faixaPesoSaudavel, type Objetivo, progressoDaMeta, proteinaDiaria, sugerirObjetivo } from "../engine/objetivo";
 import {
-  alvoDoNivel, gorduraComOPeso, gorduraPelaCintura, NIVEIS_GORDURA, type NivelGordura, niveisDeDefinicao, pesoParaGordura,
+  alvoDoNivel, gorduraComOPeso, gorduraPelaCintura, gorduraPeloImc, NIVEIS_GORDURA, ritmoDeGordura, type NivelGordura, niveisDeDefinicao, pesoParaGordura,
   progressoDaGordura,
 } from "../engine/gordura";
 import { sugerirDatas } from "../engine/sugestao";
@@ -30,7 +30,7 @@ import {
 } from "../db/alimentacao";
 import { type Banco, agoraIso, transacao } from "../db/conexao";
 import {
-  comObjetivo, type DefinicaoMeta, historicoDeMetas, listarCinturas, type Meta, obterMetaAtiva, registrarCintura,
+  comObjetivo, type DefinicaoMeta, type GorduraDaMeta, historicoDeMetas, listarCinturas, type Meta, obterMetaAtiva, registrarCintura,
 } from "../db/metas";
 import { listarPesos, registrarPeso } from "../db/pesos";
 import {
@@ -42,7 +42,7 @@ import {
 } from "../db/usuarios";
 import { adicionarTreino, definirMeta, previaDaMeta, type PreviaMeta, salvarRotina, salvarTiposDaSemana } from "./cadastro";
 import { type AlimentoTaco, porcaoTaco } from "./taco";
-import { exigirCorpo, exigirTriagemLiberada, gastoDaSemana, tendenciaAte, planoDaSemana } from "./semana";
+import { exigirCorpo, exigirTriagemLiberada, fazMusculacao, gastoDaSemana, tendenciaAte, planoDaSemana } from "./semana";
 
 // ---------- Datas e validação de entrada ----------
 
@@ -208,15 +208,21 @@ function cinturaDaEntrada(v: unknown): number | null {
 
 /**
  * Gordura de hoje (decisão 92): a medida do cadastro, se o método for confiável; senão, a estimativa pela cintura
- * (a enviada agora ou a última registrada). Sem nenhuma das duas, devolve null.
+ * (a enviada agora ou a última registrada). Decisão 113: sem cintura, a estimativa pelo IMC e pela idade (a cintura
+ * é opcional e só melhora a conta).
  */
-function gorduraDeHoje(db: Banco, usuarioId: number, cinturaCm: number | null, P: Parametros) {
+function gorduraDeHoje(db: Banco, usuarioId: number, cinturaCm: number | null, hoje: Data, P: Parametros) {
   const corpo = exigirCorpo(obterPerfil(db, usuarioId));
   if (corpo.gordura && P.metodosGorduraConfiaveis.includes(corpo.gordura.metodo)) {
     return { pct: corpo.gordura.percentual, metodo: "medida" as const, cinturaCm: null };
   }
   const cm = cinturaCm ?? listarCinturas(db, usuarioId).at(-1)?.cm ?? null;
-  if (cm === null) return null;
+  if (cm === null) {
+    const pesoKg = pesoDeReferencia(db, usuarioId, hoje, P);
+    const pct = gorduraPeloImc({ sexo: corpo.sexo, pesoKg, alturaCm: corpo.alturaCm, idade: idadeEmAnos(corpo.nascimento, hoje) }, P);
+    if (!(pct > 0 && pct < 100)) return null;
+    return { pct, metodo: "imc" as const, cinturaCm: null };
+  }
   const pct = gorduraPelaCintura({ sexo: corpo.sexo, alturaCm: corpo.alturaCm, cinturaCm: cm }, P);
   if (!(pct > 0 && pct < 100)) invalido("Confira a medida da cintura: com ela a estimativa de gordura fica fora do possível.", { campo: "cintura" });
   return { pct, metodo: "cintura" as const, cinturaCm: cm };
@@ -234,7 +240,7 @@ function lerDefinicaoMeta(db: Banco, usuarioId: number, d: unknown, hoje: Data, 
     // Decisão 92: nível de definição → meta de % de gordura, peso de chegada e data.
     if (!NIVEIS_GORDURA.includes(e.nivel as NivelGordura)) invalido("Escolha o nível de definição.", { campo: "nivel" });
     const nivel = e.nivel as NivelGordura;
-    const g = gorduraDeHoje(db, usuarioId, cinturaDaEntrada(e.cinturaCm), P);
+    const g = gorduraDeHoje(db, usuarioId, cinturaDaEntrada(e.cinturaCm), hoje, P);
     if (!g) invalido("Informe a medida da cintura para o app estimar a sua gordura de hoje.", { campo: "cintura" });
     const corpo = exigirCorpo(obterPerfil(db, usuarioId));
     const alvoPct = alvoDoNivel(nivel, corpo.sexo, P);
@@ -278,7 +284,7 @@ export function niveisDeDefinicaoDoCadastro(
   exigirEtapaLiberada(db, usuarioId, "meta");
   const corpo = exigirCorpo(obterPerfil(db, usuarioId));
   const pesoKg = pesoDeReferencia(db, usuarioId, hoje, P);
-  const g = gorduraDeHoje(db, usuarioId, cinturaDaEntrada(e.cinturaCm), P);
+  const g = gorduraDeHoje(db, usuarioId, cinturaDaEntrada(e.cinturaCm), hoje, P);
   const ultimaCintura = listarCinturas(db, usuarioId).at(-1) ?? null;
   if (!g) return { gorduraPct: null, metodo: null, pesoKg, ultimaCintura, niveis: [] };
   let G: number | null = null;
@@ -291,10 +297,12 @@ export function niveisDeDefinicaoDoCadastro(
   return {
     gorduraPct, metodo: g.metodo, pesoKg, ultimaCintura,
     niveis: niveisDeDefinicao({ sexo: corpo.sexo, pesoKg, gorduraAtualPct: gorduraPct }, P).map((n) => {
-      if (!n.disponivel) return { ...n, dataSugerida: null };
+      if (!n.disponivel) return { ...n, dataSugerida: null, ritmo: null };
       const pesoAlvoKg = umaCasa(n.pesoAlvoKg!);
       const datas = sugerirDatas({ pesoTendencia: pesoKg, pesoAlvo: pesoAlvoKg, hoje, G, sexo: corpo.sexo }, P);
-      return { ...n, pesoAlvoKg, dataSugerida: datas.primeiraVerde ?? datas.primeiraSegura };
+      const dataSugerida = datas.primeiraVerde ?? datas.primeiraSegura;
+      // Decisão 113: quanto de gordura sai por semana e por mês até a data sugerida.
+      return { ...n, pesoAlvoKg, dataSugerida, ritmo: dataSugerida ? ritmoDeGordura({ inicialPct: gorduraPct, alvoPct: n.alvoPct, hoje, dataAlvo: dataSugerida }) : null };
     }),
   };
 }
@@ -307,10 +315,10 @@ export interface DestinoObjetivo {
   imcAtual: number;
   imcAlvo: number;
   faixaSaudavel: { minKg: number; maxKg: number };
-  proteina: { gramas: number; gPorKg: number; pesoBaseKg: number };
+  proteina: { gramas: number; gPorKg: number; pesoBaseKg: number; musculacao: boolean };
   cinturaCm: number | null;
   /** Decisão 92: % de gordura do começo e a meta do nível escolhido (só em definir o corpo com nível). */
-  gordura: { inicialPct: number; alvoPct: number; nivel: NivelGordura; metodo: "medida" | "cintura" } | null;
+  gordura: (GorduraDaMeta & { ritmo: ReturnType<typeof ritmoDeGordura> }) | null;
 }
 
 export type PreviaObjetivo = PreviaMeta & { destino: DestinoObjetivo };
@@ -326,9 +334,11 @@ function destinoDaMeta(db: Banco, usuarioId: number, def: DefinicaoMeta, hoje: D
     imcAtual: imc(pesoAtualKg, corpo.alturaCm),
     imcAlvo: imc(def.pesoAlvoKg, corpo.alturaCm),
     faixaSaudavel: faixaPesoSaudavel(corpo.alturaCm, P),
-    proteina: proteinaDiaria({ objetivo: def.objetivo, pesoAtualKg, pesoAlvoKg: def.pesoAlvoKg }, P),
+    proteina: proteinaDiaria({ objetivo: def.objetivo, pesoAtualKg, pesoAlvoKg: def.pesoAlvoKg, musculacao: fazMusculacao(db, usuarioId) }, P),
     cinturaCm: cinturas.at(-1)?.cm ?? null,
-    gordura: "gordura" in def ? def.gordura : null,
+    gordura: "gordura" in def
+      ? { ...def.gordura, ritmo: ritmoDeGordura({ inicialPct: def.gordura.inicialPct, alvoPct: def.gordura.alvoPct, hoje, dataAlvo: def.dataAlvo }) }
+      : null,
   };
 }
 

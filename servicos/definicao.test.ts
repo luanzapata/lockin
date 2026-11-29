@@ -23,10 +23,20 @@ const pronto = () => {
 };
 
 describe("definir o corpo com nível de definição (decisão 92)", () => {
-  it("sem cintura nem medida, pede a cintura", () => {
+  it("sem cintura nem medida, estima pelo IMC e pela idade (decisão 113) e salva a meta", () => {
     const { db, u } = pronto();
-    expect(niveisDeDefinicaoDoCadastro(db, u, {}, INICIO).gorduraPct).toBeNull();
-    expect(codigo(() => mudarMeta(db, u, { objetivo: "recomposicao", nivel: "em_forma", dataAlvo: "2027-12-01" }, INICIO))).toBe("ENTRADA_INVALIDA");
+    // 90 kg em 1,78 m (IMC 28,4), 31 anos, homem: 1,2 × 28,4 + 0,23 × 31 − 10,8 − 5,4 ≈ 25,0%
+    const r = niveisDeDefinicaoDoCadastro(db, u, {}, INICIO);
+    expect(r.metodo).toBe("imc");
+    expect(r.gorduraPct).toBeCloseTo(25, 0);
+    const n = r.niveis.find((x) => x.nivel === "em_forma")!;
+    expect(n.ritmo!.pctPorSemana).toBeGreaterThan(0);
+    expect(n.ritmo!.pctPorMes).toBeCloseTo((n.ritmo!.pctPorSemana / 7) * (365.25 / 12), 6);
+    const salvo = mudarMeta(db, u, { objetivo: "recomposicao", nivel: "em_forma", dataAlvo: "2027-12-01" }, INICIO);
+    expect(obterMetaAtiva(db, u)).toMatchObject({ gordura: { metodo: "imc", nivel: "em_forma" } });
+    // ritmo médio até a data escolhida: os pontos de % divididos pelas semanas
+    const g = salvo.destino.gordura!;
+    expect(g.ritmo!.pctPorSemana).toBeCloseTo(((g.inicialPct - g.alvoPct) / g.ritmo!.dias) * 7, 6);
   });
 
   it("mostra a gordura pela cintura e os níveis com a data sugerida", () => {

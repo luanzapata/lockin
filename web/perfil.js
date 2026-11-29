@@ -1,7 +1,7 @@
 // Perfil (decisões 68 e 69): os dados da pessoa, a meta atual e a opção de mudar a meta.
 // A tela só mostra e envia: o servidor (motor) avalia a meta nova com o semáforo completo.
 import {
-  blocoDefinicao, camposGanho, destinoHtml, marcarEscolhas, mensagemMeta, NIVEIS, OBJETIVOS, objetivoDe, previaHtml, reduzirFoto, ritmoHtml,
+  blocoDefinicao, camposGanho, destinoHtml, marcarEscolhas, mensagemMeta, NIVEIS, OBJETIVOS, objetivoDe, previaHtml, reduzirFoto,
 } from "./cadastro.js";
 import { aoParar, api, dataBr, html, mostrarErro, nf, numero, SEMAFORO, SEMAFORO_GANHO } from "./ui.js";
 import { icone } from "./pixel.js";
@@ -296,6 +296,7 @@ function editorMeta(caixa, p, recarregar) {
             </label>
           </div>` : objetivo === "ganhar" ? camposGanho(p, metaGanhar) : html`<div id="definicao" class="definicao"></div>`}
         <div id="previaMeta" class="previa"></div>
+        <div id="cinturaDef"></div>
         <p class="aviso erro" role="alert" hidden></p>
         <div class="acoes esquerda">
           <button class="botao" type="submit">Salvar a nova meta</button>
@@ -337,19 +338,21 @@ function editorMeta(caixa, p, recarregar) {
       try {
         const r = await api("cadastro/meta/previa", { body: def });
         // Com rotina e treinos conhecidos, o semáforo já é o completo.
-        previa.innerHTML = html`${objetivo === "emagrecer" || objetivo === "ganhar" || r.destino.gordura ? previaHtml(r, p.hoje) : ritmoHtml(r)}${destinoHtml(r)}`;
+        previa.innerHTML = html`${objetivo === "emagrecer" || objetivo === "ganhar" || r.destino.gordura ? previaHtml(r, p.hoje) : ""}${destinoHtml(r)}`;
         previa.querySelectorAll("[data-usar]").forEach((b) => b.addEventListener("click", () => usarData(b.dataset.usar)));
       } catch (e) {
         previa.innerHTML = html`<div class="aviso erro">${mensagemMeta(e)}</div>`;
       }
     });
     caixa.querySelectorAll("[data-objetivo]").forEach((b) => b.addEventListener("click", () => ((objetivo = b.dataset.objetivo), desenhar())));
-    const doBloco = (ev) => ev.target.closest?.("#definicao");
+    const doBloco = (ev) => ev.target.closest?.("#definicao, .bloco-cintura");
     f.addEventListener("input", (ev) => !doBloco(ev) && atualizar());
     f.addEventListener("change", (ev) => !doBloco(ev) && (campos(), atualizar()));
     if (objetivo === "ganhar") marcarEscolhas(f);
     definicao = objetivo === "emagrecer" || objetivo === "ganhar" ? null
-      : blocoDefinicao(caixa.querySelector("#definicao"), { hoje: p.hoje, atual: p.meta.objetivo === "recomposicao" ? p.meta : null, aoMudar: atualizar });
+      : blocoDefinicao(caixa.querySelector("#definicao"), {
+        hoje: p.hoje, atual: p.meta.objetivo === "recomposicao" ? p.meta : null, aoMudar: atualizar, caixaCintura: caixa.querySelector("#cinturaDef"),
+      });
     caixa.querySelector("#cancelarMeta").addEventListener("click", () => (caixa.innerHTML = ""));
     f.addEventListener("submit", async (ev) => {
       ev.preventDefault();

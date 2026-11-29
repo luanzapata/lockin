@@ -94,9 +94,9 @@ describe("proteína do dia (decisão 57)", () => {
     ], TACO);
   });
 
-  it("meta pelo objetivo (2,0 g/kg do peso-alvo para emagrecer) e nada comido ainda", () => {
+  it("meta pelo objetivo (2,2 g/kg do peso-alvo para emagrecer com musculação, decisão 112) e nada comido ainda", () => {
     const p = proteinaDoDia(db, u, INICIO, INICIO, TACO);
-    expect(p.metaG).toBeCloseTo(2.0 * 80, 6);
+    expect(p.metaG).toBeCloseTo(2.2 * 80, 6);
     expect(p.consumidaG).toBe(0);
     expect(p.refeicoes[0]!.opcoes.map((o) => o.proteinaG)).toEqual([13.3 * 0.9, 4.1 * 4]);
   });
@@ -107,7 +107,7 @@ describe("proteína do dia (decisão 57)", () => {
     expect(marcarComida(db, u, INICIO, cafe!.id, 1, INICIO, TACO).consumidaG).toBeCloseTo(11.97, 6);
     const r = marcarComida(db, u, INICIO, almoco!.id, 1, INICIO, TACO);
     expect(r.consumidaG).toBeCloseTo(11.97 + 48, 6);
-    expect(r.faltaG).toBeCloseTo(160 - 59.97, 6);
+    expect(r.faltaG).toBeCloseTo(176 - 59.97, 6);
     expect(marcarComida(db, u, INICIO, cafe!.id, null, INICIO, TACO).consumidaG).toBeCloseTo(48, 6);
   });
 
@@ -135,7 +135,7 @@ describe("proteína do dia (decisão 57)", () => {
   });
 
   it("o painel traz a proteína de hoje; opção ou refeição inválida e dia futuro são recusados", () => {
-    expect(painel(db, u, INICIO, undefined, undefined, TACO).proteina.metaG).toBeCloseTo(160, 6);
+    expect(painel(db, u, INICIO, undefined, undefined, TACO).proteina.metaG).toBeCloseTo(176, 6);
     const [cafe] = proteinaDoDia(db, u, INICIO, INICIO, TACO).refeicoes;
     expect(codigo(() => marcarComida(db, u, INICIO, cafe!.id, 9, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
     expect(codigo(() => marcarComida(db, u, INICIO, 9999, 1, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
@@ -159,17 +159,17 @@ describe("proteína no dia e nos resumos (decisão 98)", () => {
   });
 
   it("o dia traz a meta de proteína e o que foi marcado como comido", () => {
-    expect(detalhesDoDia(db, u, INICIO, INICIO, undefined, undefined, TACO).proteina).toMatchObject({ metaG: 160, consumidaG: 0 });
+    expect(detalhesDoDia(db, u, INICIO, INICIO, undefined, undefined, TACO).proteina).toMatchObject({ metaG: 176, consumidaG: 0 });
     const [cafe] = proteinaDoDia(db, u, INICIO, INICIO, TACO).refeicoes;
     marcarComida(db, u, INICIO, cafe!.id, 2, INICIO, TACO);
     expect(detalhesDoDia(db, u, INICIO, INICIO, undefined, undefined, TACO).proteina.consumidaG).toBeCloseTo(16.4, 6);
   });
 
   it("resumo diário traz meta e comido; sem nada marcado, 'registrado' é falso", () => {
-    expect(resumoDiario(db, u, INICIO, INICIO, undefined, undefined, TACO).proteina).toEqual({ metaG: 160, consumidaG: 0, registrado: false });
+    expect(resumoDiario(db, u, INICIO, INICIO, undefined, undefined, TACO).proteina).toEqual({ metaG: 176, consumidaG: 0, registrado: false });
     const [cafe] = proteinaDoDia(db, u, INICIO, INICIO, TACO).refeicoes;
     marcarComida(db, u, INICIO, cafe!.id, 2, INICIO, TACO);
-    expect(resumoDiario(db, u, INICIO, INICIO, undefined, undefined, TACO).proteina).toMatchObject({ metaG: 160, registrado: true });
+    expect(resumoDiario(db, u, INICIO, INICIO, undefined, undefined, TACO).proteina).toMatchObject({ metaG: 176, registrado: true });
   });
 
   it("resumo semanal soma só os dias já chegados com refeição marcada", () => {
@@ -181,14 +181,14 @@ describe("proteína no dia e nos resumos (decisão 98)", () => {
     let s = resumoSemanal(db, u, INICIO, TER, undefined, undefined, TACO);
     expect(s.proteina.dias.map((d) => d.data)).toEqual([INICIO]);
     expect(s.proteina.consumidaG).toBeCloseTo(16.4, 6);
-    expect(s.proteina.metaG).toBeCloseTo(160, 6);
+    expect(s.proteina.metaG).toBeCloseTo(176, 6);
     // Terça com o almoço marcado entra na conta; a meta da semana soma os dois dias.
     const [, almoco] = proteinaDoDia(db, u, TER, TER, TACO).refeicoes;
     marcarComida(db, u, TER, almoco!.id, 1, TER, TACO);
     s = resumoSemanal(db, u, INICIO, QUA, undefined, undefined, TACO);
     expect(s.proteina.dias.map((d) => d.data)).toEqual([INICIO, TER]);
     expect(s.proteina.consumidaG).toBeCloseTo(16.4 + 48, 6);
-    expect(s.proteina.metaG).toBeCloseTo(320, 6);
+    expect(s.proteina.metaG).toBeCloseTo(352, 6);
   });
 });
 

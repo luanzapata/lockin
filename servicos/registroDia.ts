@@ -29,7 +29,7 @@ import { obterPerfil } from "../db/usuarios";
 import { algoMudou, alteracaoDetalhada, deveriaPedirConfirmacao, fecharDia, type ResultadoFechamento, seguiOPlano } from "./diaADia";
 import { aguaDoDia } from "./agua";
 import { hojeNoFuso } from "./fluxoCadastro";
-import { planoDaSemana, tendenciaAte } from "./semana";
+import { fazMusculacao, planoDaSemana, tendenciaAte } from "./semana";
 import { reescalarOpcao } from "../engine/cardapio";
 import { type AlimentoTaco, porcaoTaco } from "./taco";
 
@@ -288,7 +288,7 @@ export function proteinaDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
   if (!meta) throw new ErroMotor("CADASTRO_INCOMPLETO", "Conclua o cadastro primeiro.", { item: "meta" });
   const tendencia = tendenciaAte(listarPesos(db, usuarioId, hoje), hoje, P);
   const alvo = proteinaDiaria(
-    { objetivo: meta.objetivo, pesoAtualKg: tendencia?.kg ?? meta.pesoAlvoKg, pesoAlvoKg: meta.pesoAlvoKg },
+    { objetivo: meta.objetivo, pesoAtualKg: tendencia?.kg ?? meta.pesoAlvoKg, pesoAlvoKg: meta.pesoAlvoKg, musculacao: fazMusculacao(db, usuarioId) },
     P,
   );
   const porId = new Map((taco ?? []).map((a) => [a.id, a]));

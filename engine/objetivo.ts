@@ -24,14 +24,17 @@ export function faixaPesoSaudavel(alturaCm: number, P: Parametros): { minKg: num
  * para não superestimar a necessidade de quem tem bastante gordura a perder.
  */
 export function proteinaDiaria(
-  e: { objetivo: Objetivo; pesoAtualKg: number; pesoAlvoKg: number },
+  e: { objetivo: Objetivo; pesoAtualKg: number; pesoAlvoKg: number; musculacao?: boolean },
   P: Parametros,
-): { gramas: number; gPorKg: number; pesoBaseKg: number } {
+): { gramas: number; gPorKg: number; pesoBaseKg: number; musculacao: boolean } {
   exigirPositivo(e.pesoAtualKg, "peso atual");
   exigirPositivo(e.pesoAlvoKg, "peso-alvo");
-  const gPorKg = e.objetivo === "emagrecer" ? P.proteinaEmagrecerGPorKg : e.objetivo === "ganhar" ? P.proteinaGanharGPorKg : P.proteinaRecomposicaoGPorKg;
+  const doObjetivo = e.objetivo === "emagrecer" ? P.proteinaEmagrecerGPorKg : e.objetivo === "ganhar" ? P.proteinaGanharGPorKg : P.proteinaRecomposicaoGPorKg;
+  // Decisão 112: com musculação na semana, o topo da faixa (2,2 g/kg), que nunca fica abaixo do valor do objetivo.
+  const musculacao = e.musculacao === true;
+  const gPorKg = musculacao ? Math.max(doObjetivo, P.proteinaComMusculacaoGPorKg) : doObjetivo;
   const pesoBaseKg = e.objetivo === "emagrecer" ? Math.min(e.pesoAtualKg, e.pesoAlvoKg) : e.pesoAtualKg;
-  return { gramas: gPorKg * pesoBaseKg, gPorKg, pesoBaseKg };
+  return { gramas: gPorKg * pesoBaseKg, gPorKg, pesoBaseKg, musculacao };
 }
 
 /**

@@ -346,7 +346,11 @@ const ETAPAS = {
         }), () => recarregar("inicio"));
       }
       if (modo === "propria") {
-        return escolherDivisao(cartao, atual, (ficha) => editorFicha(cartao, atual, ficha, { titulo: "Monte a sua ficha", aoSalvar: depoisDeSalvar, voltar: () => ir("propria") }), () => recarregar("inicio-forcado"));
+        return quantosTreinos(cartao, (ficha) => editorFicha(cartao, atual, ficha, {
+          titulo: "Digite a sua ficha",
+          intro: "Escreva os exercícios como estão na sua ficha, com séries, repetições e descanso, e marque os dias de cada treino.",
+          aoSalvar: depoisDeSalvar, voltar: () => ir("propria"),
+        }), () => recarregar("inicio-forcado"));
       }
       if (modo === "editar") return editorFicha(cartao, atual, fichaSalvaParaEditar(atual), { titulo: "Editar a ficha", aoSalvar: depoisDeSalvar, voltar: () => ir("salva") });
       if (modo === "salva") return Object.keys(atual.fichas).length ? fichaSalva(cartao, atual, avancar, ir) : treinosManual(cartao, atual, avancar, () => recarregar("inicio-forcado"));
@@ -1149,8 +1153,8 @@ function escolherComoTreinar(cartao, avancar, ir, estado = {}) {
     <p class="suave">Você já tem uma ficha de treino?</p>
     <div class="escolhas">
       <button type="button" class="escolha" data-ir="propria">
-        <strong>Sim, quero montar a minha</strong>
-        <span>Escolha a divisão (AB, ABC…) e deixe igual à sua ficha: exercícios, séries, repetições e dias.</span>
+        <strong>Sim, já tenho</strong>
+        <span>Você digita a sua ficha: os treinos (A, B, C…), os exercícios, as séries, as repetições e os dias.</span>
       </button>
       <button type="button" class="escolha" data-ir="perguntas">
         <strong>Não, monte para mim</strong>
@@ -1279,35 +1283,41 @@ function fichaSalvaParaEditar(estado) {
     });
 }
 
-/** Montar a própria ficha: escolhe a divisão e parte do modelo dela (decisão 75). */
-function escolherDivisao(cartao, estado, aoEscolher, voltar) {
-  const m = estado.montadorTreino;
+/**
+ * "Sim, já tenho uma ficha": quantos treinos diferentes ela tem (A, AB, ABC…). O editor abre em branco, com uma linha
+ * por treino para a pessoa digitar os exercícios dela; nada é sugerido pelo app.
+ */
+function quantosTreinos(cartao, aoEscolher, voltar) {
+  const LETRAS = "ABCDE";
   cartao.innerHTML = html`
     <button type="button" class="link" id="voltar">← Voltar</button>
-    <h1>Monte a sua ficha</h1>
-    <p class="suave">Escolha como o seu treino é dividido. O app traz um modelo com exercícios, e você troca tudo:
-      exercícios, séries, repetições, dias e duração, até ficar igual à sua ficha.</p>
+    <h1>Sua ficha de treino</h1>
+    <p class="suave">Quantos treinos diferentes a sua ficha tem?</p>
     <div class="escolhas">
-      ${m.divisoes.map((d) => html`<button type="button" class="escolha" data-divisao="${d.codigo}"><strong>${d.nome}</strong><span>${d.descricao}</span></button>`)}
-    </div>
-    ${erroBox}`;
+      ${[1, 2, 3, 4, 5].map((n) => html`<button type="button" class="escolha" data-n="${n}">
+        <strong>${n === 1 ? "Um treino só (A)" : `${n} treinos (${LETRAS.slice(0, n)})`}</strong>
+        <span>${n === 1 ? "O mesmo treino em todos os dias." : `Treinos de ${LETRAS.slice(0, n).split("").join(", ")}, revezando nos dias.`}</span>
+      </button>`)}
+    </div>`;
   window.scrollTo(0, 0);
   cartao.querySelector("#voltar").addEventListener("click", voltar);
-  cartao.querySelectorAll("[data-divisao]").forEach((b) =>
+  cartao.querySelectorAll("[data-n]").forEach((b) =>
     b.addEventListener("click", () =>
-      enviando(cartao, b, async () => {
-        const modelo = await api("cadastro/treino/modelo", { body: { divisao: b.dataset.divisao, nivel: "intermediario" } });
-        aoEscolher(modelo.map((t) => ({ letra: t.letra, nome: t.nome, diasDaSemana: [], minutos: 60, exercicios: t.exercicios.map(({ grupo, nome, series, repeticoes, descanso }) => ({ grupo, nome, series, repeticoes, descanso })) })));
-      }),
+      aoEscolher(LETRAS.slice(0, Number(b.dataset.n)).split("").map((letra) => ({
+        letra, nome: `Treino ${letra}`, diasDaSemana: [], minutos: 60, exercicios: [exercicioEmBranco()],
+      }))),
     ),
   );
 }
+
+/** Linha vazia para a pessoa digitar um exercício da ficha dela. */
+const exercicioEmBranco = (base = {}) => ({ grupo: "outro", nome: "", series: base.series ?? 3, repeticoes: base.repeticoes ?? "10", descanso: base.descanso ?? "" });
 
 /**
  * Editor da ficha (decisão 75): cada treino com nome, dias e duração; cada exercício com troca (lista do grupo ou um
  * nome seu), séries, repetições e descanso; adicionar e tirar exercícios e treinos. Salva exatamente como ficou.
  */
-function editorFicha(cartao, estado, ficha, { titulo = "Sua ficha de treino", avisos = [], aoSalvar, voltar }) {
+function editorFicha(cartao, estado, ficha, { titulo = "Sua ficha de treino", intro = null, avisos = [], aoSalvar, voltar }) {
   const grupos = estado.montadorTreino.grupos;
   const nomeGrupo = Object.fromEntries(grupos.map((g) => [g.codigo, g.nome]));
   const LETRAS = "ABCDEFGH";
@@ -1315,8 +1325,7 @@ function editorFicha(cartao, estado, ficha, { titulo = "Sua ficha de treino", av
     cartao.innerHTML = html`
       ${voltar ? html`<button type="button" class="link" id="voltar">← Voltar</button>` : ""}
       <h1>${titulo}</h1>
-      <p class="suave">Troque o que quiser: exercícios, séries, repetições e dias. Para um exercício que não está na lista,
-        escolha "Outro (digitar)".</p>
+      <p class="suave">${intro ?? 'Troque o que quiser: exercícios, séries, repetições e dias. Para um exercício que não está na lista, escolha "Outro (digitar)".'}</p>
       ${avisos.map((a) => html`<p class="aviso atencao">${a}</p>`)}
       ${ficha.map((t, ti) => html`
         <section class="refeicao treino-editor">
@@ -1341,7 +1350,7 @@ function editorFicha(cartao, estado, ficha, { titulo = "Sua ficha de treino", av
                       ${lista.map((n) => html`<option ${n === x.nome ? "selected" : ""}>${n}</option>`)}
                       ${naLista ? "" : html`<option selected>${x.nome}</option>`}
                       <option value="__outro">Outro (digitar)…</option>
-                    </select>` : html`<input type="text" maxlength="80" value="${x.nome}" data-t="${ti}" data-x="${xi}" data-c="nome" aria-label="Exercício">`}
+                    </select>` : html`<input type="text" maxlength="80" value="${x.nome}" data-t="${ti}" data-x="${xi}" data-c="nome" aria-label="Exercício" placeholder="ex.: Supino reto">`}
                     <small class="suave">${nomeGrupo[x.grupo] ?? "Exercício próprio"}</small>
                   </td>
                   <td><input type="number" min="1" max="20" step="1" inputmode="numeric" value="${x.series}" data-t="${ti}" data-x="${xi}" data-c="series" aria-label="Séries"></td>
@@ -1353,8 +1362,9 @@ function editorFicha(cartao, estado, ficha, { titulo = "Sua ficha de treino", av
             </tbody>
           </table>
           <div class="acoes esquerda">
-            <select data-novo-grupo="${ti}" aria-label="Adicionar exercício de um grupo">
-              <option value="">+ Adicionar exercício…</option>
+            <button type="button" class="botao secundario pequeno" data-digitar="${ti}">+ Exercício</button>
+            <select data-novo-grupo="${ti}" aria-label="Escolher um exercício da lista">
+              <option value="">+ Escolher da lista…</option>
               ${grupos.map((g) => html`<option value="${g.codigo}">${g.nome}</option>`)}
               <option value="__outro">Outro (digitar)</option>
             </select>
@@ -1421,14 +1431,24 @@ function editorFicha(cartao, estado, ficha, { titulo = "Sua ficha de treino", av
         desenharNoLugar();
       }),
     );
+    cartao.querySelectorAll("[data-digitar]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const t = ficha[b.dataset.digitar];
+        t.exercicios.push(exercicioEmBranco(t.exercicios.at(-1)));
+        desenharNoLugar();
+        cartao.querySelectorAll(`input[data-t="${b.dataset.digitar}"][data-c="nome"]`).forEach((i, k, todos) => k === todos.length - 1 && i.focus());
+      }),
+    );
     cartao.querySelector("#novoTreino").addEventListener("click", () => {
       const letra = LETRAS[ficha.length] ?? String(ficha.length + 1);
-      ficha.push({ letra, nome: `Treino ${letra}`, diasDaSemana: [], minutos: 60, exercicios: [] });
+      ficha.push({ letra, nome: `Treino ${letra}`, diasDaSemana: [], minutos: 60, exercicios: [exercicioEmBranco()] });
       desenharNoLugar();
     });
     const salvar = cartao.querySelector("#salvarFicha");
     salvar.addEventListener("click", () =>
       enviando(cartao, salvar, async () => {
+        // Linhas deixadas em branco não entram.
+        for (const t of ficha) t.exercicios = t.exercicios.filter((x) => String(x.nome ?? "").trim());
         for (const t of ficha) {
           if (!t.diasDaSemana.length) throw new Error(`Escolha os dias do treino ${t.letra}.`);
           if (!t.exercicios.length) throw new Error(`Adicione exercícios no treino ${t.letra}.`);
@@ -1629,36 +1649,45 @@ const ORDEM_NIVEIS = ["media", "em_forma", "definido"];
  * Bloco "até onde você quer definir?" do objetivo definir o corpo: a gordura de hoje (medida ou estimada pela cintura),
  * os níveis com a meta de % e a data sugerida pelo servidor. `ler()` devolve o que entra na definição da meta.
  */
-export function blocoDefinicao(caixa, { hoje, atual, aoMudar }) {
+export function blocoDefinicao(caixa, { hoje, atual, aoMudar, caixaCintura = null }) {
   let dados = null;
   let nivel = atual?.gordura?.nivel ?? "";
   let data = atual?.gordura ? atual.dataAlvo : "";
   let cintura = null;
 
-  // O campo da cintura é desenhado uma vez só (para não perder o cursor); a parte de baixo muda com os dados.
+  // Decisão 113: a cintura é opcional e fica numa caixa própria (acima das fotos), desenhada uma vez só para não perder
+  // o cursor. Sem ela, o app estima a gordura pelo IMC e pela idade; com ela, a estimativa fica mais precisa.
   caixa.innerHTML = html`
     <h2>Até onde você quer definir?</h2>
-    <p class="suave" id="defExplica">Para marcar uma data, o app precisa saber quanto de gordura você tem hoje.
-      Sem exame, ele estima pela medida da cintura e pela altura.</p>
-    <label class="campo curto" id="defCintura">Cintura hoje (cm)
-      <input type="number" name="cinturaDef" inputmode="decimal" min="1" step="0.5" placeholder="ex.: 88">
-      <small class="suave">Fita métrica no meio entre a última costela e o osso do quadril, sem apertar. <span id="defUltima"></span></small>
-    </label>
+    <p class="suave" id="defExplica">O app estima quanto de gordura você tem hoje e mostra quanto dá para perder por semana e por mês.</p>
     <div id="defNiveis"><p class="suave">Carregando…</p></div>`;
+  const alvoCintura = caixaCintura ?? caixa;
+  const blocoCintura = document.createElement("div");
+  blocoCintura.className = "bloco-cintura";
+  blocoCintura.innerHTML = html`
+    <label class="campo curto" id="defCintura">Cintura hoje (cm) <small class="suave">(opcional)</small>
+      <input type="number" name="cinturaDef" inputmode="decimal" min="1" step="0.5" placeholder="ex.: 88">
+      <small class="suave">Deixa a estimativa da sua gordura mais precisa. Fita métrica no meio entre a última costela e o osso do
+        quadril, sem apertar. <span id="defUltima"></span></small>
+    </label>`;
+  alvoCintura.append(blocoCintura);
   const area = caixa.querySelector("#defNiveis");
 
   const desenhar = () => {
     const d = dados;
     const medida = d?.metodo === "medida";
-    caixa.querySelector("#defCintura").hidden = medida;
-    if (medida) caixa.querySelector("#defExplica").textContent = "Para marcar uma data, o app usa o percentual de gordura medido que você informou no cadastro.";
-    const campo = caixa.querySelector("[name=cinturaDef]");
+    blocoCintura.hidden = medida;
+    if (medida) caixa.querySelector("#defExplica").textContent = "O app usa o percentual de gordura medido que você informou no cadastro.";
+    const campo = blocoCintura.querySelector("[name=cinturaDef]");
     if (cintura === null && !campo.value && d?.ultimaCintura) campo.value = d.ultimaCintura.cm;
-    caixa.querySelector("#defUltima").textContent = d?.ultimaCintura ? `Última medida: ${dataBr(d.ultimaCintura.data)}.` : "";
+    blocoCintura.querySelector("#defUltima").textContent = d?.ultimaCintura ? `Última medida: ${dataBr(d.ultimaCintura.data)}.` : "";
+    const origem = { medida: "medida informada no cadastro", cintura: "estimativa pela cintura, com margem de erro",
+      imc: "estimativa pelo peso, pela altura e pela idade; com a cintura fica mais precisa" }[d?.metodo] ?? "";
+    const ritmo = (r) => (r ? ` Cerca de ${nf(r.pctPorMes, 1)}% de gordura a menos por mês (${nf(r.pctPorSemana, 2)}% por semana).` : "");
     area.innerHTML = html`
       ${d?.gorduraPct ? html`
         <p class="gordura-hoje">Gordura hoje: <strong>cerca de ${nf(d.gorduraPct, 1)}%</strong>
-          <span class="suave">(${medida ? "medida informada no cadastro" : "estimativa pela cintura, com margem de erro"})</span></p>
+          <span class="suave">(${origem})</span></p>
         <div class="escolhas niveis">
           <label class="escolha ${nivel === "" ? "marcada" : ""}">
             <input type="radio" name="nivel" value="" ${nivel === "" ? "checked" : ""}>
@@ -1673,7 +1702,7 @@ export function blocoDefinicao(caixa, { hoje, atual, aoMudar }) {
                 <input type="radio" name="nivel" value="${k}" ${nivel === k ? "checked" : ""} ${n.disponivel ? "" : "disabled"}>
                 <strong>${t.titulo} · ${nf(n.alvoPct)}% de gordura</strong>
                 <span>${t.texto} ${n.disponivel
-                  ? `Chegada perto de ${nf(n.pesoAlvoKg, 1)} kg${n.dataSugerida ? `, a partir de ${dataBr(n.dataSugerida)}` : ""}.`
+                  ? `Chegada perto de ${nf(n.pesoAlvoKg, 1)} kg${n.dataSugerida ? `, a partir de ${dataBr(n.dataSugerida)}` : ""}.${ritmo(n.ritmo)}`
                   : "Você já está neste nível."}</span>
               </label>`;
           })}
@@ -1685,7 +1714,7 @@ export function blocoDefinicao(caixa, { hoje, atual, aoMudar }) {
           </label>
           <p class="suave dica">O peso de chegada supõe que os músculos ficam iguais e só a gordura sai. Se você ganhar músculo,
             chega ao mesmo % de gordura com um pouco mais de peso, e tudo bem.</p>` : ""}`
-      : d ? html`<p class="suave">Informe a cintura para ver os níveis.</p>` : html`<p class="suave">Carregando…</p>`}`;
+      : d ? html`<p class="suave">Não deu para estimar a sua gordura. Informe a cintura.</p>` : html`<p class="suave">Carregando…</p>`}`;
   };
 
   const carregar = async () => {
@@ -1703,12 +1732,14 @@ export function blocoDefinicao(caixa, { hoje, atual, aoMudar }) {
   };
   const recarregar = aoParar(carregar, 500);
 
-  caixa.addEventListener("input", (ev) => {
+  blocoCintura.addEventListener("input", (ev) => {
     if (ev.target.name === "cinturaDef") {
       const v = numero(ev.target.value);
       cintura = v > 0 ? v : null;
       recarregar();
     }
+  });
+  caixa.addEventListener("input", (ev) => {
     if (ev.target.name === "dataDef") {
       data = ev.target.value;
       aoMudar();
@@ -1839,8 +1870,10 @@ export function destinoHtml(p) {
       </div>`}
       ${faixaHtml(d.faixaSaudavel, d.pesoAtualKg, comData ? d.pesoAlvoKg : null)}
       <ul class="destino-lista">
+        ${g?.ritmo ? html`<li><strong>Ritmo:</strong> cerca de ${nf(g.ritmo.pctPorSemana, 2)}% de gordura a menos por semana
+          (${nf(g.ritmo.pctPorMes, 1)}% por mês). Chega a ${nf(g.alvoPct)}% em ${dataBr(p.deficit.dataAlvo)}.</li>` : ""}
         ${semanas !== null && !ganhar ? html`<li><strong>Chegada:</strong> ${dataBr(p.deficit.dataAlvo)} (cerca de ${nf(semanas)} semanas)</li>` : ""}
-        <li><strong>Proteína por dia:</strong> cerca de ${nf(d.proteina.gramas)} g (${nf(d.proteina.gPorKg, 1)} g por kg)</li>
+        <li><strong>Proteína por dia:</strong> cerca de ${nf(d.proteina.gramas)} g (${nf(d.proteina.gPorKg, 1)} g por kg${d.proteina.musculacao ? ", mais alta porque você faz musculação" : ""})</li>
         <li><strong>Calorias por dia:</strong> ${p.metaCalorica !== null ? `${nf(p.metaCalorica)} kcal` : "aparecem depois que você preencher a rotina"}</li>
         <li><strong>Treino:</strong> ${d.objetivo === "recomposicao"
           ? "musculação 2 a 3 vezes por semana faz parte do plano: é ela que troca gordura por músculo."
@@ -1998,6 +2031,7 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
           </label>
         </div>` : ganhar ? camposGanho(estado, metaGanhar) : html`<div id="definicao" class="definicao"></div>`}
       <div id="previa" class="previa" aria-live="polite"></div>
+      <div id="cinturaDef"></div>
       <div id="fotos" class="bloco-fotos"></div>
       ${erroBox}
       <div class="acoes"><button class="botao" type="submit">Continuar</button></div>
@@ -2060,7 +2094,7 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
     }
   });
 
-  const doBloco = (ev) => ev.target.closest?.("#definicao");
+  const doBloco = (ev) => ev.target.closest?.("#definicao, .bloco-cintura");
   f.addEventListener("input", (ev) => ev.target.type !== "file" && !doBloco(ev) && atualizar());
   f.addEventListener("change", (ev) => {
     if (ev.target.type === "file" || doBloco(ev)) return;
@@ -2068,7 +2102,11 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
     atualizar();
   });
   if (ganhar) marcarEscolhas(f);
-  if (!emagrecer && !ganhar) definicao = blocoDefinicao(cartao.querySelector("#definicao"), { hoje: estado.hoje, atual: metaDefinir, aoMudar: atualizar });
+  if (!emagrecer && !ganhar) {
+    definicao = blocoDefinicao(cartao.querySelector("#definicao"), {
+      hoje: estado.hoje, atual: metaDefinir, aoMudar: atualizar, caixaCintura: cartao.querySelector("#cinturaDef"),
+    });
+  }
   mostrarCampos();
   atualizar();
 
@@ -2141,7 +2179,7 @@ function desenharBalanco(quadro, b, recarregar, podeAjustarMeta = true) {
         <button type="button" class="botao pequeno" id="ajustarCardapio">Ajustar o cardápio à meta</button>
       </div>` : ""}
     <p class="proteina-meta"><strong class="com-icone">${icone("frango", 14)}Meta de proteína:</strong> ${nf(b.proteina.gramas)} g por dia
-      <span class="suave">(${nf(b.proteina.gPorKg, 1)} g por kg, ISSN)</span></p>
+      <span class="suave">(${nf(b.proteina.gPorKg, 1)} g por kg${b.proteina.musculacao ? ", mais alta porque você faz musculação" : ""})</span></p>
     <p class="aviso erro" role="alert" hidden id="erroBalanco"></p>`;
   quadro.querySelector("#ajustarCardapio")?.addEventListener("click", async (ev) => {
     const botao = ev.currentTarget;

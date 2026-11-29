@@ -113,6 +113,9 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 - **Ganhar massa** (decisão 111): objetivo "ganhar" com peso de chegada e dois ritmos (Iraki 2019: 0,25% ou 0,5% do peso por
   semana, comendo 10% ou 20% acima da manutenção). D negativo no motor (`engine/ganho.ts`, `planoDeGanho`); peso de chegada
   amarelo no sobrepeso e vermelho na obesidade (IMC 30, não salva). Migração 13. Bloco E não aparece para esse objetivo.
+- **Proteína, definir e treinos** (decisões 112 a 114): com musculação na semana, proteína de 2,2 g/kg em qualquer objetivo
+  (`fazMusculacao`); definir o corpo com cintura opcional (sem ela, gordura pelo IMC e pela idade, Deurenberg 1991) e o ritmo
+  em % de gordura por semana e por mês (`ritmoDeGordura`, migração 14); "Sim, já tenho" a ficha abre um editor em branco.
 - **Produtos de marca** (decisão 110): Bis, KitKat, Monster, Red Bull e outros com os números do rótulo e a fonte em
   `config/marcas.json` (`servicos/marcas.ts`); entram na base em `juntarBases` (ids acima de 990.000.000) e a unidade vira
   medida caseira em `medidasComProprias`.

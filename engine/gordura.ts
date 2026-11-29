@@ -9,10 +9,13 @@
  *
  * Funções puras; todos os números vêm de `config/parametros.json`.
  */
+import { imc } from "./basal";
 import type { Parametros, Sexo } from "./config";
+import { type Data, diasEntre } from "./datas";
 import { ErroMotor, exigirPositivo } from "./erros";
 
-export type MetodoGordura = "medida" | "cintura";
+/** Decisão 113: "imc" é a estimativa pelo IMC e pela idade, quando a pessoa não informa a cintura. */
+export type MetodoGordura = "medida" | "cintura" | "imc";
 export type NivelGordura = "definido" | "em_forma" | "media";
 export const NIVEIS_GORDURA: readonly NivelGordura[] = ["definido", "em_forma", "media"];
 
@@ -22,6 +25,30 @@ export function gorduraPelaCintura(e: { sexo: Sexo; alturaCm: number; cinturaCm:
   exigirPositivo(e.cinturaCm, "cintura");
   const constante = e.sexo === "masculino" ? P.rfmConstanteMasculino : P.rfmConstanteFeminino;
   return constante - P.rfmFatorAlturaCintura * (e.alturaCm / e.cinturaCm);
+}
+
+/**
+ * Decisão 113: % de gordura pelo IMC e pela idade (Deurenberg et al., 1991), para quando a pessoa não informa a cintura.
+ * É menos precisa: em quem tem muito músculo, o IMC alto faz a estimativa passar do real.
+ */
+export function gorduraPeloImc(e: { sexo: Sexo; pesoKg: number; alturaCm: number; idade: number }, P: Parametros): number {
+  exigirPositivo(e.idade, "idade");
+  return P.deurenbergFatorImc * imc(e.pesoKg, e.alturaCm) + P.deurenbergFatorIdade * e.idade
+    - (e.sexo === "masculino" ? P.deurenbergMasculino : 0) - P.deurenbergConstante;
+}
+
+/** Dias de um mês médio do calendário (365,25 ÷ 12), para mostrar o ritmo por mês. */
+const DIAS_POR_MES = 365.25 / 12;
+
+/**
+ * Decisão 113: quanto de gordura sai em média, em pontos de %, por semana e por mês, para ir do % de hoje à meta
+ * até a data. Só a média do caminho: no começo cai um pouco mais rápido, perto do fim um pouco mais devagar.
+ */
+export function ritmoDeGordura(e: { inicialPct: number; alvoPct: number; hoje: Data; dataAlvo: Data }) {
+  const dias = diasEntre(e.hoje, e.dataAlvo);
+  const pontos = e.inicialPct - e.alvoPct;
+  if (dias <= 0 || pontos <= 0) return null;
+  return { dias, semanas: dias / 7, pctPorSemana: (pontos / dias) * 7, pctPorMes: (pontos / dias) * DIAS_POR_MES };
 }
 
 /** Meta de % de gordura de cada nível, para o sexo. */

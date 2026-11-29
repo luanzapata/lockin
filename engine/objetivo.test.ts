@@ -28,7 +28,18 @@ describe("faixa de peso saudável (OMS: IMC de 18,5 até antes de 25)", () => {
 
 describe("proteína por dia (ISSN 2017)", () => {
   it("emagrecer usa o menor entre peso atual e peso-alvo", () => {
-    expect(proteinaDiaria({ objetivo: "emagrecer", pesoAtualKg: 90, pesoAlvoKg: 80 }, P)).toEqual({ gramas: P.proteinaEmagrecerGPorKg * 80, gPorKg: P.proteinaEmagrecerGPorKg, pesoBaseKg: 80 });
+    expect(proteinaDiaria({ objetivo: "emagrecer", pesoAtualKg: 90, pesoAlvoKg: 80 }, P)).toEqual({ gramas: P.proteinaEmagrecerGPorKg * 80, gPorKg: P.proteinaEmagrecerGPorKg, pesoBaseKg: 80, musculacao: false });
+  });
+
+  it("com musculação, qualquer objetivo sobe para o topo da faixa, 2,2 g/kg (decisão 112)", () => {
+    expect(P.proteinaComMusculacaoGPorKg).toBe(2.2);
+    for (const objetivo of ["emagrecer", "recomposicao", "ganhar"] as const) {
+      const com = proteinaDiaria({ objetivo, pesoAtualKg: 70, pesoAlvoKg: 70, musculacao: true }, P);
+      const sem = proteinaDiaria({ objetivo, pesoAtualKg: 70, pesoAlvoKg: 70 }, P);
+      expect(com).toMatchObject({ gPorKg: 2.2, musculacao: true });
+      expect(com.gramas).toBeCloseTo(154, 6);
+      expect(sem.gPorKg).toBe(2);
+    }
   });
 
   it("definir o corpo usa o peso atual", () => {

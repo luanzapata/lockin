@@ -62,10 +62,17 @@ export interface Parametros {
   ganhoSuperavitDevagarFracao: number;
   ganhoSuperavitRapidoFracao: number;
   proteinaGanharGPorKg: number;
+  /** Decisão 112: proteína de quem faz musculação, em qualquer objetivo (topo da faixa). */
+  proteinaComMusculacaoGPorKg: number;
   imcObesidade: number;
   rfmFatorAlturaCintura: number;
   rfmConstanteMasculino: number;
   rfmConstanteFeminino: number;
+  /** Decisão 113: % de gordura pelo IMC e pela idade (Deurenberg 1991), quando não há medida nem cintura. */
+  deurenbergFatorImc: number;
+  deurenbergFatorIdade: number;
+  deurenbergMasculino: number;
+  deurenbergConstante: number;
   gorduraDefinidoMasculino: number;
   gorduraEmFormaMasculino: number;
   gorduraMediaMasculino: number;
@@ -103,7 +110,8 @@ const NUMERICOS = [
   "proteinaRecomposicaoGPorKg", "rfmFatorAlturaCintura", "rfmConstanteMasculino", "rfmConstanteFeminino", "gorduraDefinidoMasculino", "gorduraEmFormaMasculino", "gorduraMediaMasculino", "gorduraDefinidoFeminino", "gorduraEmFormaFeminino", "gorduraMediaFeminino",
   "gorduraFracaoEnergia", "kcalPorGramaProteina", "kcalPorGramaCarboidrato", "kcalPorGramaGordura",
   "ganhoRitmoDevagarPctSemana", "ganhoRitmoRapidoPctSemana", "ganhoSuperavitDevagarFracao", "ganhoSuperavitRapidoFracao",
-  "proteinaGanharGPorKg", "imcObesidade",
+  "proteinaGanharGPorKg", "imcObesidade", "proteinaComMusculacaoGPorKg",
+  "deurenbergFatorImc", "deurenbergFatorIdade", "deurenbergMasculino", "deurenbergConstante",
 ] as const;
 
 function erroParametro(nome: string, motivo: string): never {

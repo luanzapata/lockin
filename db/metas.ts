@@ -23,7 +23,8 @@ export interface GorduraDaMeta {
   inicialPct: number;
   alvoPct: number;
   nivel: "definido" | "em_forma" | "media";
-  metodo: "medida" | "cintura";
+  /** Decisão 113: "imc" quando a gordura de hoje foi estimada pelo IMC e pela idade (sem a cintura). */
+  metodo: "medida" | "cintura" | "imc";
 }
 
 /** Metas salvas antes da decisão 47 não têm objetivo: eram todas para emagrecer. */

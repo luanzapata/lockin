@@ -19,7 +19,7 @@ import type { DefinicaoMeta } from "../db/metas";
 import type { Banco } from "../db/conexao";
 import { obterMetaAtiva } from "../db/metas";
 import { listarPesos } from "../db/pesos";
-import { type TipoDia, obterBlocosDoPerfil, obterDiasDaSemana, treinosDoDiaDaSemana } from "../db/rotina";
+import { type TipoDia, listarTreinosPlanejados, obterBlocosDoPerfil, obterDiasDaSemana, treinosDoDiaDaSemana } from "../db/rotina";
 import { type Perfil, obterPerfil } from "../db/usuarios";
 
 export type ItemFaltante = "corpo" | "triagem" | "peso" | "meta" | "rotina";
@@ -140,6 +140,12 @@ export function deficitDaMeta(meta: DefinicaoMeta, pesoTendencia: number, hoje: 
   return meta.modo === "data"
     ? deficitModoData({ pesoTendencia, pesoAlvo: meta.pesoAlvoKg, hoje, dataAlvo: meta.dataAlvo }, P)
     : deficitModoRitmo({ pesoTendencia, pesoAlvo: meta.pesoAlvoKg, hoje, ritmo: meta.ritmo }, P);
+}
+
+/** Decisão 112: a pessoa tem musculação nos treinos da semana (grupo "Musculação" do catálogo)? */
+export function fazMusculacao(db: Banco, usuarioId: number, C: Catalogo = CATALOGO): boolean {
+  const musculacao = new Set(C.atividades.filter((a) => a.grupo === "Musculação").map((a) => a.codigo));
+  return listarTreinosPlanejados(db, usuarioId).some((t) => musculacao.has(t.codigo) && t.diasDaSemana.length > 0);
 }
 
 /** Ganhar massa (decisão 111): o peso de chegada também colore o semáforo (sobrepeso amarelo, obesidade vermelho). */
