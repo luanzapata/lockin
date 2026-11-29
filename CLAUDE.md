@@ -110,6 +110,9 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 - **Seus alimentos** (decisão 97): no Perfil, a pessoa cadastra o whey ou outro produto com os valores do rótulo
   (`servicos/alimentosProprios.ts`, migração 11, rotas `/api/alimentos/proprios`). Entram na base com id negativo e a porção
   como medida caseira (`baseComProprios`, `medidasComProprias`); o servidor junta à TACO e ao IBGE em `alimentos(o)`.
+- **Produtos de marca** (decisão 110): Bis, KitKat, Monster, Red Bull e outros com os números do rótulo e a fonte em
+  `config/marcas.json` (`servicos/marcas.ts`); entram na base em `juntarBases` (ids acima de 990.000.000) e a unidade vira
+  medida caseira em `medidasComProprias`.
 - **Resumos e telas limpas** (decisões 98 a 101 e 103): proteína no dia e nos resumos; resumo do dia e da semana com Dieta
   (Comeu → Gastou → Proteína → Resultado, com a cor verde/amarelo/vermelho de `corDoDia`), Treino numa janela e um resumo
   escrito de até 2 frases (`feedbackDoDia`, `feedbackDaSemana` em `engine/resumo.ts`). Painel sem os quadrados do topo nem
@@ -146,6 +149,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `config/catalogo.json` | Rotina (§3.3) e atividades (Apêndice A), Compendium 2024 |
 | `config/pof-selecao.json` | Itens do IBGE que entram (só o que falta na TACO) e nomes mais claros (decisão 84) |
 | `config/nomes-taco.json` | Nomes mais claros na busca para itens da TACO e os básicos que aparecem primeiro (decisão 86) |
+| `config/marcas.json` | Produtos de marca com o rótulo e a página consultada (decisão 110) |
 | `config/cardapio.json` | Cardápio base do montador de dieta: refeições com alimentos da TACO e restrições (decisão 45) |
 | `servicos/fotos.ts` | Fotos de referência do objetivo, só no computador (`dados/fotos/`) |
 | `engine/objetivo.ts` | Faixa saudável, proteína por dia, sugestão de objetivo e progresso até a meta (decisões 47 e 53) |

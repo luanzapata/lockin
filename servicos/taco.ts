@@ -32,6 +32,10 @@ export interface AlimentoTaco {
   basico?: boolean;
   /** Alimento cadastrado pela própria pessoa (decisão 97): aparece antes de tudo na busca. */
   proprio?: boolean;
+  /** Produto de marca com os números do rótulo (decisão 110): aparece logo depois dos alimentos da pessoa. */
+  marca?: boolean;
+  /** Outras palavras que também acham o alimento na busca ("redbull", "energetico"). */
+  apelidos?: string[];
   /** Falso quando a pessoa apagou o alimento dela: some da busca, mas segue nas contas dos dias registrados. */
   ativo?: boolean;
 }
@@ -142,8 +146,8 @@ export function buscarAlimentos(alimentos: AlimentoTaco[], termo: string, limite
   const opcoes = palavras.map((p) => ALTERNATIVAS.get(p) ?? [p]);
   const achados = alimentos
     .filter((a) => a.ativo !== false)
-    .map((a) => ({ a, n: normalizar(a.nome) }))
-    .filter(({ n }) => opcoes.every((alt) => alt.some((p) => n.includes(p))));
+    .map((a) => ({ a, n: normalizar(a.nome), busca: normalizar([a.nome, ...(a.apelidos ?? [])].join(" ")) }))
+    .filter(({ busca }) => opcoes.every((alt) => alt.some((p) => busca.includes(p))));
   const comeca = (n: string) => (opcoes[0]!.some((p) => n.startsWith(p)) ? 0 : 1);
   achados.sort((x, y) => {
     const px = comeca(x.n);
@@ -151,7 +155,8 @@ export function buscarAlimentos(alimentos: AlimentoTaco[], termo: string, limite
     // Decisões 84 e 86: com o mesmo começo, primeiro os básicos (leite líquido, café, chás), depois a TACO
     // (tabela principal) e por fim os pratos do IBGE.
     // Decisão 97: os alimentos da própria pessoa (como o whey dela) vêm antes de todos.
-    const ordem = (a: AlimentoTaco) => (a.proprio ? -1 : a.basico ? 0 : a.id > 100000 ? 2 : 1);
+    // Decisão 110: os produtos de marca vêm junto com os básicos (quem digita "bis" quer o Bis, não biscoito).
+    const ordem = (a: AlimentoTaco) => (a.proprio ? -1 : a.basico || a.marca ? 0 : a.id > 100000 ? 2 : 1);
     const ix = ordem(x.a);
     const iy = ordem(y.a);
     return px - py || ix - iy || x.n.length - y.n.length || x.a.id - y.a.id;

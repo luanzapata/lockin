@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import SELECAO_JSON from "../config/pof-selecao.json";
 import { misturaPor100g } from "../engine/alimentos";
 import type { AlimentoTaco, BaseTaco } from "./taco";
+import { alimentosDeMarca } from "./marcas";
 
 export interface SelecaoPof {
   fonte: string;
@@ -105,14 +106,16 @@ export function carregarBasePof(caminho: string = CAMINHO_POF): BaseTaco | null 
  */
 export function juntarBases(taco: BaseTaco | null, pof: BaseTaco | null): BaseTaco | null {
   if (!taco && !pof) return null;
-  if (!pof) return taco;
-  if (!taco) return pof;
-  return {
+  // Decisão 110: os produtos de marca (config/marcas.json) entram sempre que há uma tabela instalada.
+  const comMarcas = (b: BaseTaco): BaseTaco => ({ ...b, alimentos: [...b.alimentos, ...alimentosDeMarca()] });
+  if (!pof) return comMarcas(taco!);
+  if (!taco) return comMarcas(pof);
+  return comMarcas({
     fonte: `${taco.fonte} | ${pof.fonte}`,
     arquivoOrigem: `${taco.arquivoOrigem} + ${pof.arquivoOrigem}`,
     sha256Origem: taco.sha256Origem,
     alimentos: comMisturas([...taco.alimentos, ...pof.alimentos]),
-  };
+  });
 }
 
 /**

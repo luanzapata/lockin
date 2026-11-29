@@ -3,6 +3,7 @@ import { CARDAPIO } from "../engine/config";
 import { existsSync } from "node:fs";
 import { misturaPor100g } from "../engine/alimentos";
 import { CAMINHO_POF, CATEGORIA_POF, carregarBasePof, comMisturas, converterPof, idPof, juntarBases, SELECAO_POF, selecionarPof } from "./pof";
+import { alimentosDeMarca } from "./marcas";
 import { type AlimentoTaco, type BaseTaco, buscarAlimentos, CAMINHO_TACO, carregarBaseTaco, comNomesClaros, normalizar, porcaoTaco } from "./taco";
 
 // Linhas como saem do PDF oficial com `pdftotext -raw` (Tabela 1 do IBGE, POF 2008-2009).
@@ -37,9 +38,11 @@ describe("tabela do IBGE, POF 2008-2009 (decisão 80)", () => {
     const taco: BaseTaco = { fonte: "TACO", arquivoOrigem: "t.xlsx", sha256Origem: "x", alimentos: [{ id: 488, nome: "Ovo, de galinha, inteiro, cozido", categoria: "Ovos", kcal: 146, proteinaG: 13.3, lipidiosG: 9.5, carboidratoG: 0.6, fibraG: null }] };
     const base: BaseTaco = { fonte: "IBGE", arquivoOrigem: "tabela1.txt", sha256Origem: "y", alimentos: pof };
     const juntas = juntarBases(taco, base)!;
-    expect(juntas.alimentos).toHaveLength(1 + pof.length);
-    expect(juntarBases(null, base)).toBe(base);
-    expect(juntarBases(taco, null)).toBe(taco);
+    // Decisão 110: os produtos de marca entram junto.
+    const marcas = alimentosDeMarca().length;
+    expect(juntas.alimentos).toHaveLength(1 + pof.length + marcas);
+    expect(juntarBases(null, base)!.alimentos).toHaveLength(pof.length + marcas);
+    expect(juntarBases(taco, null)!.alimentos).toHaveLength(1 + marcas);
     expect(juntarBases(null, null)).toBeNull();
     // 2 fatias de pizza de calabresa (90 g cada, medida do IBGE) = 180 g.
     expect(porcaoTaco(juntas.alimentos, idPof(8500914, 99), 180).kcal).toBe(Math.round(284.72 * 1.8));

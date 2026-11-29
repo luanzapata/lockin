@@ -1,0 +1,102 @@
+{
+  "fonte": "Rótulos (tabela nutricional) das embalagens vendidas no Brasil, consultados em 29/11/2026 nas páginas indicadas em cada item: Open Food Facts (base aberta com a foto do rótulo, pelo código de barras) e lojas que reproduzem o rótulo. Bebidas: 1 ml contado como 1 g, como a TACO faz com as bebidas.",
+  "status": "provisório: o fabricante pode mudar a receita; confira a embalagem. Itens sem rótulo confiável ficaram de fora (decisão 110).",
+  "itens": [
+    {
+      "id": 990000001, "nome": "Bis ao leite (Lacta)", "apelidos": ["chocolate", "wafer"],
+      "medida": { "singular": "unidade", "plural": "unidades", "gramas": 6.67 },
+      "rotulo": { "porcao": "30 g (4 ½ unidades)", "porcaoG": 30, "kcal": 151, "proteinaG": 1.4, "carboidratoG": 20, "gorduraG": 7.4 },
+      "fonte": "https://consultaremedios.com.br/chocolate-bis/p"
+    },
+    {
+      "id": 990000002, "nome": "KitKat ao leite (Nestlé)", "apelidos": ["kit kat", "chocolate", "wafer"],
+      "medida": { "singular": "embalagem (4 palitos)", "plural": "embalagens (4 palitos)", "gramas": 41.5 },
+      "rotulo": { "porcao": "41,5 g (1 embalagem)", "porcaoG": 41.5, "kcal": 220, "proteinaG": 3.3, "carboidratoG": 24, "gorduraG": 12 },
+      "fonte": "https://world.openfoodfacts.org/product/7891000248799"
+    },
+    {
+      "id": 990000003, "nome": "Snickers (Mars)", "apelidos": ["chocolate", "amendoim"],
+      "medida": { "singular": "barra", "plural": "barras", "gramas": 45 },
+      "rotulo": { "porcao": "45 g (1 barra)", "porcaoG": 45, "kcal": 213, "proteinaG": 3.9, "carboidratoG": 27, "gorduraG": 10 },
+      "fonte": "https://world.openfoodfacts.org/product/7896423438956"
+    },
+    {
+      "id": 990000004, "nome": "Twix (Mars)", "apelidos": ["chocolate", "biscoito", "caramelo"],
+      "medida": { "singular": "barrinha", "plural": "barrinhas", "gramas": 20 },
+      "rotulo": { "porcao": "30 g (1 ½ barrinha)", "porcaoG": 30, "kcal": 144, "proteinaG": 1.3, "carboidratoG": 20, "gorduraG": 6.4 },
+      "fonte": "https://www.paguemenos.com.br/chocolate-twix-40g/p"
+    },
+    {
+      "id": 990000005, "nome": "Sonho de Valsa (Lacta)", "apelidos": ["bombom", "chocolate"],
+      "medida": { "singular": "bombom", "plural": "bombons", "gramas": 20 },
+      "rotulo": { "porcao": "20 g (1 unidade)", "porcaoG": 20, "kcal": 104, "proteinaG": 1, "carboidratoG": 13, "gorduraG": 5.2 },
+      "fonte": "https://world.openfoodfacts.org/product/78939301"
+    },
+    {
+      "id": 990000006, "nome": "Ouro Branco (Lacta)", "apelidos": ["bombom", "chocolate"],
+      "medida": { "singular": "bombom", "plural": "bombons", "gramas": 20 },
+      "rotulo": { "porcao": "20 g (1 unidade)", "porcaoG": 20, "kcal": 102, "proteinaG": 1.1, "carboidratoG": 12.2, "gorduraG": 5.8 },
+      "fonte": "https://world.openfoodfacts.org/product/78939318"
+    },
+    {
+      "id": 990000007, "nome": "Prestígio (Nestlé)", "apelidos": ["prestigio", "chocolate", "coco"],
+      "medida": { "singular": "unidade", "plural": "unidades", "gramas": 33 },
+      "rotulo": { "porcao": "33 g (1 unidade)", "porcaoG": 33, "kcal": 154, "proteinaG": 0.7, "carboidratoG": 22, "gorduraG": 6.7 },
+      "fonte": "https://world.openfoodfacts.org/product/7891000460207"
+    },
+    {
+      "id": 990000008, "nome": "Talento avelãs (Garoto)", "apelidos": ["chocolate", "avela"],
+      "medida": { "singular": "quadradinho", "plural": "quadradinhos", "gramas": 6.25 },
+      "rotulo": { "porcao": "25 g (4 quadradinhos)", "porcaoG": 25, "kcal": 136, "proteinaG": 1.9, "carboidratoG": 13, "gorduraG": 8.6 },
+      "fonte": "https://world.openfoodfacts.org/product/78907461"
+    },
+    {
+      "id": 990000009, "nome": "Baton ao leite (Garoto)", "apelidos": ["batom", "chocolate"],
+      "medida": { "singular": "unidade", "plural": "unidades", "gramas": 16 },
+      "rotulo": { "porcao": "16 g (1 unidade)", "porcaoG": 16, "kcal": 89, "proteinaG": 1.3, "carboidratoG": 8.5, "gorduraG": 5.4 },
+      "fonte": "https://www.fatsecret.com.br/calorias-nutri%C3%A7%C3%A3o/garoto/baton-ao-leite/1-unidade (carboidrato e gordura conferidos com https://www.paodeacucar.com/produto/103094/chocolate-ao-leite-garoto-baton-16g)"
+    },
+    {
+      "id": 990000010, "nome": "Kinder Bueno (Ferrero)", "apelidos": ["chocolate", "avela"],
+      "medida": { "singular": "barrinha", "plural": "barrinhas", "gramas": 21.5 },
+      "rotulo": { "porcao": "43 g (1 embalagem, 2 barrinhas)", "porcaoG": 43, "kcal": 246, "proteinaG": 3.7, "carboidratoG": 21, "gorduraG": 16 },
+      "fonte": "https://www.fatsecret.com.br/calorias-nutri%C3%A7%C3%A3o/kinder/bueno/1-embalagem"
+    },
+    {
+      "id": 990000011, "nome": "Lacta ao leite (barra)", "apelidos": ["chocolate"],
+      "medida": { "singular": "quadradinho", "plural": "quadradinhos", "gramas": 5.36 },
+      "rotulo": { "porcao": "25 g (4 ⅔ quadradinhos)", "porcaoG": 25, "kcal": 137, "proteinaG": 1.7, "carboidratoG": 14, "gorduraG": 8.1 },
+      "fonte": "https://www.fatsecret.com.br/calorias-nutri%C3%A7%C3%A3o/lacta/chocolate-ao-leite-(25g)/4-quadradinhos (porção em quadradinhos: https://www.paodeacucar.com/produto/1529610/chocolate-ao-leite-lacta-pacote-80g)"
+    },
+    {
+      "id": 990000012, "nome": "M&M's chocolate (Mars)", "apelidos": ["mms", "m&m", "confeito", "chocolate"],
+      "medida": { "singular": "porção (25 g)", "plural": "porções (25 g)", "gramas": 25 },
+      "rotulo": { "porcao": "25 g", "porcaoG": 25, "kcal": 116, "proteinaG": 1.2, "carboidratoG": 17, "gorduraG": 4.8 },
+      "fonte": "https://world.openfoodfacts.org/product/7896423438772"
+    },
+    {
+      "id": 990000013, "nome": "Monster Energy tradicional", "apelidos": ["energetico", "bebida"],
+      "medida": { "singular": "lata (473 ml)", "plural": "latas (473 ml)", "gramas": 473, "ml": true },
+      "rotulo": { "porcao": "200 ml", "porcaoG": 200, "kcal": 96, "proteinaG": 0, "carboidratoG": 24, "gorduraG": 0 },
+      "fonte": "https://consultaremedios.com.br/bebida-energetica-monster-energy/p"
+    },
+    {
+      "id": 990000014, "nome": "Monster Energy Ultra (zero açúcar)", "apelidos": ["energetico", "bebida", "zero"],
+      "medida": { "singular": "lata (473 ml)", "plural": "latas (473 ml)", "gramas": 473, "ml": true },
+      "rotulo": { "porcao": "200 ml", "porcaoG": 200, "kcal": 8, "proteinaG": 0, "carboidratoG": 2.7, "gorduraG": 0 },
+      "fonte": "https://consultaremedios.com.br/bebida-energetica-monster-energy-ultra-zero-acucar/violet-lata-com-473ml/p"
+    },
+    {
+      "id": 990000015, "nome": "Red Bull tradicional", "apelidos": ["redbull", "energetico", "bebida"],
+      "medida": { "singular": "lata (250 ml)", "plural": "latas (250 ml)", "gramas": 250, "ml": true },
+      "rotulo": { "porcao": "250 ml (1 lata)", "porcaoG": 250, "kcal": 115, "proteinaG": 0, "carboidratoG": 27.5, "gorduraG": 0 },
+      "fonte": "https://world.openfoodfacts.org/product/9002490100070"
+    },
+    {
+      "id": 990000016, "nome": "Red Bull Sugarfree (sem açúcar)", "apelidos": ["redbull", "energetico", "bebida", "zero"],
+      "medida": { "singular": "lata (250 ml)", "plural": "latas (250 ml)", "gramas": 250, "ml": true },
+      "rotulo": { "porcao": "250 ml (1 lata)", "porcaoG": 250, "kcal": 7, "proteinaG": 0, "carboidratoG": 0, "gorduraG": 0 },
+      "fonte": "https://world.openfoodfacts.org/product/90453601"
+    }
+  ]
+}

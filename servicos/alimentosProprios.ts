@@ -11,6 +11,7 @@ import { ErroMotor } from "../engine/erros";
 import type { MedidaCaseira } from "../engine/config";
 import { type Banco, agoraIso, transacao } from "../db/conexao";
 import type { AlimentoTaco } from "./taco";
+import { medidasDeMarca } from "./marcas";
 
 export const CATEGORIA_PROPRIA = "Seus alimentos";
 const NOME_MAXIMO = 60;
@@ -120,11 +121,13 @@ function plural(medida: string): string {
   return `${medida}s`;
 }
 
-/** As medidas caseiras com a porção de cada alimento da pessoa ("1 scoop = 30 g"). */
+/**
+ * As medidas caseiras com a porção de cada alimento da pessoa ("1 scoop = 30 g") e a unidade dos produtos de marca
+ * ("1 unidade de Bis = 6,67 g", decisão 110).
+ */
 export function medidasComProprias(db: Banco, usuarioId: number, medidas: Record<string, MedidaCaseira>): Record<string, MedidaCaseira> {
   const proprios = listarAlimentosProprios(db, usuarioId, true);
-  if (proprios.length === 0) return medidas;
-  const r = { ...medidas };
+  const r = { ...medidas, ...medidasDeMarca() };
   for (const a of proprios) {
     r[String(idNaBase(a.id))] = { singular: a.medida, plural: plural(a.medida), gramas: a.porcaoG, passo: 0.5, referencia: `${a.nome}: rótulo informado por você` };
   }
