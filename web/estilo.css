@@ -843,3 +843,102 @@ label.escolha:focus-within { border-color: var(--destaque); }
   .tabela.ficha td:not(:first-child), .tabela.ficha th:not(:first-child) { white-space: normal; }
   select { max-width: 100%; }
 }
+
+/* ---------- Menu de RPG (decisão 109): fundo azul-noite, janelas azuis com borda branca dupla, seta ▶ dourada na
+   opção escolhida e botão principal dourado. O vermelho da marca fica no ícone; verde, amarelo e vermelho
+   continuam com o sentido do semáforo e sempre vêm com o nome da cor. ---------- */
+:root {
+  --fundo: #0a0e27;
+  --superficie: #17226b;
+  --superficie-2: #0f1752;
+  --borda: #3d4c9e;
+  --texto: #f5f7ff;
+  --texto-suave: #b3bde9;
+  --destaque: #ffd34d;
+  --destaque-forte: #f2c12e;
+  --destaque-texto: #1b1300;
+  --destaque-suave: rgba(255, 211, 77, 0.14);
+  --grafico: #ffd34d;
+  --grade: #0a1140;
+  --janela: linear-gradient(180deg, #2a3ca3 0%, #16206a 100%);
+  --linha-janela: #eef1ff;
+  --linha-interna: #8d9be0;
+  --painel: rgba(4, 8, 40, 0.35);
+  --raio: 8px;
+  --raio-pequeno: 4px;
+}
+/* Janelas: borda branca, um vão escuro e uma segunda linha clara por dentro. */
+.cartao, .tile {
+  background: var(--janela);
+  border: 3px solid var(--linha-janela);
+  border-radius: var(--raio);
+  box-shadow: 0 0 0 2px #04071c, inset 0 0 0 2px #0b1250, inset 0 0 0 4px var(--linha-interna);
+}
+.tile.destaque { background: var(--janela); border-color: var(--destaque); box-shadow: 0 0 0 2px #04071c, inset 0 0 0 2px #0b1250, inset 0 0 0 4px #b89524; }
+.cartao h2, .cartao .topo-cartao h2 { color: var(--texto); text-shadow: 2px 2px 0 #04071c; }
+h1 { font-family: var(--fonte-pixel); font-weight: 400; font-size: 1.15rem; line-height: 1.6; letter-spacing: 0; text-shadow: 2px 2px 0 #04071c; }
+.cabeca-dia h1 { font-size: 1.3rem; letter-spacing: 0; }
+/* Painéis dentro das janelas: fundo mais escuro e uma linha azul-clara. */
+.bloco, .refeicao, .numeros div, .opcao, .escolha, .lista-escolha label, .bloco-revisao, .editor-refeicao, .aviso, .semaforo {
+  background: var(--painel);
+  border: 2px solid var(--borda);
+  border-radius: var(--raio-pequeno);
+}
+.semaforo.verde { border-color: var(--verde); }
+.semaforo.amarelo { border-color: var(--amarelo); }
+.semaforo.vermelho { border-color: var(--vermelho); }
+.semaforo { border-left-width: 6px; }
+.aviso.atencao { border-color: var(--amarelo); }
+.aviso.erro, .bloco-revisao.vermelho { border-color: var(--vermelho); }
+.bloco-revisao[open] { border-color: var(--linha-interna); }
+.detalhes-bloco .destino, .detalhes-bloco .semaforo { background: var(--painel); }
+/* Opção escolhida: borda dourada e a seta ▶ do menu de jogo. */
+.escolha { position: relative; padding-left: 30px; }
+.escolha:hover:not(:disabled), .lista-escolha label:hover { border-color: var(--linha-interna); }
+.escolha.marcada, label.escolha:has(input:checked), .lista-escolha label:has(input:checked) { border-color: var(--destaque); background: var(--destaque-suave); }
+.escolha.marcada::before, label.escolha:has(input:checked)::before, .escolha:focus-visible::before {
+  content: "▶"; position: absolute; left: 9px; top: 17px; color: var(--destaque); font-size: 0.8rem; line-height: 1;
+}
+/* Botões: o principal é dourado com degrau embaixo; o secundário é contorno branco. */
+.botao { border-radius: var(--raio-pequeno); border: 2px solid #fff3c4; box-shadow: inset 0 -3px 0 #b8901f, 0 0 0 2px #04071c; }
+.botao:hover { background: var(--destaque-forte); }
+.botao:active { box-shadow: inset 0 3px 0 #b8901f, 0 0 0 2px #04071c; }
+.botao.secundario { background: rgba(4, 8, 40, 0.4); color: var(--texto); border: 2px solid var(--linha-interna); box-shadow: 0 0 0 2px #04071c; }
+.botao.secundario:hover { border-color: var(--linha-janela); background: rgba(4, 8, 40, 0.6); }
+.link, details summary, details.novo summary, a { color: var(--destaque); }
+details.novo { border: 2px dashed var(--borda); }
+/* Campos de texto: caixa escura com borda azul-clara. */
+input[type=text], input[type=number], input[type=date], select, textarea {
+  background: #0a1140; border: 2px solid var(--borda); border-radius: var(--raio-pequeno); color: var(--texto);
+}
+input::placeholder { color: #6f7bb5; }
+input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible, label:focus-within { outline-color: var(--destaque); }
+/* Passos do cadastro: quadradinhos em vez de bolinhas. */
+.passos .num { border-radius: 2px; border-color: var(--borda); }
+.passos li > a, .passos li:not(:has(a)) { border-top-color: var(--borda); }
+.etiqueta, .chip { border-color: var(--borda); }
+.itens li, .opcao li, .ficha-mini li, .lista-dados div, .editor-itens li, .editor-meta { border-color: rgba(141, 155, 224, 0.3); }
+.linha-item .marcador { border-color: var(--linha-interna); border-radius: 2px; }
+.linha-item.treino.descanso .marcador { border-color: var(--borda); }
+.bolinha span { border-radius: 4px; }
+.sugestoes-busca { background: #0f1752; border: 2px solid var(--linha-janela); border-radius: var(--raio-pequeno); }
+.sugestoes-busca li[aria-selected="true"], .sugestoes-busca li:hover { background: var(--destaque-suave); }
+.com-busca .etiqueta { background: #0a1140; }
+/* Menu lateral: coluna escura com borda dupla; a página aberta ganha a seta ▶. */
+.lateral { background: #060a21; border-right: 4px double var(--linha-interna); }
+.menu a { position: relative; border-radius: var(--raio-pequeno); color: var(--texto-suave); padding-left: 30px; }
+.menu a:hover { background: rgba(141, 155, 224, 0.12); color: var(--texto); }
+.menu a[aria-current="page"] { background: transparent; color: var(--texto); }
+.menu a[aria-current="page"]::before { content: "▶"; position: absolute; left: 10px; color: var(--destaque); font-size: 0.75rem; }
+.lateral-nota { color: #7380bd; }
+@media (max-width: 760px) {
+  .lateral { border-right: 0; border-top: 4px double var(--linha-interna); }
+  .menu a { padding-left: 10px; }
+  .menu a[aria-current="page"] { color: var(--destaque); background: rgba(255, 211, 77, 0.1); }
+  .menu a[aria-current="page"]::before { content: none; }
+}
+@media (max-width: 600px) {
+  h1 { font-size: 0.95rem; }
+  .cabeca-dia h1 { font-size: 1.05rem; }
+}
+.marca img { border-radius: 0; image-rendering: pixelated; }

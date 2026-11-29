@@ -1,50 +1,73 @@
-// Gera os ícones PNG do app para o celular (decisão 105), desenhando o mesmo logo de web/icone.svg:
-// fundo vermelho, cabeça (círculo) e corpo (trapézio) brancos. Sem pacotes: o PNG é montado com node:zlib.
+// Gera o ícone do app (decisões 105 e 109): a fechadura-pessoa desenhada em pixel, 16 × 16 quadradinhos,
+// no fundo vermelho da marca, com uma sombra escura para baixo e para a direita (jeito de 16-bit).
+// Sai daqui o web/icone.svg e os PNG do celular. Sem pacotes: o PNG é montado com node:zlib.
 // Uso: node scripts/gerar-icones.mjs
 import { writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 
-const VERMELHO = [0xa3, 0x2d, 0x2d];
-const BRANCO = [0xff, 0xff, 0xff];
+// "." fundo, "W" branco, "S" sombra clara (lado direito), "D" sombra escura no fundo.
+const DESENHO = [
+  "................",
+  "................",
+  "......WWWW......",
+  ".....WWWWWSD....",
+  ".....WWWWWSD....",
+  ".....WWWWWSD....",
+  "......WWWSDD....",
+  ".......WSDD.....",
+  "......WWWSD.....",
+  "......WWWSD.....",
+  ".....WWWWWSD....",
+  ".....WWWWWSD....",
+  "....WWWWWWWSD...",
+  "....WWWWWWWSD...",
+  ".....DDDDDDDD...",
+  "................",
+];
+const CORES = { ".": "#a32d2d", W: "#ffffff", S: "#e6d3c2", D: "#6b1b1b" };
 
-/** O logo no espaço 52 × 52 do SVG. `cantos`: raio do fundo (0 = quadrado inteiro, para iOS e "maskable"). */
-function cor(x, y, cantos) {
-  if (cantos > 0) {
-    const cx = Math.min(Math.max(x, cantos), 52 - cantos);
-    const cy = Math.min(Math.max(y, cantos), 52 - cantos);
-    if ((x - cx) ** 2 + (y - cy) ** 2 > cantos ** 2) return null; // fora do fundo arredondado: transparente
+/**
+ * A grade de quadradinhos. `margem`: quadradinhos de fundo em volta (para o iPhone e o Android, que recortam o
+ * ícone). `cantos`: tira os cantos em degrau (o ícone fica "arredondado" em pixel); null = quadradinho sem cor.
+ */
+function grade(margem, cantos) {
+  const lado = 16 + 2 * margem;
+  const g = Array.from({ length: lado }, (_, y) =>
+    Array.from({ length: lado }, (_, x) => DESENHO[y - margem]?.[x - margem] ?? "."),
+  );
+  if (cantos) {
+    for (const [x, y] of [[0, 0], [1, 0], [0, 1]]) {
+      g[y][x] = g[y][lado - 1 - x] = g[lado - 1 - y][x] = g[lado - 1 - y][lado - 1 - x] = null;
+    }
   }
-  if ((x - 26) ** 2 + (y - 19) ** 2 <= 7.5 ** 2) return BRANCO;
-  if (y >= 25 && y <= 41) {
-    const t = (y - 25) / 16; // o trapézio abre de 21,5–30,5 (em cima) para 18–34 (embaixo)
-    if (x >= 21.5 - 3.5 * t && x <= 30.5 + 3.5 * t) return BRANCO;
-  }
-  return VERMELHO;
+  return g;
 }
 
-/** Desenha com 4 × 4 amostras por pixel (bordas suaves). `escala` < 1 encolhe o logo para a zona segura. */
-function desenhar(tamanho, cantos, escala = 1) {
+function svg(g) {
+  const lado = g.length;
+  const rects = [];
+  g.forEach((linha, y) =>
+    linha.forEach((c, x) => {
+      if (c) rects.push(`<rect x="${x}" y="${y}" width="1" height="1" fill="${CORES[c]}"/>`);
+    }),
+  );
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${lado} ${lado}" shape-rendering="crispEdges">\n  <title>lockin</title>\n  ${rects.join("\n  ")}\n</svg>\n`;
+}
+
+/** Desenha cada quadradinho como um bloco de pixels, sem suavizar (o pixel fica nítido). */
+function desenhar(tamanho, g) {
+  const lado = g.length;
   const px = Buffer.alloc(tamanho * tamanho * 4);
-  const N = 4;
-  for (let py = 0; py < tamanho; py++) {
-    for (let pxx = 0; pxx < tamanho; pxx++) {
-      let r = 0, g = 0, b = 0, a = 0;
-      for (let sy = 0; sy < N; sy++) for (let sx = 0; sx < N; sx++) {
-        const u = ((pxx + (sx + 0.5) / N) / tamanho) * 52;
-        const v = ((py + (sy + 0.5) / N) / tamanho) * 52;
-        // O fundo ocupa tudo; só o desenho branco encolhe para o centro.
-        const fundo = cor(u, v, cantos);
-        if (!fundo) continue;
-        const lu = 26 + (u - 26) / escala, lv = 26 + (v - 26) / escala;
-        const c = cor(lu, lv, 0) === BRANCO ? BRANCO : VERMELHO;
-        r += c[0]; g += c[1]; b += c[2]; a += 255;
-      }
-      const amostras = N * N, i = (py * tamanho + pxx) * 4;
-      const cobertura = a / 255;
-      px[i] = cobertura ? Math.round(r / cobertura) : 0;
-      px[i + 1] = cobertura ? Math.round(g / cobertura) : 0;
-      px[i + 2] = cobertura ? Math.round(b / cobertura) : 0;
-      px[i + 3] = Math.round(a / amostras);
+  for (let y = 0; y < tamanho; y++) {
+    for (let x = 0; x < tamanho; x++) {
+      const c = g[Math.floor((y * lado) / tamanho)][Math.floor((x * lado) / tamanho)];
+      if (!c) continue;
+      const hex = CORES[c];
+      const i = (y * tamanho + x) * 4;
+      px[i] = parseInt(hex.slice(1, 3), 16);
+      px[i + 1] = parseInt(hex.slice(3, 5), 16);
+      px[i + 2] = parseInt(hex.slice(5, 7), 16);
+      px[i + 3] = 255;
     }
   }
   return png(tamanho, px);
@@ -76,9 +99,10 @@ function png(tamanho, rgba) {
 }
 
 const pasta = new URL("../web/", import.meta.url);
-writeFileSync(new URL("icone-192.png", pasta), desenhar(192, 14));
-writeFileSync(new URL("icone-512.png", pasta), desenhar(512, 14));
-// "maskable" (Android recorta em círculo ou gota) e iOS (arredonda sozinho): fundo inteiro, logo na zona segura.
-writeFileSync(new URL("icone-maskable-512.png", pasta), desenhar(512, 0, 0.8));
-writeFileSync(new URL("icone-apple-180.png", pasta), desenhar(180, 0, 0.9));
+writeFileSync(new URL("icone.svg", pasta), svg(grade(0, true)));
+writeFileSync(new URL("icone-192.png", pasta), desenhar(192, grade(0, true)));
+writeFileSync(new URL("icone-512.png", pasta), desenhar(512, grade(0, true)));
+// "maskable" (Android recorta em círculo ou gota) e iOS (arredonda sozinho): fundo inteiro, desenho na zona segura.
+writeFileSync(new URL("icone-maskable-512.png", pasta), desenhar(512, grade(2, false)));
+writeFileSync(new URL("icone-apple-180.png", pasta), desenhar(180, grade(1, false)));
 console.log("Ícones gerados em web/.");

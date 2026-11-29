@@ -97,7 +97,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 - **Fase 4, bloco F** (decisões 82 e 83): no Perfil, "Mudar a rotina" (rota `#/rotina`, `mudarRotina`, `/api/rotina`, mostra
   gasto e meta antes e depois), cintura e fotos de progresso (`registrarCinturaDoDia`, `/api/cintura`) e "Apagar e
   recomeçar" (`servicos/zerar.ts`, `/api/zerar`, exige ZERAR e guarda uma cópia do banco em `dados/` antes).
-- **Visual 8-bit** (decisão 91): molduras de pixel, números e títulos na fonte Press Start 2P, barras em blocos e ícones
+- **Visual 8-bit** (decisões 91 e 109; estilo "menu de RPG" com janelas azuis e seta ▶ dourada; ícone em pixel): molduras de pixel, números e títulos na fonte Press Start 2P, barras em blocos e ícones
   em pixel (`web/pixel.js`, `icone("moeda" | "frango" | "haltere" | "bandeira" | "balanca" | "calendario" | "prato")`).
 - **Nível de definição e barra de progresso** (decisões 92 e 93): definir o corpo pode ter um nível de gordura (Saudável, Em forma,
   Bem definido, da ACE) e uma data; a gordura de hoje vem da medida confiável ou da cintura (RFM, `engine/gordura.ts`),

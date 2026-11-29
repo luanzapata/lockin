@@ -2,7 +2,7 @@
 // Estratégia "rede primeiro": quando há conexão, sempre pega a versão nova (as atualizações aparecem ao reabrir);
 // sem conexão, usa a última cópia guardada. As operações /api nunca são guardadas (os números vêm sempre na hora).
 // No celular (decisão 106), as fotos ficam no próprio aparelho: o pedido "api/fotos/123" é atendido daqui.
-const CACHE = "lockin-telas-v2";
+const CACHE = "lockin-telas-v3";
 const TELAS = [
   "./", "index.html", "estilo.css", "app.js", "ui.js", "dia.js", "cadastro.js", "resumos.js", "perfil.js",
   "alimentos.js", "pixel.js", "icone.svg", "marca.svg", "manifest.webmanifest", "icone-192.png", "icone-512.png",
