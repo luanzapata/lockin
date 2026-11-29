@@ -1,5 +1,6 @@
 // Ícones em pixel (8 x 8) do visual 8-bit (decisão 91): moeda para calorias, coxinha de frango para proteína,
-// haltere para treino, bandeira para a meta, balança para o peso, calendário para a semana e prato para refeição.
+// haltere para treino, bandeira para a meta, balança para o peso, calendário para a semana, prato para refeição, pão para
+// carboidrato e abacate para gordura.
 // Só enfeite: os números continuam no texto ao lado.
 import { html } from "./ui.js";
 
@@ -14,6 +15,8 @@ const CORES = {
   o: "#f4ede0", f: "#9aa3ad", // prato e talher
   A: "#e5484d", v: "#5fbf6a", // maçã e folha
   W: "#4aa3df", L: "#bfe3fa", // gota de água
+  T: "#b9722f", t: "#f3d9a4", // pão: casca e miolo
+  V: "#3f7d3a", u: "#b8d86b", M: "#8a5a2b", // abacate: casca, polpa e caroço
 };
 
 const DESENHOS = {
@@ -25,6 +28,8 @@ const DESENHOS = {
   calendario: [".c....c.", "cccccccc", "dddddddd", "dededed.", "dddddddd", "dedeeded", "dddddddd", "........"],
   prato: ["f.......", "f.oooo..", "foooooo.", "ooo..ooo", "ooo..ooo", "foooooo.", "f.oooo..", "f......."],
   maca: ["....vv..", "....k...", "..kkkkk.", ".kAAAAAk", "kAAAAAAk", "kAAAAAAk", ".kAAAAk.", "..kkkk.."],
+  pao: ["..kkkk..", ".kTTTTk.", "kTttttTk", "kTttttTk", "kTttttTk", "kTttttTk", "kTTTTTTk", ".kkkkkk."],
+  abacate: ["...kk...", "..kVVk..", ".kVuuVk.", ".kuuuuk.", "kVuMMuVk", "kVuMMuVk", ".kVuuVk.", "..kkkk.."],
   agua: ["...kk...", "..kWWk..", ".kWWWWk.", "kWLWWWWk", "kWLWWWWk", "kWWWWWWk", ".kWWWWk.", "..kkkk.."],
 };
 

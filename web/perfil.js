@@ -31,7 +31,8 @@ export async function telaPerfil(alvo) {
         </div>
         ${p.progresso ? barraProgresso(p.progresso) : ""}
         ${destinoHtml({ ...p.previa, destino: p.destino })}
-        <div class="acoes esquerda"><button class="botao" id="mudarMeta" type="button">Mudar a meta</button></div>
+        <div class="acoes esquerda"><button class="botao" id="mudarMeta" type="button">Mudar o objetivo ou a meta</button></div>
+        <p class="suave dica-meta">Troca o objetivo (emagrecer ou definir o corpo), o peso ou a data. Seus dados, dias e pesos continuam.</p>
         <div id="editorMeta"></div>
       </section>
 
@@ -100,14 +101,15 @@ export async function telaPerfil(alvo) {
         <p class="aviso erro" role="alert" hidden id="erroBackup"></p>
       </details>` : ""}
       <details class="zerar">
-        <summary>Começar do zero</summary>
-        <p class="suave">Apaga o cadastro, as metas, os dias, as refeições, os treinos, os pesos e as escolhas, e volta para o cadastro.
+        <summary>Apagar todas as informações</summary>
+        <p class="suave"><strong>Só quer trocar o objetivo?</strong> Use "Mudar o objetivo ou a meta", lá em cima: nada é apagado.</p>
+        <p class="suave">Este botão apaga tudo: o cadastro (nome, altura, idade), as metas, os dias, as refeições, os treinos, os pesos e as escolhas, e volta para o cadastro.
           ${celular ? "Se quiser guardar uma cópia, use antes \"Exportar meus dados\"." : html`Antes de apagar, o app guarda uma cópia de tudo na pasta <code>dados</code>.`}</p>
         <form id="fZerar" class="linha-form" novalidate>
           <label class="campo curto">Digite ZERAR para confirmar
             <input type="text" name="confirmacao" autocomplete="off" placeholder="ZERAR">
           </label>
-          <button class="botao perigo" type="submit">Apagar e recomeçar</button>
+          <button class="botao perigo" type="submit">Apagar tudo e recomeçar</button>
         </form>
         <p class="aviso erro" role="alert" hidden id="erroZerar"></p>
       </details>
@@ -385,7 +387,7 @@ function fonteDoProgresso(pr) {
 function barraProgresso(pr) {
   if (!pr) {
     return html`<p class="suave">Sem barra de chegada: o objetivo é manter o peso. Para ter uma, escolha um nível de definição em
-      <strong>Mudar a meta</strong>.</p>`;
+      <strong>Mudar o objetivo ou a meta</strong>.</p>`;
   }
   const g = pr.tipo === "gordura";
   const un = g ? "%" : " kg";

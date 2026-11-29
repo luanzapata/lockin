@@ -830,3 +830,16 @@ label.escolha:focus-within { border-color: var(--destaque); }
 .lista-dados dd { text-align: right; }
 @media (max-width: 1100px) { .grade-perfil-meio { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 800px) { .grade-perfil-topo, .grade-perfil-meio { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Celular: nada passa da largura da tela ---------- */
+@media (max-width: 560px) {
+  /* Dias da semana na rotina: duas fileiras (4 + 3) em vez de sete colunas apertadas. */
+  .dias { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* Linha da refeição no "algo mudou": o seletor desce para a linha de baixo e ocupa a largura. */
+  .refeicao-topo { flex-wrap: wrap; }
+  .refeicao-topo select { width: 100%; max-width: 100%; margin-left: 0; }
+  /* Ficha de treino: letra menor e quebra de linha nas colunas de números. */
+  .tabela.ficha { font-size: 0.85rem; }
+  .tabela.ficha td:not(:first-child), .tabela.ficha th:not(:first-child) { white-space: normal; }
+  select { max-width: 100%; }
+}

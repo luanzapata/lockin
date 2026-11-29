@@ -484,6 +484,8 @@ export interface RespostasTreino {
   local: string;
   nivel: string;
   divisao: string;
+  /** Decisão 107; respostas antigas, sem foco, ficam com o corpo todo. */
+  foco: string;
 }
 
 export function lerRespostasTreino(e: Record<string, unknown>): RespostasTreino {
@@ -498,6 +500,7 @@ export function lerRespostasTreino(e: Record<string, unknown>): RespostasTreino 
     local: e.local === undefined ? "academia" : texto(e.local, "onde você treina"),
     nivel: texto(e.nivel, "há quanto tempo você treina"),
     divisao: typeof e.divisao === "string" && e.divisao ? e.divisao : "auto",
+    foco: e.foco === undefined ? "equilibrado" : texto(e.foco, "o foco do treino"),
   };
 }
 
@@ -945,6 +948,7 @@ export function estadoDoCadastro(
       niveis: T.niveis.map(({ codigo, nome }) => ({ codigo, nome })),
       locais: T.locais.map(({ codigo, nome }) => ({ codigo, nome })),
       divisoes: T.divisoes.map((d) => ({ codigo: d.codigo, nome: d.nome, descricao: d.descricao, treinos: d.treinos.length })),
+      focos: T.focos.map(({ codigo, nome, descricao }) => ({ codigo, nome, descricao })),
       // Decisão 75: exercícios por grupo, para trocar e adicionar ao montar a própria ficha.
       grupos: T.grupos.map((g) => ({ codigo: g.codigo, nome: g.nome, exercicios: g.academia })),
       diasMinimos: T.regras.diasMinimos,

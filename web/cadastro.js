@@ -1152,7 +1152,7 @@ function escolherComoTreinar(cartao, avancar, ir, estado = {}) {
       </button>
       <button type="button" class="escolha" data-ir="perguntas">
         <strong>Não, monte para mim</strong>
-        <span>Responda 5 perguntas rápidas e receba uma ficha pronta, que você também pode editar.</span>
+        <span>Responda 6 perguntas rápidas e receba uma ficha pronta, que você também pode editar.</span>
       </button>
       <button type="button" class="escolha" data-ir="manual">
         <strong>Só cardio, luta ou esporte</strong>
@@ -1180,23 +1180,27 @@ function perguntasTreino(cartao, estado, aoPropor, voltar) {
   cartao.innerHTML = html`
     <button type="button" class="link" id="voltar">← Voltar</button>
     <h1>Vamos montar seu treino</h1>
-    <p class="suave">Cinco perguntas rápidas. Depois você recebe a ficha de academia pronta e pode trocar os exercícios.</p>
+    <p class="suave">Seis perguntas rápidas. Depois você recebe a ficha de academia pronta e pode trocar os exercícios.</p>
     <form id="f" novalidate>
-      <fieldset class="campo"><legend>1. Em quais dias você pode treinar?</legend>
+      <fieldset class="campo"><legend>1. O que você mais quer desenvolver?</legend>
+        <div class="escolhas">${m.focos.map((x) => html`<label class="escolha ${r.foco === x.codigo ? "marcada" : ""}">
+          <input type="radio" name="foco" value="${x.codigo}" ${r.foco === x.codigo ? "checked" : ""}><strong>${x.nome}</strong><span>${x.descricao}</span></label>`)}</div>
+      </fieldset>
+      <fieldset class="campo"><legend>2. Em quais dias você pode treinar?</legend>
         <div class="opcoes">${DIAS_CURTOS.map((d, i) => html`<label><input type="checkbox" name="dia" value="${i}" ${r.diasDisponiveis.includes(i) ? "checked" : ""}> ${d}</label>`)}</div>
       </fieldset>
-      <fieldset class="campo"><legend>2. Quantos dias por semana você quer treinar?</legend>
+      <fieldset class="campo"><legend>3. Quantos dias por semana você quer treinar?</legend>
         <div class="opcoes">${quantos.map((n) => html`<label><input type="radio" name="quantos" value="${n}" ${r.diasPorSemana === n ? "checked" : ""}> ${n}</label>`)}</div>
       </fieldset>
-      <label class="campo curto">3. Quanto tempo você tem para cada treino?
+      <label class="campo curto">4. Quanto tempo você tem para cada treino?
         <select name="minutos">
           ${[30, 45, 60, 75, 90, 120].map((n) => html`<option value="${n}" ${r.minutos === n ? "selected" : ""}>${n} minutos</option>`)}
         </select>
       </label>
-      <fieldset class="campo"><legend>4. Há quanto tempo você treina?</legend>
+      <fieldset class="campo"><legend>5. Há quanto tempo você treina?</legend>
         <div class="opcoes coluna">${m.niveis.map((n) => html`<label><input type="radio" name="nivel" value="${n.codigo}" ${r.nivel === n.codigo ? "checked" : ""}> ${n.nome}</label>`)}</div>
       </fieldset>
-      <fieldset class="campo"><legend>5. Tem preferência de divisão do treino?</legend>
+      <fieldset class="campo"><legend>6. Tem preferência de divisão do treino?</legend>
         <div class="opcoes coluna">
           <label><input type="radio" name="divisao" value="auto" ${r.divisao === "auto" ? "checked" : ""}> <span><strong>Deixe o app escolher</strong> <span class="suave">(recomendado)</span></span></label>
           ${m.divisoes.map((d) => html`<label><input type="radio" name="divisao" value="${d.codigo}" ${r.divisao === d.codigo ? "checked" : ""}>
@@ -1209,17 +1213,22 @@ function perguntasTreino(cartao, estado, aoPropor, voltar) {
   window.scrollTo(0, 0);
   cartao.querySelector("#voltar").addEventListener("click", voltar);
   const f = cartao.querySelector("#f");
+  f.addEventListener("change", (ev) => {
+    if (ev.target.name !== "foco") return;
+    f.querySelectorAll("[name=foco]").forEach((x) => x.closest(".escolha").classList.toggle("marcada", x.checked));
+  });
   f.addEventListener("submit", (ev) => {
     ev.preventDefault();
     enviando(cartao, f.querySelector("[type=submit]"), async () => {
       const marcado = (nome) => f.querySelector(`[name=${nome}]:checked`)?.value;
+      if (!marcado("foco")) throw new Error("Escolha o que você mais quer desenvolver.");
       const diasDisponiveis = [...f.querySelectorAll("[name=dia]:checked")].map((x) => Number(x.value));
       if (diasDisponiveis.length === 0) throw new Error("Marque os dias em que você pode treinar.");
       if (!marcado("quantos")) throw new Error("Escolha quantos dias por semana quer treinar.");
       if (!marcado("nivel")) throw new Error("Escolha há quanto tempo você treina.");
       const respostas = {
         diasDisponiveis, diasPorSemana: Number(marcado("quantos")), minutos: Number(f.minutos.value),
-        local: "academia", nivel: marcado("nivel"), divisao: marcado("divisao") ?? "auto",
+        local: "academia", nivel: marcado("nivel"), divisao: marcado("divisao") ?? "auto", foco: marcado("foco"),
       };
       const ficha = await api("cadastro/treino/propor", { body: respostas });
       m.respostas = respostas;

@@ -144,3 +144,62 @@ describe("config/treino.json", () => {
     expect(codigoErro(() => carregarConfigTreino(ruim))).toBe("CATALOGO_INVALIDO");
   });
 });
+
+describe("foco do treino (decisão 107)", () => {
+  const INFERIORES = new Set(["pernas", "posterior", "panturrilha"]);
+  /** Quantos exercícios de pernas e glúteos e quantos da parte de cima, somando a semana. */
+  const volume = (e: EntradaTreino) => {
+    const f = montarTreino(e, T);
+    let baixo = 0;
+    let cima = 0;
+    for (const t of f.treinos) for (const x of t.exercicios) {
+      if (x.grupo === "abdomen") continue;
+      if (INFERIORES.has(x.grupo)) baixo += t.diasDaSemana.length;
+      else cima += t.diasDaSemana.length;
+    }
+    return { baixo, cima, ficha: f };
+  };
+
+  it("sem foco, fica o corpo todo (respostas antigas continuam iguais)", () => {
+    const f = montarTreino(BASE, T);
+    expect(f.foco.codigo).toBe("equilibrado");
+    expect(f.treinos).toEqual(montarTreino({ ...BASE, foco: "equilibrado" }, T).treinos);
+  });
+
+  it("pernas e glúteos no ABC: dois dos três treinos são de pernas e há mais volume embaixo", () => {
+    const { baixo, cima, ficha } = volume({ ...BASE, nivel: "intermediario", divisao: "ABC", foco: "inferiores" });
+    expect(ficha.treinos.map((t) => t.exercicios[0]!.grupo)).toEqual(["pernas", "costas", "posterior"]);
+    expect(baixo).toBeGreaterThan(cima);
+    expect(volume({ ...BASE, nivel: "intermediario", divisao: "ABC" }).baixo).toBeLessThan(baixo);
+  });
+
+  it("em toda divisão, o foco em pernas dá mais volume embaixo e o foco na parte de cima, em cima", () => {
+    for (const d of T.divisoes) {
+      const dias = Math.max(d.treinos.length, 3);
+      const e = { ...BASE, diasDisponiveis: [0, 1, 2, 3, 4, 5, 6], diasPorSemana: dias, minutos: 90, nivel: "intermediario", divisao: d.codigo };
+      const base = volume(e);
+      const baixo = volume({ ...e, foco: "inferiores" });
+      const cima = volume({ ...e, foco: "superiores" });
+      expect(baixo.baixo / (baixo.baixo + baixo.cima)).toBeGreaterThan(base.baixo / (base.baixo + base.cima));
+      expect(cima.cima / (cima.baixo + cima.cima)).toBeGreaterThanOrEqual(base.cima / (base.baixo + base.cima));
+      // Sem largar a outra parte: os dois lados aparecem na semana.
+      expect(baixo.cima).toBeGreaterThan(0);
+      expect(cima.baixo).toBeGreaterThan(0);
+    }
+  });
+
+  it("o foco não muda os dias nem as 48 h entre treinos iguais", () => {
+    const e = { ...BASE, diasPorSemana: 4, nivel: "intermediario", divisao: "auto" };
+    const a = montarTreino(e, T);
+    const b = montarTreino({ ...e, foco: "inferiores" }, T);
+    expect(b.divisao).toEqual(a.divisao);
+    expect(b.treinos.map((t) => t.diasDaSemana)).toEqual(a.treinos.map((t) => t.diasDaSemana));
+  });
+
+  it("recusa foco desconhecido e foco que muda as letras da divisão", () => {
+    expect(codigoErro(() => montarTreino({ ...BASE, foco: "bracos" }, T))).toBe("ENTRADA_INVALIDA");
+    const ruim = structuredClone(treinoJson) as unknown as NonNullable<Parameters<typeof carregarConfigTreino>[0]>;
+    ruim.focos.lista[1]!.divisoes!.AB = ruim.focos.lista[1]!.divisoes!.AB!.slice(0, 1);
+    expect(codigoErro(() => carregarConfigTreino(ruim))).toBe("CATALOGO_INVALIDO");
+  });
+});

@@ -48,6 +48,48 @@
       { "letra": "E", "nome": "Braços e abdômen", "grupos": [["biceps", 2], ["triceps", 2], ["abdomen", 2]] }
     ] }
   ],
+  "focos": {
+    "fonte": "Foco do treino (decisão 107). ACSM 2009 (Progression models in resistance training for healthy adults): para priorizar um grupo muscular, ele vem primeiro na sessão e recebe mais volume (princípio da prioridade). A divisão, os dias e as 48 h entre treinos iguais continuam os mesmos; só muda o que entra em cada treino.",
+    "lista": [
+      { "codigo": "equilibrado", "nome": "O corpo todo", "descricao": "Divisão clássica de academia, sem prioridade para uma parte." },
+      { "codigo": "inferiores", "nome": "Pernas e glúteos", "descricao": "Mais exercícios e mais dias para pernas e glúteos, sem largar a parte de cima.", "divisoes": {
+        "FB": [
+          { "letra": "A", "nome": "Corpo inteiro, mais pernas e glúteos", "grupos": [["pernas", 2], ["posterior", 2], ["costas", 1], ["peito", 1], ["ombros", 1], ["abdomen", 1]] }
+        ],
+        "AB": [
+          { "letra": "A", "nome": "Pernas e glúteos", "grupos": [["pernas", 2], ["posterior", 2], ["panturrilha", 1], ["abdomen", 1]] },
+          { "letra": "B", "nome": "Glúteos e parte de cima", "grupos": [["posterior", 2], ["costas", 2], ["peito", 1], ["ombros", 1], ["triceps", 1], ["biceps", 1]] }
+        ],
+        "ABC": [
+          { "letra": "A", "nome": "Pernas (frente da coxa) e panturrilha", "grupos": [["pernas", 3], ["posterior", 1], ["panturrilha", 1], ["abdomen", 1]] },
+          { "letra": "B", "nome": "Peito, costas, ombros e braços", "grupos": [["costas", 2], ["peito", 2], ["ombros", 1], ["biceps", 1], ["triceps", 1]] },
+          { "letra": "C", "nome": "Glúteos e posterior de coxa", "grupos": [["posterior", 3], ["pernas", 2], ["abdomen", 1]] }
+        ],
+        "ABCD": [
+          { "letra": "A", "nome": "Pernas (frente da coxa)", "grupos": [["pernas", 3], ["panturrilha", 1], ["abdomen", 1]] },
+          { "letra": "B", "nome": "Peito, ombros e tríceps", "grupos": [["peito", 2], ["ombros", 2], ["triceps", 2]] },
+          { "letra": "C", "nome": "Glúteos e posterior de coxa", "grupos": [["posterior", 3], ["pernas", 2]] },
+          { "letra": "D", "nome": "Costas, bíceps e abdômen", "grupos": [["costas", 3], ["biceps", 2], ["abdomen", 1]] }
+        ],
+        "ABCDE": [
+          { "letra": "A", "nome": "Pernas (frente da coxa)", "grupos": [["pernas", 3], ["panturrilha", 1]] },
+          { "letra": "B", "nome": "Peito, ombros e tríceps", "grupos": [["peito", 2], ["ombros", 2], ["triceps", 2]] },
+          { "letra": "C", "nome": "Glúteos e posterior de coxa", "grupos": [["posterior", 3], ["pernas", 1], ["abdomen", 1]] },
+          { "letra": "D", "nome": "Costas e bíceps", "grupos": [["costas", 3], ["biceps", 2]] },
+          { "letra": "E", "nome": "Pernas completas e abdômen", "grupos": [["pernas", 2], ["posterior", 2], ["panturrilha", 1], ["abdomen", 1]] }
+        ]
+      } },
+      { "codigo": "superiores", "nome": "Parte de cima", "descricao": "Mais exercícios para peito, costas, ombros e braços, sem largar as pernas.", "divisoes": {
+        "FB": [
+          { "letra": "A", "nome": "Corpo inteiro, mais a parte de cima", "grupos": [["peito", 2], ["costas", 2], ["ombros", 1], ["pernas", 1], ["posterior", 1], ["biceps", 1], ["triceps", 1]] }
+        ],
+        "AB": [
+          { "letra": "A", "nome": "Peito, costas, ombros e braços", "grupos": [["peito", 2], ["costas", 2], ["ombros", 2], ["biceps", 1], ["triceps", 1]] },
+          { "letra": "B", "nome": "Pernas, ombros e braços", "grupos": [["pernas", 2], ["posterior", 1], ["ombros", 1], ["biceps", 1], ["triceps", 1], ["abdomen", 1]] }
+        ]
+      } }
+    ]
+  },
   "recomendacao": {
     "fonte": "ACSM 2009: iniciantes, corpo inteiro 2 a 3 dias; intermediários, corpo inteiro 3 dias ou superiores/inferiores 4 dias; avançados, divisões por grupo 4 a 6 dias. ACSM 2011: cada grupo 2 a 3 vezes por semana, por isso com 4 a 6 dias o app prefere AB ou ABC, com que cada grupo cai ao menos 2 vezes (com 5 dias, ABC deixaria um treino 1 vez só)",
     "porDias": {

@@ -749,8 +749,8 @@ function macrosHtml(pr, metaKcal, agua = null) {
     <div class="macros">
       ${barraMeta("Calorias", "moeda", pr.kcalMarcada, metaKcal, "kcal")}
       ${barraMeta("Proteína", "frango", pr.consumidaG, pr.metaG, "g")}
-      ${pr.macros ? barraMeta("Gordura", "prato", pr.macros.gordura.consumidaG, pr.macros.gordura.metaG, "g") : ""}
-      ${pr.macros ? barraMeta("Carboidrato", "prato", pr.macros.carboidrato.consumidaG, pr.macros.carboidrato.metaG, "g") : ""}
+      ${pr.macros ? barraMeta("Gordura", "abacate", pr.macros.gordura.consumidaG, pr.macros.gordura.metaG, "g") : ""}
+      ${pr.macros ? barraMeta("Carboidrato", "pao", pr.macros.carboidrato.consumidaG, pr.macros.carboidrato.metaG, "g") : ""}
       ${agua ? aguaHtml(agua) : ""}
     </div>`;
 }

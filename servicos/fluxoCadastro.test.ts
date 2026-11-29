@@ -318,7 +318,7 @@ describe("montador de treino (SPEC 3.8, decisão 46)", () => {
     ateTreinos();
     const f = proporTreino(db, u, RESPOSTAS);
     expect(f.treinos.map((t) => t.letra)).toEqual(["A", "B", "C"]);
-    expect(estadoDoCadastro(db, u, HOJE).montadorTreino.respostas).toEqual(RESPOSTAS);
+    expect(estadoDoCadastro(db, u, HOJE).montadorTreino.respostas).toEqual({ ...RESPOSTAS, foco: "equilibrado" });
   });
 
   it("salvar: cada treino vira um treino planejado com a musculação do catálogo e a ficha de exercícios", () => {

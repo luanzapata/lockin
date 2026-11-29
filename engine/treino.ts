@@ -1,6 +1,6 @@
 /**
  * Montador de treino (SPEC 3.8, decisões 30 e 46). A partir dos dias disponíveis, de quantos dias a pessoa
- * quer treinar, do tempo por sessão, do local, do nível e da divisão preferida (ou "o app escolhe"),
+ * quer treinar, do tempo por sessão, do local, do nível, do foco (decisão 107) e da divisão preferida (ou "o app escolhe"),
  * propõe a ficha: quais dias, qual treino em cada dia (A, B, C...), exercícios, séries e repetições.
  *
  * Regras (todas em config/treino.json, com fonte):
@@ -25,6 +25,8 @@ export interface EntradaTreino {
   nivel: string;
   /** Código da divisão ou "auto" (o app escolhe). */
   divisao: string;
+  /** Foco (decisão 107): código de config/treino.json; sem ele, o primeiro (o corpo todo). */
+  foco?: string;
   /** Exercícios trocados pela pessoa: chave "A-0" (treino e posição) → nome de outro exercício do mesmo grupo. */
   trocas?: Record<string, string>;
 }
@@ -54,6 +56,7 @@ export type AvisoTreino =
 
 export interface FichaProposta {
   divisao: { codigo: string; nome: string };
+  foco: { codigo: string; nome: string };
   local: LocalTreino;
   atividade: string;
   minutos: number;
@@ -126,6 +129,7 @@ export function montarTreino(e: EntradaTreino, T: ConfigTreino): FichaProposta {
   if (!Number.isInteger(e.minutos) || e.minutos <= 0) invalido("Informe quanto tempo você tem por treino.");
   const local = T.locais.find((l) => l.codigo === e.local) ?? invalido("Escolha onde você treina.");
   const nivel = T.niveis.find((n) => n.codigo === e.nivel) ?? invalido("Escolha há quanto tempo você treina.");
+  const foco = e.foco === undefined ? T.focos[0]! : (T.focos.find((f) => f.codigo === e.foco) ?? invalido("Escolha o foco do treino."));
 
   const dias = espalharDias(disponiveis, e.diasPorSemana);
   const cabe = (d: DivisaoTreino) => d.treinos.length <= e.diasPorSemana;
@@ -149,7 +153,8 @@ export function montarTreino(e: EntradaTreino, T: ConfigTreino): FichaProposta {
   }
 
   const quantos = exerciciosQueCabem(e.minutos, nivel, T);
-  const treinos = divisao.treinos.map((t): TreinoProposto => {
+  // Com foco, os mesmos treinos (letras e dias) recebem outros grupos, o prioritário primeiro (ACSM 2009).
+  const treinos = (foco.divisoes?.[divisao.codigo] ?? divisao.treinos).map((t): TreinoProposto => {
     const exercicios: ExercicioProposto[] = [];
     for (const [codigo, qtd] of t.grupos) {
       const grupo = T.grupos.find((g) => g.codigo === codigo)!;
@@ -191,6 +196,7 @@ export function montarTreino(e: EntradaTreino, T: ConfigTreino): FichaProposta {
 
   return {
     divisao: { codigo: divisao.codigo, nome: divisao.nome },
+    foco: { codigo: foco.codigo, nome: foco.nome },
     local: local.codigo,
     atividade: local.atividade,
     minutos: e.minutos,

@@ -322,6 +322,15 @@ export interface DivisaoTreino {
   treinos: { letra: string; nome: string; grupos: [string, number][] }[];
 }
 
+/** Foco do treino (decisão 107): troca o que entra em cada treino de uma divisão, mantendo as letras. */
+export interface FocoTreino {
+  codigo: string;
+  nome: string;
+  descricao: string;
+  /** Treinos por divisão; a divisão que não aparece fica como está. */
+  divisoes?: Record<string, DivisaoTreino["treinos"]>;
+}
+
 export interface GrupoMuscular {
   codigo: string;
   nome: string;
@@ -343,6 +352,8 @@ export interface ConfigTreino {
   niveis: NivelTreino[];
   locais: { codigo: LocalTreino; nome: string; atividade: string; fonte: string }[];
   divisoes: DivisaoTreino[];
+  /** O primeiro é o padrão (sem prioridade). */
+  focos: FocoTreino[];
   /** Divisão recomendada por dias de treino ("1" a "6") e nível. */
   recomendacao: Record<string, Record<string, string>>;
   grupos: GrupoMuscular[];
@@ -354,7 +365,8 @@ const REGRAS_TREINO = [
 ] as const;
 
 // O arquivo guarda cada regra com valor, fonte e status; o motor usa só os valores.
-export interface ArquivoTreino extends Omit<ConfigTreino, "regras" | "recomendacao"> {
+export interface ArquivoTreino extends Omit<ConfigTreino, "regras" | "recomendacao" | "focos"> {
+  focos: { fonte: string; lista: FocoTreino[] };
   regras: Record<string, EntradaParametro>;
   recomendacao: { fonte: string; porDias: Record<string, Record<string, string>> };
 }
@@ -392,6 +404,18 @@ export function carregarConfigTreino(arquivo: ArquivoTreino = treinoJson as unkn
       if (!(Number.isInteger(q) && q > 0)) erro(`divisão "${d.codigo}": quantidade inválida em "${g}".`);
     }
   }
+  if (!arquivo.focos?.fonte || !(arquivo.focos.lista?.length > 0)) erro("focos sem fonte ou vazios.");
+  for (const f of arquivo.focos.lista) {
+    for (const [cod, treinos] of Object.entries(f.divisoes ?? {})) {
+      const d = arquivo.divisoes.find((x) => x.codigo === cod) ?? erro(`foco "${f.codigo}" usa divisão desconhecida "${cod}".`);
+      const letras = (l: { letra: string }[]) => l.map((t) => t.letra).join();
+      if (letras(treinos) !== letras(d.treinos)) erro(`foco "${f.codigo}" muda os treinos da divisão "${cod}".`);
+      for (const t of treinos) for (const [g, q] of t.grupos) {
+        if (!grupos.has(g)) erro(`foco "${f.codigo}" usa grupo desconhecido "${g}".`);
+        if (!(Number.isInteger(q) && q > 0)) erro(`foco "${f.codigo}": quantidade inválida em "${g}".`);
+      }
+    }
+  }
   for (let dias = regras.diasMinimos!; dias <= regras.diasMaximos!; dias++) {
     const linha = arquivo.recomendacao.porDias[String(dias)];
     if (!linha) erro(`falta a recomendação para ${dias} dia(s).`);
@@ -401,7 +425,7 @@ export function carregarConfigTreino(arquivo: ArquivoTreino = treinoJson as unkn
       if (arquivo.divisoes.find((d) => d.codigo === cod)!.treinos.length > dias) erro(`recomendação com mais treinos que dias (${dias}).`);
     }
   }
-  return { ...arquivo, regras: regras as ConfigTreino["regras"], recomendacao: arquivo.recomendacao.porDias };
+  return { ...arquivo, regras: regras as ConfigTreino["regras"], recomendacao: arquivo.recomendacao.porDias, focos: arquivo.focos.lista };
 }
 
 export const PARAMETROS: Parametros = carregarParametros();
