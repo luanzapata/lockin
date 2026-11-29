@@ -1,5 +1,5 @@
 // Gera o ícone do app (decisões 105 e 109): a fechadura-pessoa desenhada em pixel, 16 × 16 quadradinhos,
-// no fundo vermelho da marca, com uma sombra escura para baixo e para a direita (jeito de 16-bit).
+// no fundo azul das janelas do app, com uma sombra escura para baixo e para a direita (jeito de 16-bit).
 // Sai daqui o web/icone.svg e os PNG do celular. Sem pacotes: o PNG é montado com node:zlib.
 // Uso: node scripts/gerar-icones.mjs
 import { writeFileSync } from "node:fs";
@@ -24,7 +24,7 @@ const DESENHO = [
   ".....DDDDDDDD...",
   "................",
 ];
-const CORES = { ".": "#a32d2d", W: "#ffffff", S: "#e6d3c2", D: "#6b1b1b" };
+const CORES = { ".": "#22339a", W: "#ffffff", S: "#b3bde9", D: "#0b1250" };
 
 /**
  * A grade de quadradinhos. `margem`: quadradinhos de fundo em volta (para o iPhone e o Android, que recortam o

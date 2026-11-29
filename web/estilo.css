@@ -845,7 +845,7 @@ label.escolha:focus-within { border-color: var(--destaque); }
 }
 
 /* ---------- Menu de RPG (decisão 109): fundo azul-noite, janelas azuis com borda branca dupla, seta ▶ dourada na
-   opção escolhida e botão principal dourado. O vermelho da marca fica no ícone; verde, amarelo e vermelho
+   opção escolhida e botão principal dourado. Verde, amarelo e vermelho
    continuam com o sentido do semáforo e sempre vêm com o nome da cor. ---------- */
 :root {
   --fundo: #0a0e27;
