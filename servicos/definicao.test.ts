@@ -104,3 +104,39 @@ describe("definir o corpo com nível de definição (decisão 92)", () => {
     expect(perfilDoUsuario(db, u, INICIO).progresso).toMatchObject({ tipo: "peso", alvoKg: 80 });
   });
 });
+
+import { recomposicaoMantendoOPeso } from "../engine/gordura";
+import { PARAMETROS as P } from "../engine/config";
+import { planoDaSemana } from "./semana";
+
+describe("chegar ao % de gordura mantendo o peso (decisão 116)", () => {
+  it("o motor troca gordura por músculo no ritmo de massa magra por semana", () => {
+    // 73 kg, de 19,3% para 13%: 4,6 kg de gordura saem e 4,6 kg de músculo entram, a 0,1 kg por semana
+    const r = recomposicaoMantendoOPeso({ pesoKg: 73, inicialPct: 19.3, alvoPct: 13, hoje: "2026-11-30" }, P)!;
+    expect(r.kgATrocar).toBeCloseTo(4.599, 3);
+    expect(r.dias).toBe(Math.ceil((4.599 / P.recomposicaoMassaMagraKgSemana) * 7));
+    expect(r.ritmo.pctPorSemana).toBeCloseTo((6.3 / r.dias) * 7, 6);
+    expect(recomposicaoMantendoOPeso({ pesoKg: 73, inicialPct: 12, alvoPct: 13, hoje: "2026-11-30" }, P)).toBeNull();
+  });
+
+  it("salva a meta com o peso de hoje, sem déficit, e a data estimada; os níveis mostram as duas formas", () => {
+    const { db, u } = pronto();
+    const n = niveisDeDefinicaoDoCadastro(db, u, { cinturaCm: 100 }, INICIO).niveis.find((x) => x.nivel === "em_forma")!;
+    expect(n.mantendoOPeso!.dataAlvo > n.dataSugerida!).toBe(true); // mantendo o peso leva mais tempo
+    const r = mudarMeta(db, u, { objetivo: "recomposicao", nivel: "em_forma", caminho: "manter", cinturaCm: 100 }, INICIO);
+    const meta = obterMetaAtiva(db, u)!;
+    expect(meta).toMatchObject({ objetivo: "recomposicao", modo: "manter", pesoAlvoKg: 90, dataAlvo: n.mantendoOPeso!.dataAlvo, gordura: { nivel: "em_forma", metodo: "cintura" } });
+    expect(r.previa.deficit.D).toBe(0);
+    expect(planoDaSemana(db, u, INICIO).deficit.D).toBe(0);
+    expect(r.destino.gordura!.ritmo!.dataAlvo).toBe(n.mantendoOPeso!.dataAlvo);
+  });
+
+  it("a barra de progresso anda pela cintura", () => {
+    const { db, u } = pronto();
+    mudarMeta(db, u, { objetivo: "recomposicao", nivel: "em_forma", caminho: "manter", cinturaCm: 100 }, INICIO);
+    registrarCinturaDoDia(db, u, 97, somarDias(INICIO, 30));
+    const pr = perfilDoUsuario(db, u, somarDias(INICIO, 30)).progresso!;
+    expect(pr).toMatchObject({ tipo: "gordura" });
+    expect((pr as { atualPct: number }).atualPct).toBeLessThan(28.4);
+  });
+});

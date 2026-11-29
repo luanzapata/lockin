@@ -73,6 +73,8 @@ export interface Parametros {
   deurenbergFatorIdade: number;
   deurenbergMasculino: number;
   deurenbergConstante: number;
+  /** Decisão 116: massa magra ganha por semana ao definir o corpo mantendo o peso (Benito 2020, quem já treina). */
+  recomposicaoMassaMagraKgSemana: number;
   gorduraDefinidoMasculino: number;
   gorduraEmFormaMasculino: number;
   gorduraMediaMasculino: number;
@@ -111,7 +113,7 @@ const NUMERICOS = [
   "gorduraFracaoEnergia", "kcalPorGramaProteina", "kcalPorGramaCarboidrato", "kcalPorGramaGordura",
   "ganhoRitmoDevagarPctSemana", "ganhoRitmoRapidoPctSemana", "ganhoSuperavitDevagarFracao", "ganhoSuperavitRapidoFracao",
   "proteinaGanharGPorKg", "imcObesidade", "proteinaComMusculacaoGPorKg",
-  "deurenbergFatorImc", "deurenbergFatorIdade", "deurenbergMasculino", "deurenbergConstante",
+  "deurenbergFatorImc", "deurenbergFatorIdade", "deurenbergMasculino", "deurenbergConstante", "recomposicaoMassaMagraKgSemana",
 ] as const;
 
 function erroParametro(nome: string, motivo: string): never {

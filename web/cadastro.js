@@ -1640,7 +1640,9 @@ const ORDEM_NIVEIS = ["media", "em_forma", "definido"];
 export function blocoDefinicao(caixa, { hoje, atual, aoMudar, caixaCintura = null }) {
   let dados = null;
   let nivel = atual?.gordura?.nivel ?? "";
-  let data = atual?.gordura ? atual.dataAlvo : "";
+  let data = atual?.gordura && atual.modo === "data" ? atual.dataAlvo : "";
+  // Decisão 116: "perder" (o peso desce até o de chegada) ou "manter" (mesmo peso, trocando gordura por músculo).
+  let caminho = atual?.gordura && atual.modo === "manter" ? "manter" : "perder";
   let cintura = null;
 
   // Decisão 113: a cintura é opcional e fica numa caixa própria (acima das fotos), desenhada uma vez só para não perder
@@ -1695,13 +1697,37 @@ export function blocoDefinicao(caixa, { hoje, atual, aoMudar, caixaCintura = nul
               </label>`;
           })}
         </div>
-        ${nivel ? html`
+        ${nivel ? (() => {
+          const n = d.niveis.find((x) => x.nivel === nivel);
+          const m = n?.mantendoOPeso;
+          return html`
+          <fieldset class="campo">
+            <legend>Como você quer chegar a ${nf(n.alvoPct)}%?</legend>
+            <div class="escolhas">
+              <label class="escolha ${caminho === "perder" ? "marcada" : ""}">
+                <input type="radio" name="caminho" value="perder" ${caminho === "perder" ? "checked" : ""}>
+                <strong>Perdendo peso: chegar perto de ${nf(n.pesoAlvoKg, 1)} kg</strong>
+                <span>Come um pouco menos que o gasto e a gordura sai. É o caminho mais rápido.${ritmo(n.ritmo)}</span>
+              </label>
+              ${m ? html`<label class="escolha ${caminho === "manter" ? "marcada" : ""}">
+                <input type="radio" name="caminho" value="manter" ${caminho === "manter" ? "checked" : ""}>
+                <strong>Mantendo o peso de ${nf(d.pesoKg, 1)} kg</strong>
+                <span>Come o que gasta e a musculação troca cerca de ${nf(m.kgATrocar, 1)} kg de gordura por músculo. Leva mais tempo:
+                  chegada por volta de ${dataBr(m.dataAlvo)}.${ritmo(m.ritmo)}</span>
+              </label>` : ""}
+            </div>
+          </fieldset>
+          ${caminho === "perder" ? html`
           <label class="campo curto">Chegar até
             <input type="date" name="dataDef" min="${hoje}" value="${data}">
             <small class="suave">A data sugerida é a primeira com ritmo tranquilo. Dá para escolher outra.</small>
           </label>
           <p class="suave dica">O peso de chegada supõe que os músculos ficam iguais e só a gordura sai. Se você ganhar músculo,
-            chega ao mesmo % de gordura com um pouco mais de peso, e tudo bem.</p>` : ""}`
+            chega ao mesmo % de gordura com um pouco mais de peso, e tudo bem.</p>` : html`
+          <p class="suave dica">A data é uma estimativa, com o ganho de músculo de quem já treina (cerca de 0,1 kg por semana).
+            Musculação e proteína todos os dias são o que faz a troca. Meça a cintura a cada duas semanas: é ela que mostra o
+            avanço, já que a balança quase não muda.</p>`}`;
+        })() : ""}`
       : d ? html`<p class="suave">Não deu para estimar a sua gordura. Informe a cintura.</p>` : html`<p class="suave">Carregando…</p>`}`;
   };
 
@@ -1734,6 +1760,12 @@ export function blocoDefinicao(caixa, { hoje, atual, aoMudar, caixaCintura = nul
     }
   });
   caixa.addEventListener("change", (ev) => {
+    if (ev.target.name === "caminho") {
+      caminho = ev.target.value;
+      desenhar();
+      aoMudar();
+      return;
+    }
     if (ev.target.name !== "nivel") return;
     nivel = ev.target.value;
     const n = dados?.niveis.find((x) => x.nivel === nivel);
@@ -1747,6 +1779,7 @@ export function blocoDefinicao(caixa, { hoje, atual, aoMudar, caixaCintura = nul
     /** Parte da definição da meta; null quando falta a data. */
     ler() {
       if (!nivel) return { cinturaCm: cintura };
+      if (caminho === "manter") return { nivel, caminho, cinturaCm: cintura };
       return data ? { nivel, dataAlvo: data, cinturaCm: cintura } : null;
     },
     comNivel: () => nivel !== "",
@@ -1848,7 +1881,7 @@ export function destinoHtml(p) {
       <div class="destino-colunas">
         <div><span class="suave">Gordura hoje</span><strong>${nf(g.inicialPct, 1)}%</strong><small>${nf(d.pesoAtualKg, 1)} kg</small></div>
         <div class="destino-seta" aria-hidden="true">→</div>
-        <div><span class="suave">Meta · ${NIVEIS[g.nivel].titulo}</span><strong>${nf(g.alvoPct)}%</strong><small>perto de ${nf(d.pesoAlvoKg, 1)} kg</small></div>
+        <div><span class="suave">Meta · ${NIVEIS[g.nivel].titulo}</span><strong>${nf(g.alvoPct)}%</strong><small>${d.mantendoOPeso ? "mantendo" : "perto de"} ${nf(d.pesoAlvoKg, 1)} kg</small></div>
       </div>` : html`
       <div class="destino-colunas">
         <div><span class="suave">Hoje</span><strong>${nf(d.pesoAtualKg, 1)} kg</strong><small>IMC ${nf(d.imcAtual, 1)}</small></div>
@@ -1859,7 +1892,7 @@ export function destinoHtml(p) {
       ${faixaHtml(d.faixaSaudavel, d.pesoAtualKg, comData ? d.pesoAlvoKg : null)}
       <ul class="destino-lista">
         ${g?.ritmo ? html`<li><strong>Ritmo:</strong> cerca de ${nf(g.ritmo.pctPorSemana, 2)}% de gordura a menos por semana
-          (${nf(g.ritmo.pctPorMes, 1)}% por mês). Chega a ${nf(g.alvoPct)}% em ${dataBr(p.deficit.dataAlvo)}.</li>` : ""}
+          (${nf(g.ritmo.pctPorMes, 1)}% por mês). Chega a ${nf(g.alvoPct)}% em ${dataBr(g.ritmo.dataAlvo)}${d.mantendoOPeso ? ", mantendo o peso" : ""}.</li>` : ""}
         ${semanas !== null && !ganhar ? html`<li><strong>Chegada:</strong> ${dataBr(p.deficit.dataAlvo)} (cerca de ${nf(semanas)} semanas)</li>` : ""}
         <li><strong>Proteína por dia:</strong> cerca de ${nf(d.proteina.gramas)} g (${nf(d.proteina.gPorKg, 1)} g por kg${d.proteina.musculacao ? ", mais alta porque você faz musculação" : ""})</li>
         <li><strong>Calorias por dia:</strong> ${p.metaCalorica !== null ? `${nf(p.metaCalorica)} kcal` : "aparecem depois que você preencher a rotina"}</li>
@@ -2062,7 +2095,7 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
   };
 
   const desenharPrevia = (p) => {
-    caixa.innerHTML = html`${emagrecer || ganhar || p.destino.gordura ? ritmoHtml(p) : ""}${destinoHtml(p)}`;
+    caixa.innerHTML = html`${emagrecer || ganhar || (p.destino.gordura && !p.destino.mantendoOPeso) ? ritmoHtml(p) : ""}${destinoHtml(p)}`;
     caixa.querySelectorAll("[data-usar]").forEach((b) => b.addEventListener("click", () => usarData(b.dataset.usar)));
   };
 

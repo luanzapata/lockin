@@ -26,8 +26,8 @@ export async function telaPerfil(alvo) {
       <section class="cartao">
         <h2 class="com-icone">${icone("bandeira")}Sua meta</h2>
         <p class="meta-titulo">${OBJETIVOS[objetivoDe(m)].titulo}
-          <span class="suave">· ${manter ? `peso de referência ${nf(m.pesoAlvoKg, 1)} kg`
-            : m.gordura ? `${NIVEIS[m.gordura.nivel].titulo}, ${nf(m.gordura.alvoPct)}% de gordura até ${dataBr(m.dataAlvo)}`
+          <span class="suave">· ${m.gordura ? `${NIVEIS[m.gordura.nivel].titulo}, ${nf(m.gordura.alvoPct)}% de gordura ${manter ? "mantendo o peso, por volta de" : "até"} ${dataBr(m.dataAlvo)}`
+            : manter ? `peso de referência ${nf(m.pesoAlvoKg, 1)} kg`
             : `${nf(m.pesoAlvoKg, 1)} kg até ${dataBr(p.previa.deficit.dataAlvo)}`}</span></p>
         <div class="semaforo ${p.previa.cor}">
           <div class="semaforo-topo"><span class="luz" aria-hidden="true"></span><strong>${s.titulo}</strong>: ${s.texto}</div>
@@ -338,7 +338,7 @@ function editorMeta(caixa, p, recarregar) {
       try {
         const r = await api("cadastro/meta/previa", { body: def });
         // Com rotina e treinos conhecidos, o semáforo já é o completo.
-        previa.innerHTML = html`${objetivo === "emagrecer" || objetivo === "ganhar" || r.destino.gordura ? previaHtml(r, p.hoje) : ""}${destinoHtml(r)}`;
+        previa.innerHTML = html`${objetivo === "emagrecer" || objetivo === "ganhar" || (r.destino.gordura && !r.destino.mantendoOPeso) ? previaHtml(r, p.hoje) : ""}${destinoHtml(r)}`;
         previa.querySelectorAll("[data-usar]").forEach((b) => b.addEventListener("click", () => usarData(b.dataset.usar)));
       } catch (e) {
         previa.innerHTML = html`<div class="aviso erro">${mensagemMeta(e)}</div>`;

@@ -20,7 +20,7 @@ import { imc } from "../engine/basal";
 import { macrosDaPorcao } from "../engine/alimentos";
 import { faixaPesoSaudavel, type Objetivo, progressoDaMeta, proteinaDiaria, sugerirObjetivo } from "../engine/objetivo";
 import {
-  alvoDoNivel, gorduraComOPeso, gorduraPelaCintura, gorduraPeloImc, NIVEIS_GORDURA, ritmoDeGordura, type NivelGordura, niveisDeDefinicao, pesoParaGordura,
+  alvoDoNivel, gorduraComOPeso, gorduraPelaCintura, gorduraPeloImc, NIVEIS_GORDURA, recomposicaoMantendoOPeso, ritmoDeGordura, type NivelGordura, niveisDeDefinicao, pesoParaGordura,
   progressoDaGordura,
 } from "../engine/gordura";
 import { sugerirDatas } from "../engine/sugestao";
@@ -246,6 +246,11 @@ function lerDefinicaoMeta(db: Banco, usuarioId: number, d: unknown, hoje: Data, 
     const alvoPct = alvoDoNivel(nivel, corpo.sexo, P);
     const inicialPct = umaCasa(g.pct);
     if (alvoPct >= inicialPct) invalido("Você já está nesse nível de definição. Escolha outro ou só manter.", { campo: "nivel" });
+    // Decisão 116: chegar a esse % mantendo o peso de hoje; a data sai do ganho de massa magra por semana.
+    if (e.caminho === "manter") {
+      const r = recomposicaoMantendoOPeso({ pesoKg: pesoRef, inicialPct, alvoPct, hoje }, P)!;
+      return { objetivo: "recomposicao", pesoAlvoKg: pesoRef, modo: "manter", dataAlvo: r.dataAlvo, gordura: { inicialPct, alvoPct, nivel, metodo: g.metodo } };
+    }
     return {
       objetivo: "recomposicao",
       pesoAlvoKg: umaCasa(pesoParaGordura({ pesoKg: pesoRef, gorduraAtualPct: inicialPct, gorduraAlvoPct: alvoPct })),
@@ -297,12 +302,17 @@ export function niveisDeDefinicaoDoCadastro(
   return {
     gorduraPct, metodo: g.metodo, pesoKg, ultimaCintura,
     niveis: niveisDeDefinicao({ sexo: corpo.sexo, pesoKg, gorduraAtualPct: gorduraPct }, P).map((n) => {
-      if (!n.disponivel) return { ...n, dataSugerida: null, ritmo: null };
+      if (!n.disponivel) return { ...n, dataSugerida: null, ritmo: null, mantendoOPeso: null };
       const pesoAlvoKg = umaCasa(n.pesoAlvoKg!);
       const datas = sugerirDatas({ pesoTendencia: pesoKg, pesoAlvo: pesoAlvoKg, hoje, G, sexo: corpo.sexo }, P);
       const dataSugerida = datas.primeiraVerde ?? datas.primeiraSegura;
       // Decisão 113: quanto de gordura sai por semana e por mês até a data sugerida.
-      return { ...n, pesoAlvoKg, dataSugerida, ritmo: dataSugerida ? ritmoDeGordura({ inicialPct: gorduraPct, alvoPct: n.alvoPct, hoje, dataAlvo: dataSugerida }) : null };
+      return {
+        ...n, pesoAlvoKg, dataSugerida,
+        ritmo: dataSugerida ? ritmoDeGordura({ inicialPct: gorduraPct, alvoPct: n.alvoPct, hoje, dataAlvo: dataSugerida }) : null,
+        // Decisão 116: o mesmo nível sem perder peso (trocando gordura por músculo), com a data estimada.
+        mantendoOPeso: recomposicaoMantendoOPeso({ pesoKg, inicialPct: gorduraPct, alvoPct: n.alvoPct, hoje }, P),
+      };
     }),
   };
 }
@@ -319,6 +329,8 @@ export interface DestinoObjetivo {
   cinturaCm: number | null;
   /** Decisão 92: % de gordura do começo e a meta do nível escolhido (só em definir o corpo com nível). */
   gordura: (GorduraDaMeta & { ritmo: ReturnType<typeof ritmoDeGordura> }) | null;
+  /** Decisão 116: chegar ao % de gordura mantendo o peso de hoje (sem déficit). */
+  mantendoOPeso: boolean;
 }
 
 export type PreviaObjetivo = PreviaMeta & { destino: DestinoObjetivo };
@@ -339,6 +351,7 @@ function destinoDaMeta(db: Banco, usuarioId: number, def: DefinicaoMeta, hoje: D
     gordura: "gordura" in def
       ? { ...def.gordura, ritmo: ritmoDeGordura({ inicialPct: def.gordura.inicialPct, alvoPct: def.gordura.alvoPct, hoje, dataAlvo: def.dataAlvo }) }
       : null,
+    mantendoOPeso: def.modo === "manter",
   };
 }
 
@@ -1053,19 +1066,29 @@ function progressoDoPerfil(db: Banco, usuarioId: number, meta: Meta, hoje: Data,
   const pesos = listarPesos(db, usuarioId, hoje);
   const pesoInicio = tendenciaAte(pesos, inicio, P) ?? pesos[0] ?? null;
   const tendencia = tendenciaAte(pesos, hoje, P);
-  if (meta.modo === "manter") return null;
-  const diasTotais = diasEntre(inicio, meta.modo === "data" ? meta.dataAlvo : inicio);
+  if (meta.modo === "manter" && !("gordura" in meta)) return null;
+  const diasTotais = diasEntre(inicio, "dataAlvo" in meta ? meta.dataAlvo : inicio);
   const diasPassados = diasEntre(inicio, hoje);
   if ("gordura" in meta) {
     const g = meta.gordura;
     const corpo = exigirCorpo(obterPerfil(db, usuarioId));
     let atualPct = g.inicialPct;
     let fonte: { tipo: "inicio" | "cintura" | "peso"; data: string | null } = { tipo: "inicio", data: inicio };
+    const rfm = (cm: number) => gorduraPelaCintura({ sexo: corpo.sexo, alturaCm: corpo.alturaCm, cinturaCm: cm }, P);
+    const desdeOInicio = listarCinturas(db, usuarioId).filter((x) => x.data >= inicio);
     if (g.metodo === "cintura") {
-      const c = listarCinturas(db, usuarioId).filter((x) => x.data >= inicio).at(-1);
+      const c = desdeOInicio.at(-1);
       if (c) {
-        atualPct = gorduraPelaCintura({ sexo: corpo.sexo, alturaCm: corpo.alturaCm, cinturaCm: c.cm }, P);
+        atualPct = rfm(c.cm);
         fonte = { tipo: "cintura", data: c.data };
+      }
+    } else if (meta.modo === "manter") {
+      // Decisão 116: mantendo o peso, só a cintura mostra a troca. O % do começo veio de outro método, então soma-se
+      // a ele a variação da estimativa pela cintura entre a primeira e a última medida desde o começo.
+      const [primeira, ultima] = [desdeOInicio[0], desdeOInicio.at(-1)];
+      if (primeira && ultima && ultima.data > primeira.data) {
+        atualPct = g.inicialPct + rfm(ultima.cm) - rfm(primeira.cm);
+        fonte = { tipo: "cintura", data: ultima.data };
       }
     } else if (pesoInicio && tendencia) {
       atualPct = gorduraComOPeso({ pesoInicialKg: pesoInicio.kg, gorduraInicialPct: g.inicialPct, pesoAtualKg: tendencia.kg });

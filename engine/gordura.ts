@@ -11,7 +11,7 @@
  */
 import { imc } from "./basal";
 import type { Parametros, Sexo } from "./config";
-import { type Data, diasEntre } from "./datas";
+import { type Data, diasEntre, somarDias } from "./datas";
 import { ErroMotor, exigirPositivo } from "./erros";
 
 /** Decisão 113: "imc" é a estimativa pelo IMC e pela idade, quando a pessoa não informa a cintura. */
@@ -48,7 +48,23 @@ export function ritmoDeGordura(e: { inicialPct: number; alvoPct: number; hoje: D
   const dias = diasEntre(e.hoje, e.dataAlvo);
   const pontos = e.inicialPct - e.alvoPct;
   if (dias <= 0 || pontos <= 0) return null;
-  return { dias, semanas: dias / 7, pctPorSemana: (pontos / dias) * 7, pctPorMes: (pontos / dias) * DIAS_POR_MES };
+  return { dias, dataAlvo: e.dataAlvo, semanas: dias / 7, pctPorSemana: (pontos / dias) * 7, pctPorMes: (pontos / dias) * DIAS_POR_MES };
+}
+
+/**
+ * Decisão 116: chegar a um % de gordura mantendo o peso (trocar gordura por músculo, comendo o que gasta e com
+ * musculação). Com o peso igual, a gordura a sair é peso × (% de hoje − % da meta), e o mesmo tanto de músculo precisa
+ * entrar. O prazo sai do ganho de massa magra por semana (parâmetro, conservador), arredondado para cima em dias.
+ */
+export function recomposicaoMantendoOPeso(e: { pesoKg: number; inicialPct: number; alvoPct: number; hoje: Data }, P: Parametros) {
+  exigirPositivo(e.pesoKg, "peso");
+  exigirPercentual(e.inicialPct, "percentual de gordura de hoje");
+  exigirPercentual(e.alvoPct, "percentual de gordura da meta");
+  const kgATrocar = (e.pesoKg * (e.inicialPct - e.alvoPct)) / 100;
+  if (kgATrocar <= 0) return null;
+  const dias = Math.ceil((kgATrocar / P.recomposicaoMassaMagraKgSemana) * 7);
+  const dataAlvo = somarDias(e.hoje, dias);
+  return { kgATrocar, dias, dataAlvo, ritmo: ritmoDeGordura({ inicialPct: e.inicialPct, alvoPct: e.alvoPct, hoje: e.hoje, dataAlvo })! };
 }
 
 /** Meta de % de gordura de cada nível, para o sexo. */

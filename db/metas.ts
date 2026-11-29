@@ -12,6 +12,11 @@ export type DefinicaoMeta =
   | { objetivo: "emagrecer"; pesoAlvoKg: number; modo: "ritmo"; ritmo: { unidade: "kg" | "percentual"; valor: number } }
   | { objetivo: "recomposicao"; pesoAlvoKg: number; modo: "manter" }
   | { objetivo: "recomposicao"; pesoAlvoKg: number; modo: "data"; dataAlvo: string; gordura: GorduraDaMeta }
+  /**
+   * Decisão 116: chegar ao % de gordura mantendo o peso (déficit zero). O peso-alvo é o peso de hoje e a data é a
+   * estimada pelo ganho de massa magra por semana.
+   */
+  | { objetivo: "recomposicao"; pesoAlvoKg: number; modo: "manter"; dataAlvo: string; gordura: GorduraDaMeta }
   /** Decisão 111: ganhar massa. Peso de chegada e o ritmo escolhido (um dos dois do app, em % do peso por semana). */
   | { objetivo: "ganhar"; pesoAlvoKg: number; modo: "ritmo"; ritmo: { unidade: "percentual"; valor: number } };
 
@@ -55,6 +60,12 @@ interface LinhaMeta {
 
 function paraMeta(l: LinhaMeta): Meta {
   const base = { id: l.id, pesoAlvoKg: l.peso_alvo_kg, versaoParametros: l.versao_parametros, criadaEm: l.criada_em };
+  if (l.modo === "manter" && l.gordura_nivel && l.data_alvo) {
+    return {
+      ...base, objetivo: "recomposicao", modo: "manter", dataAlvo: l.data_alvo,
+      gordura: { inicialPct: l.gordura_inicial_pct!, alvoPct: l.gordura_alvo_pct!, nivel: l.gordura_nivel, metodo: l.gordura_metodo! },
+    };
+  }
   if (l.modo === "manter") return { ...base, objetivo: "recomposicao", modo: "manter" };
   if (l.objetivo === "ganhar") return { ...base, objetivo: "ganhar", modo: "ritmo", ritmo: { unidade: "percentual", valor: l.ritmo_valor! } };
   if (l.objetivo === "recomposicao" && l.modo === "data") {
@@ -69,7 +80,7 @@ function paraMeta(l: LinhaMeta): Meta {
 }
 
 export function salvarMeta(db: Banco, usuarioId: number, m: DefinicaoMeta, versaoParametros: string): number {
-  if (m.modo === "data") validarData(m.dataAlvo);
+  if ("dataAlvo" in m) validarData(m.dataAlvo);
   const g = "gordura" in m ? m.gordura : null;
   return transacao(db, () => {
     db.prepare("UPDATE meta SET ativa = 0 WHERE usuario_id = ? AND ativa = 1").run(usuarioId);
@@ -81,7 +92,7 @@ export function salvarMeta(db: Banco, usuarioId: number, m: DefinicaoMeta, versa
       )
       .run(
         usuarioId, m.objetivo, m.pesoAlvoKg, m.modo,
-        m.modo === "data" ? m.dataAlvo : null,
+        "dataAlvo" in m ? m.dataAlvo : null,
         m.modo === "ritmo" ? m.ritmo.unidade : null,
         m.modo === "ritmo" ? m.ritmo.valor : null,
         g?.inicialPct ?? null, g?.alvoPct ?? null, g?.nivel ?? null, g?.metodo ?? null,
