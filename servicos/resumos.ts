@@ -271,7 +271,7 @@ export function resumoMensal(db: Banco, usuarioId: number, mes: unknown, hoje: D
       variacao: comTendencia.length >= 2 ? tendenciaFinal! - comTendencia[0]!.tendencia! : null,
     },
     ritmoReal: ritmo,
-    projecao: projecaoChegada({ pesoTendencia: tendenciaFinal, pesoAlvo: meta.pesoAlvoKg, ritmo, hoje: referencia }),
+    projecao: projecaoChegada({ pesoTendencia: tendenciaFinal, pesoAlvo: meta.pesoAlvoKg, ritmo, hoje: referencia, ganhar: meta.objetivo === "ganhar" }),
     aderencia: aderencia(dias),
     saldo,
     deficitDoPeriodo: deficitDoPeriodo(contabilizados),

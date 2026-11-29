@@ -56,6 +56,13 @@ export interface Parametros {
   cinturaRiscoFeminino: number;
   proteinaEmagrecerGPorKg: number;
   proteinaRecomposicaoGPorKg: number;
+  /** Ganho de massa (decisão 111, Iraki 2019): ritmo e superávit dos dois ritmos, proteína e o IMC de obesidade. */
+  ganhoRitmoDevagarPctSemana: number;
+  ganhoRitmoRapidoPctSemana: number;
+  ganhoSuperavitDevagarFracao: number;
+  ganhoSuperavitRapidoFracao: number;
+  proteinaGanharGPorKg: number;
+  imcObesidade: number;
   rfmFatorAlturaCintura: number;
   rfmConstanteMasculino: number;
   rfmConstanteFeminino: number;
@@ -95,6 +102,8 @@ const NUMERICOS = [
   "opcoesPorRefeicao", "toleranciaPorcaoAbaixo", "avisoRefeicaoForaDoPlanoFracao", "feedbackFolgaFracao", "diaVerdeFracao", "diaAmareloFracao", "aguaMlPorKcal", "aguaMlPorDiaMasculino", "aguaMlPorDiaFeminino", "aguaGarrafaMinMl", "aguaGarrafaMaxMl", "proteinaFolgaAcimaFracao", "imcSobrepeso", "cinturaRiscoMasculino", "cinturaRiscoFeminino", "proteinaEmagrecerGPorKg",
   "proteinaRecomposicaoGPorKg", "rfmFatorAlturaCintura", "rfmConstanteMasculino", "rfmConstanteFeminino", "gorduraDefinidoMasculino", "gorduraEmFormaMasculino", "gorduraMediaMasculino", "gorduraDefinidoFeminino", "gorduraEmFormaFeminino", "gorduraMediaFeminino",
   "gorduraFracaoEnergia", "kcalPorGramaProteina", "kcalPorGramaCarboidrato", "kcalPorGramaGordura",
+  "ganhoRitmoDevagarPctSemana", "ganhoRitmoRapidoPctSemana", "ganhoSuperavitDevagarFracao", "ganhoSuperavitRapidoFracao",
+  "proteinaGanharGPorKg", "imcObesidade",
 ] as const;
 
 function erroParametro(nome: string, motivo: string): never {

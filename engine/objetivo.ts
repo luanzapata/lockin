@@ -9,8 +9,8 @@ import { imc } from "./basal";
 import type { Parametros, Sexo } from "./config";
 import { exigirPositivo } from "./erros";
 
-export type Objetivo = "emagrecer" | "recomposicao";
-export const OBJETIVOS: readonly Objetivo[] = ["emagrecer", "recomposicao"];
+export type Objetivo = "emagrecer" | "recomposicao" | "ganhar";
+export const OBJETIVOS: readonly Objetivo[] = ["emagrecer", "recomposicao", "ganhar"];
 
 /** Faixa de peso com IMC saudável para a altura (OMS: de 18,5 até antes de 25). */
 export function faixaPesoSaudavel(alturaCm: number, P: Parametros): { minKg: number; maxKg: number } {
@@ -29,7 +29,7 @@ export function proteinaDiaria(
 ): { gramas: number; gPorKg: number; pesoBaseKg: number } {
   exigirPositivo(e.pesoAtualKg, "peso atual");
   exigirPositivo(e.pesoAlvoKg, "peso-alvo");
-  const gPorKg = e.objetivo === "emagrecer" ? P.proteinaEmagrecerGPorKg : P.proteinaRecomposicaoGPorKg;
+  const gPorKg = e.objetivo === "emagrecer" ? P.proteinaEmagrecerGPorKg : e.objetivo === "ganhar" ? P.proteinaGanharGPorKg : P.proteinaRecomposicaoGPorKg;
   const pesoBaseKg = e.objetivo === "emagrecer" ? Math.min(e.pesoAtualKg, e.pesoAlvoKg) : e.pesoAtualKg;
   return { gramas: gPorKg * pesoBaseKg, gPorKg, pesoBaseKg };
 }
@@ -75,13 +75,15 @@ export function sugerirObjetivo(
  * Progresso até o peso-alvo (decisão 53, painel): quanto já foi desde o início do acompanhamento e quanto falta,
  * pelo peso tendência. A fração fica entre 0 e 1 (peso subindo conta como zero; passar do alvo, como 1).
  */
-export function progressoDaMeta(e: { pesoInicialKg: number; pesoAtualKg: number; pesoAlvoKg: number }) {
+export function progressoDaMeta(e: { pesoInicialKg: number; pesoAtualKg: number; pesoAlvoKg: number; ganhar?: boolean }) {
   exigirPositivo(e.pesoInicialKg, "peso inicial");
   exigirPositivo(e.pesoAtualKg, "peso atual");
   exigirPositivo(e.pesoAlvoKg, "peso-alvo");
-  const totalKg = Math.max(e.pesoInicialKg - e.pesoAlvoKg, 0);
-  const feitoKg = e.pesoInicialKg - e.pesoAtualKg;
-  const faltaKg = Math.max(e.pesoAtualKg - e.pesoAlvoKg, 0);
+  // Ganhar massa (decisão 111): o caminho é para cima.
+  const s = e.ganhar ? -1 : 1;
+  const totalKg = Math.max(s * (e.pesoInicialKg - e.pesoAlvoKg), 0);
+  const feitoKg = s * (e.pesoInicialKg - e.pesoAtualKg);
+  const faltaKg = Math.max(s * (e.pesoAtualKg - e.pesoAlvoKg), 0);
   const fracao = totalKg === 0 ? 1 : Math.min(Math.max(feitoKg / totalKg, 0), 1);
   return { totalKg, feitoKg, faltaKg, fracao };
 }

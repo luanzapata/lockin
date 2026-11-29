@@ -11,7 +11,8 @@ import { ErroMotor } from "../engine/erros";
 import { gastoDoDia } from "../engine/gasto";
 import { metaDaSemana, verificarPlanoAlimentar } from "../engine/metaCalorica";
 import { type RegistroPeso, pesoTendencia } from "../engine/peso";
-import { avaliarSemaforo, type ResultadoSemaforo } from "../engine/semaforo";
+import { avaliarSemaforo, corMaisGrave, type ResultadoSemaforo } from "../engine/semaforo";
+import { corDoPesoDeChegada, planoDeGanho } from "../engine/ganho";
 import { avaliarTriagem } from "../engine/triagem";
 import { totalDoPlano } from "../db/alimentacao";
 import type { DefinicaoMeta } from "../db/metas";
@@ -129,12 +130,25 @@ export function gastoDaSemana(
   return { segunda, corpo, pesoTendencia: pt, tmb, tipos, gPorDia, gMedio, composicao };
 }
 
-/** Déficit diário de uma meta: por data, por ritmo ou zero (objetivos de manter o peso, decisão 47). */
-export function deficitDaMeta(meta: DefinicaoMeta, pesoTendencia: number, hoje: Data, P: Parametros): PlanoDeficit {
+/**
+ * Déficit diário de uma meta: por data, por ritmo, zero (objetivos de manter o peso, decisão 47) ou negativo
+ * (ganhar massa, decisão 111: o superávit sai do gasto previsto `G`; sem G, fica 0 até a rotina ser preenchida).
+ */
+export function deficitDaMeta(meta: DefinicaoMeta, pesoTendencia: number, hoje: Data, P: Parametros, G: number | null = null): PlanoDeficit {
   if (meta.modo === "manter") return deficitManutencao(hoje);
+  if (meta.objetivo === "ganhar") return planoDeGanho({ pesoTendencia, pesoAlvo: meta.pesoAlvoKg, hoje, ritmoPctSemana: meta.ritmo.valor, G }, P);
   return meta.modo === "data"
     ? deficitModoData({ pesoTendencia, pesoAlvo: meta.pesoAlvoKg, hoje, dataAlvo: meta.dataAlvo }, P)
     : deficitModoRitmo({ pesoTendencia, pesoAlvo: meta.pesoAlvoKg, hoje, ritmo: meta.ritmo }, P);
+}
+
+/** Ganhar massa (decisão 111): o peso de chegada também colore o semáforo (sobrepeso amarelo, obesidade vermelho). */
+export function comPesoDeChegada<T extends { cor: ResultadoSemaforo["cor"]; motivos: ResultadoSemaforo["motivos"] }>(
+  s: T, meta: DefinicaoMeta, alturaCm: number, P: Parametros,
+): T {
+  if (meta.objetivo !== "ganhar") return s;
+  const c = corDoPesoDeChegada(meta.pesoAlvoKg, alturaCm, P);
+  return { ...s, cor: corMaisGrave(s.cor, c.cor), motivos: [...s.motivos, ...c.motivos] };
 }
 
 export function planoDaSemana(db: Banco, usuarioId: number, data: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO): PlanoSemana {
@@ -144,10 +158,13 @@ export function planoDaSemana(db: Banco, usuarioId: number, data: Data, P: Param
   const { segunda, corpo, tipos, gPorDia } = g;
   const pt = g.pesoTendencia;
 
-  const deficit = deficitDaMeta(meta, pt.kg, segunda, P);
+  const deficit = deficitDaMeta(meta, pt.kg, segunda, P, g.gMedio);
 
   const semana = metaDaSemana(gPorDia, deficit.D, P);
-  const semaforo = avaliarSemaforo({ ritmoPercentualSemana: deficit.ritmoPercentualSemana, G: semana.gMedio, D: deficit.D, sexo: corpo.sexo }, P);
+  const semaforo = comPesoDeChegada(
+    avaliarSemaforo({ ritmoPercentualSemana: deficit.ritmoPercentualSemana, G: semana.gMedio, D: deficit.D, sexo: corpo.sexo }, P),
+    meta, corpo.alturaCm, P,
+  );
 
   const avisosPlanoAlimentar: PlanoSemana["avisosPlanoAlimentar"] = {};
   for (const t of new Set(tipos)) {

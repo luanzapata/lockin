@@ -24,6 +24,7 @@ import {
   progressoDaGordura,
 } from "../engine/gordura";
 import { sugerirDatas } from "../engine/sugestao";
+import { opcoesDeGanho, pesoMaximoDeChegada } from "../engine/ganho";
 import {
   type ItemAlimento, obterPlanoAlimentar, type RefeicaoPlano, obterPreferenciaDieta, type RefeicaoParaSalvar, salvarPlanoAlimentar, salvarPreferenciaDieta,
 } from "../db/alimentacao";
@@ -246,6 +247,15 @@ function lerDefinicaoMeta(db: Banco, usuarioId: number, d: unknown, hoje: Data, 
       dataAlvo: validarData(texto(e.dataAlvo, "a data para chegar")),
       gordura: { inicialPct, alvoPct, nivel, metodo: g.metodo },
     };
+  }
+  // Decisão 111: ganhar massa, com peso de chegada e um dos dois ritmos do app ("devagar" ou "rapido").
+  if (objetivo === "ganhar") {
+    const pesoAlvoKg = numeroPositivo(e.pesoAlvoKg, "o peso de chegada em kg");
+    const pesoRef = pesoDeReferencia(db, usuarioId, hoje, P);
+    if (pesoAlvoKg <= pesoRef) invalido(`O peso de chegada precisa ser maior que o de hoje (${String(pesoRef).replace(".", ",")} kg).`, { campo: "pesoAlvoKg" });
+    const opcao = opcoesDeGanho(P).find((o) => o.codigo === e.ritmoGanho);
+    if (!opcao) invalido("Escolha o ritmo de ganho.", { campo: "ritmoGanho" });
+    return { objetivo, pesoAlvoKg, modo: "ritmo", ritmo: { unidade: "percentual", valor: opcao.ritmoPctSemana } };
   }
   if (objetivo !== "emagrecer") invalido("Escolha o seu objetivo.", { campo: "objetivo" });
   const pesoAlvoKg = numeroPositivo(e.pesoAlvoKg, "o peso-alvo em kg");
@@ -932,7 +942,11 @@ export function estadoDoCadastro(
     corpoAtual: (() => {
       const pt = tendenciaAte(pesos, hoje, P);
       if (!pt || !perfil.alturaCm) return null;
-      return { pesoKg: pt.kg, imc: imc(pt.kg, perfil.alturaCm), faixaSaudavel: faixaPesoSaudavel(perfil.alturaCm, P) };
+      return {
+        pesoKg: pt.kg, imc: imc(pt.kg, perfil.alturaCm), faixaSaudavel: faixaPesoSaudavel(perfil.alturaCm, P),
+        // Decisão 111: os ritmos de ganho e o maior peso de chegada aceito (antes da obesidade).
+        ganho: { opcoes: opcoesDeGanho(P), pesoMaximoKg: pesoMaximoDeChegada(perfil.alturaCm, P) },
+      };
     })(),
     rascunhoMeta: obterRascunhoMeta(db, usuarioId),
     metaAtiva: obterMetaAtiva(db, usuarioId),
@@ -1009,7 +1023,10 @@ export function perfilDoUsuario(db: Banco, usuarioId: number, hoje: Data, P: Par
     historicoDeMetas: historicoDeMetas(db, usuarioId).map((m) => ({
       objetivo: m.objetivo, modo: m.modo, pesoAlvoKg: m.pesoAlvoKg, criadaEm: m.criadaEm, gordura: "gordura" in m ? m.gordura : null,
     })),
-    corpoAtual: tendencia ? { pesoKg: tendencia.kg, imc: imc(tendencia.kg, corpo.alturaCm), faixaSaudavel: faixaPesoSaudavel(corpo.alturaCm, P) } : null,
+    corpoAtual: tendencia ? {
+      pesoKg: tendencia.kg, imc: imc(tendencia.kg, corpo.alturaCm), faixaSaudavel: faixaPesoSaudavel(corpo.alturaCm, P),
+      ganho: { opcoes: opcoesDeGanho(P), pesoMaximoKg: pesoMaximoDeChegada(corpo.alturaCm, P) },
+    } : null,
     progresso: progressoDoPerfil(db, usuarioId, meta, hoje, P),
   };
 }
@@ -1051,7 +1068,7 @@ function progressoDoPerfil(db: Banco, usuarioId: number, meta: Meta, hoje: Data,
     };
   }
   if (!pesoInicio || !tendencia) return null;
-  const pr = progressoDaMeta({ pesoInicialKg: pesoInicio.kg, pesoAtualKg: tendencia.kg, pesoAlvoKg: meta.pesoAlvoKg });
+  const pr = progressoDaMeta({ pesoInicialKg: pesoInicio.kg, pesoAtualKg: tendencia.kg, pesoAlvoKg: meta.pesoAlvoKg, ganhar: meta.objetivo === "ganhar" });
   return {
     tipo: "peso" as const, inicio, dataAlvo: meta.modo === "data" ? meta.dataAlvo : null,
     inicialKg: pesoInicio.kg, atualKg: tendencia.kg, alvoKg: meta.pesoAlvoKg, ...pr,

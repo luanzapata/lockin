@@ -23,7 +23,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | 3. Banco de dados local + registros | ✅ Pronta |
 | 4. Telas no computador (navegador) | ✅ Pronta (blocos A a F: servidor, cadastro, dia a dia, resumos, deslize e saldo, ajustes) |
 | 5. Uso real por algumas semanas + calibração | ⏳ **Em andamento** (uso real desde 25/11/2026; calibrar após 2 a 3 semanas) |
-| 6. Montar dieta e treino junto com o usuário (SPEC §3.8) | 🟡 Boa parte adiantada (montadores de dieta e de treino, ficha própria, cargas); falta ganhar massa e marcas |
+| 6. Montar dieta e treino junto com o usuário (SPEC §3.8) | 🟡 Boa parte adiantada (montadores de dieta e de treino, ficha própria, cargas, ganhar massa e produtos de marca) |
 | 7. Nuvem e versão para celular (PWA), opções gratuitas | 🟡 App do celular publicado em https://lockin-1d2.pages.dev (dados no aparelho, decisões 105 e 106); falta testar no iPhone e com amigos |
 | 8. IA + Telegram | Pendente |
 | 9. Contas, LGPD e abertura a outras pessoas | Pendente |
@@ -110,6 +110,9 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 - **Seus alimentos** (decisão 97): no Perfil, a pessoa cadastra o whey ou outro produto com os valores do rótulo
   (`servicos/alimentosProprios.ts`, migração 11, rotas `/api/alimentos/proprios`). Entram na base com id negativo e a porção
   como medida caseira (`baseComProprios`, `medidasComProprias`); o servidor junta à TACO e ao IBGE em `alimentos(o)`.
+- **Ganhar massa** (decisão 111): objetivo "ganhar" com peso de chegada e dois ritmos (Iraki 2019: 0,25% ou 0,5% do peso por
+  semana, comendo 10% ou 20% acima da manutenção). D negativo no motor (`engine/ganho.ts`, `planoDeGanho`); peso de chegada
+  amarelo no sobrepeso e vermelho na obesidade (IMC 30, não salva). Migração 13. Bloco E não aparece para esse objetivo.
 - **Produtos de marca** (decisão 110): Bis, KitKat, Monster, Red Bull e outros com os números do rótulo e a fonte em
   `config/marcas.json` (`servicos/marcas.ts`); entram na base em `juntarBases` (ids acima de 990.000.000) e a unidade vira
   medida caseira em `medidasComProprias`.
@@ -132,12 +135,11 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 - **Próximo passo sugerido:** usar no celular pela rede Wi-Fi de casa, com código de acesso (o servidor hoje só aceita
   o próprio PC, 127.0.0.1). A nuvem e o PWA ficam para a fase 7.
 - **Fase 4:** ✅ blocos A a F prontos.
-  - Ganhar massa (superávit), item em aberto 10. Análise da foto por IA, item 9 (API paga; o usuário adiou).
+  - Análise da foto por IA, item 9 (API paga; o usuário adiou). Ganhar massa entrou (decisão 111); falta o bloco E para ele.
   - Montador de dieta, depois: medidas caseiras (colher, concha) além de gramas, e meta de proteína, ambas só com fonte.
   - ~~Cuidado no bloco F (ids das refeições do plano)~~: resolvido pela decisão 59.
 - **Em aberto no SPEC:** o limiar do aviso de divergência entre o peso real e o previsto (decidir na fase 5,
-  junto com a calibração); objetivo por foto ou descrição do corpo desejado (item 9); objetivos além de
-  emagrecer, como ganho de massa (item 10); sugestão da rotina pela profissão (item 11); a LGPD antes de
+  junto com a calibração); objetivo por foto ou descrição do corpo desejado (item 9); sugestão da rotina pela profissão (item 11); a LGPD antes de
   abrir a outros.
 
 ## Onde ficam os arquivos

@@ -224,8 +224,8 @@ async function telaMensal(alvo, abas, mes) {
         <div><dt>Ritmo real</dt><dd>${ritmo ? `${ritmo.kgPorSemana <= 0 ? "−" : "+"}${nf(Math.abs(ritmo.kgPorSemana), 2)} kg/sem` : "—"}</dd>
           <small>${ritmo ? `${nf(Math.abs(ritmo.percentualPorSemana), 2)}% do peso por semana` : "precisa de mais registros de peso"}</small></div>
         <div><dt>Projeção de chegada</dt><dd>${proj.tipo === "data" ? dataBr(proj.data) : proj.tipo === "atingida" ? "Atingida" : "—"}</dd>
-          <small>${proj.tipo === "sem_queda" ? "o peso não está caindo no ritmo atual" : proj.tipo === "dados_insuficientes" ? "dados insuficientes" : `meta: ${nf(r.pesoAlvoKg, 1)} kg`}</small></div>
-        <div><dt>${icone("bandeira")}Resultado do mês</dt><dd>${textoDeficit(r.deficitDoPeriodo?.feito)}</dd><small>${r.deficitDoPeriodo ? `planejado: déficit de ${nf(r.deficitDoPeriodo.planejado)} kcal · ${textoImpacto(r.impactoDias)}` : "nenhum dia fechado ainda"}</small></div>
+          <small>${proj.tipo === "sem_queda" ? "o peso não está caindo no ritmo atual" : proj.tipo === "sem_subida" ? "o peso não está subindo no ritmo atual" : proj.tipo === "dados_insuficientes" ? "dados insuficientes" : `meta: ${nf(r.pesoAlvoKg, 1)} kg`}</small></div>
+        <div><dt>${icone("bandeira")}Resultado do mês</dt><dd>${textoDeficit(r.deficitDoPeriodo?.feito)}</dd><small>${r.deficitDoPeriodo ? `planejado: ${textoDeficit(r.deficitDoPeriodo.planejado)} · ${textoImpacto(r.impactoDias)}` : "nenhum dia fechado ainda"}</small></div>
       </dl>
       ${EXPLICA_SALDO}
 

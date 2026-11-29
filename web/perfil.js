@@ -1,7 +1,9 @@
 // Perfil (decisões 68 e 69): os dados da pessoa, a meta atual e a opção de mudar a meta.
 // A tela só mostra e envia: o servidor (motor) avalia a meta nova com o semáforo completo.
-import { blocoDefinicao, destinoHtml, mensagemMeta, NIVEIS, OBJETIVOS, previaHtml, reduzirFoto, ritmoHtml } from "./cadastro.js";
-import { aoParar, api, dataBr, html, mostrarErro, nf, numero, SEMAFORO } from "./ui.js";
+import {
+  blocoDefinicao, camposGanho, destinoHtml, marcarEscolhas, mensagemMeta, NIVEIS, OBJETIVOS, objetivoDe, previaHtml, reduzirFoto, ritmoHtml,
+} from "./cadastro.js";
+import { aoParar, api, dataBr, html, mostrarErro, nf, numero, SEMAFORO, SEMAFORO_GANHO } from "./ui.js";
 import { icone } from "./pixel.js";
 
 const METODOS = { estimativa_visual: "estimativa visual", dexa: "DEXA", bioimpedancia_clinica: "bioimpedância clínica", dobras_profissional: "dobras cutâneas (profissional)" };
@@ -11,9 +13,10 @@ export async function telaPerfil(alvo) {
   const m = p.meta;
   const manter = m.modo === "manter";
   const definir = m.objetivo === "recomposicao";
+  const ganhar = m.objetivo === "ganhar";
   // No celular (decisão 106) não há servidor nem pasta de dados: aparece o backup por arquivo.
   const celular = Boolean(globalThis.lockinPronto);
-  const s = SEMAFORO[p.previa.cor];
+  const s = (ganhar ? SEMAFORO_GANHO : SEMAFORO)[p.previa.cor];
   alvo.innerHTML = html`
     <header class="cabeca-dia">
       <div><p class="sobre">Perfil</p><h1>Seus dados e a sua meta</h1></div>
@@ -22,7 +25,7 @@ export async function telaPerfil(alvo) {
     <div class="grade-perfil-topo">
       <section class="cartao">
         <h2 class="com-icone">${icone("bandeira")}Sua meta</h2>
-        <p class="meta-titulo">${OBJETIVOS[definir ? "recomposicao" : "emagrecer"].titulo}
+        <p class="meta-titulo">${OBJETIVOS[objetivoDe(m)].titulo}
           <span class="suave">· ${manter ? `peso de referência ${nf(m.pesoAlvoKg, 1)} kg`
             : m.gordura ? `${NIVEIS[m.gordura.nivel].titulo}, ${nf(m.gordura.alvoPct)}% de gordura até ${dataBr(m.dataAlvo)}`
             : `${nf(m.pesoAlvoKg, 1)} kg até ${dataBr(p.previa.deficit.dataAlvo)}`}</span></p>
@@ -32,7 +35,7 @@ export async function telaPerfil(alvo) {
         ${p.progresso ? barraProgresso(p.progresso) : ""}
         ${destinoHtml({ ...p.previa, destino: p.destino })}
         <div class="acoes esquerda"><button class="botao" id="mudarMeta" type="button">Mudar o objetivo ou a meta</button></div>
-        <p class="suave dica-meta">Troca o objetivo (emagrecer ou definir o corpo), o peso ou a data. Seus dados, dias e pesos continuam.</p>
+        <p class="suave dica-meta">Troca o objetivo (emagrecer, definir o corpo ou ganhar massa), o peso ou a data. Seus dados, dias e pesos continuam.</p>
         <div id="editorMeta"></div>
       </section>
 
@@ -85,7 +88,7 @@ export async function telaPerfil(alvo) {
         <summary>Histórico de metas</summary>
         <ol class="itens historico-metas">
           ${[...p.historicoDeMetas].reverse().map((h, i) => html`
-            <li><span>${h.objetivo === "recomposicao" ? `Definir o corpo${h.gordura ? ` · ${NIVEIS[h.gordura.nivel].titulo} (${nf(h.gordura.alvoPct)}%)` : ""}` : `Emagrecer até ${nf(h.pesoAlvoKg, 1)} kg`}</span>
+            <li><span>${h.objetivo === "ganhar" ? `Ganhar massa até ${nf(h.pesoAlvoKg, 1)} kg` : h.objetivo === "recomposicao" ? `Definir o corpo${h.gordura ? ` · ${NIVEIS[h.gordura.nivel].titulo} (${nf(h.gordura.alvoPct)}%)` : ""}` : `Emagrecer até ${nf(h.pesoAlvoKg, 1)} kg`}</span>
               <span class="suave">${i === 0 ? "atual · " : ""}desde ${dataBr(h.criadaEm.slice(0, 10))}</span></li>`)}
         </ol>
       </details>
@@ -263,8 +266,9 @@ async function galeria(caixa) {
 
 /** Editor da meta: objetivo, peso-alvo e data ou ritmo, com o semáforo completo ao vivo (decisão 69). */
 function editorMeta(caixa, p, recarregar) {
-  let objetivo = p.meta.objetivo === "recomposicao" ? "recomposicao" : "emagrecer";
-  const m = p.meta.objetivo === "recomposicao" ? null : p.meta;
+  let objetivo = objetivoDe(p.meta);
+  const m = objetivo === "emagrecer" ? p.meta : null;
+  const metaGanhar = objetivo === "ganhar" ? p.meta : null;
   let definicao = null;
   const desenhar = () => {
     caixa.innerHTML = html`
@@ -290,7 +294,7 @@ function editorMeta(caixa, p, recarregar) {
             <label class="campo">Unidade
               <select name="unidade"><option value="percentual">% do peso</option><option value="kg" ${m?.modo === "ritmo" && m.ritmo.unidade === "kg" ? "selected" : ""}>kg</option></select>
             </label>
-          </div>` : html`<div id="definicao" class="definicao"></div>`}
+          </div>` : objetivo === "ganhar" ? camposGanho(p, metaGanhar) : html`<div id="definicao" class="definicao"></div>`}
         <div id="previaMeta" class="previa"></div>
         <p class="aviso erro" role="alert" hidden></p>
         <div class="acoes esquerda">
@@ -300,6 +304,11 @@ function editorMeta(caixa, p, recarregar) {
       </form>`;
     const f = caixa.querySelector("#fMeta");
     const ler = () => {
+      if (objetivo === "ganhar") {
+        const alvo = numero(f.alvo.value);
+        const ritmo = f.querySelector("input[name=ritmoGanho]:checked")?.value;
+        return alvo && ritmo ? { objetivo, pesoAlvoKg: alvo, ritmoGanho: ritmo } : null;
+      }
       if (objetivo !== "emagrecer") {
         const parte = definicao?.ler();
         return parte ? { objetivo, ...parte } : null;
@@ -324,11 +333,11 @@ function editorMeta(caixa, p, recarregar) {
     };
     const atualizar = aoParar(async () => {
       const def = ler();
-      if (!def) return (previa.innerHTML = html`<p class="suave">${objetivo === "emagrecer" ? "Preencha o peso-alvo e a data ou o ritmo." : "Escolha a data para chegar."}</p>`);
+      if (!def) return (previa.innerHTML = html`<p class="suave">${objetivo === "emagrecer" ? "Preencha o peso-alvo e a data ou o ritmo." : objetivo === "ganhar" ? "Preencha o peso de chegada e o ritmo." : "Escolha a data para chegar."}</p>`);
       try {
         const r = await api("cadastro/meta/previa", { body: def });
         // Com rotina e treinos conhecidos, o semáforo já é o completo.
-        previa.innerHTML = html`${objetivo === "emagrecer" || r.destino.gordura ? previaHtml(r, p.hoje) : ritmoHtml(r)}${destinoHtml(r)}`;
+        previa.innerHTML = html`${objetivo === "emagrecer" || objetivo === "ganhar" || r.destino.gordura ? previaHtml(r, p.hoje) : ritmoHtml(r)}${destinoHtml(r)}`;
         previa.querySelectorAll("[data-usar]").forEach((b) => b.addEventListener("click", () => usarData(b.dataset.usar)));
       } catch (e) {
         previa.innerHTML = html`<div class="aviso erro">${mensagemMeta(e)}</div>`;
@@ -338,7 +347,8 @@ function editorMeta(caixa, p, recarregar) {
     const doBloco = (ev) => ev.target.closest?.("#definicao");
     f.addEventListener("input", (ev) => !doBloco(ev) && atualizar());
     f.addEventListener("change", (ev) => !doBloco(ev) && (campos(), atualizar()));
-    definicao = objetivo === "emagrecer" ? null
+    if (objetivo === "ganhar") marcarEscolhas(f);
+    definicao = objetivo === "emagrecer" || objetivo === "ganhar" ? null
       : blocoDefinicao(caixa.querySelector("#definicao"), { hoje: p.hoje, atual: p.meta.objetivo === "recomposicao" ? p.meta : null, aoMudar: atualizar });
     caixa.querySelector("#cancelarMeta").addEventListener("click", () => (caixa.innerHTML = ""));
     f.addEventListener("submit", async (ev) => {
@@ -346,7 +356,7 @@ function editorMeta(caixa, p, recarregar) {
       const erro = caixa.querySelector(".aviso.erro");
       mostrarErro(erro, null);
       const def = ler();
-      if (!def) return mostrarErro(erro, new Error(objetivo === "emagrecer" ? "Preencha o peso-alvo e a data ou o ritmo." : "Escolha a data para chegar."));
+      if (!def) return mostrarErro(erro, new Error(objetivo === "emagrecer" ? "Preencha o peso-alvo e a data ou o ritmo." : objetivo === "ganhar" ? "Preencha o peso de chegada e o ritmo." : "Escolha a data para chegar."));
       try {
         await api("perfil/meta", { body: def });
         caixa.innerHTML = html`

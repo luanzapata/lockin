@@ -7,12 +7,13 @@ import { exigirNumeroFinito } from "./erros";
 
 /**
  * Impacto de um saldo na data de chegada, em dias (SPEC 6.5: X = saldo ÷ D).
- * Positivo: a meta chega mais perto; negativo: mais longe. Sem déficit planejado, não há impacto a medir.
+ * Positivo: a meta chega mais perto; negativo: mais longe. Sem déficit planejado (manter o peso), não há impacto a medir.
+ * Ganhar massa (decisão 111): D é negativo, e a conta vale igual: comer menos que o plano (saldo positivo) afasta a meta.
  */
 export function impactoEmDias(saldo: number, D: number): number | null {
   exigirNumeroFinito(saldo, "saldo");
   exigirNumeroFinito(D, "D");
-  return D > 0 ? saldo / D : null;
+  return D !== 0 ? saldo / D : null;
 }
 
 /**

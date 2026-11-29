@@ -268,7 +268,7 @@ function resultadoHtml(r, data) {
   if (r.tipo === "pendente") return html`<p class="aviso info">Anotado. Falta detalhar o que mudou.</p>`;
   return html`<div class="aviso info">
     <strong>Dia salvo.</strong>
-    <p>Comeu ${nf(r.ingestao)} kcal; gasto estimado de ${nf(r.gastoReal)} kcal antes da digestão. Resultado: ${textoDeficit(r.deficitFeito)} (planejado: déficit de ${nf(r.deficitPlanejado)} kcal).
+    <p>Comeu ${nf(r.ingestao)} kcal; gasto estimado de ${nf(r.gastoReal)} kcal antes da digestão. Resultado: ${textoDeficit(r.deficitFeito)} (planejado: ${textoDeficit(r.deficitPlanejado)}).
     ${r.limitadoAZero ? "Como o dia foi presumido (sem registro), o déficit acima do planejado não conta." : ""}</p></div>`;
 }
 
@@ -374,7 +374,7 @@ export async function telaDia(alvo, data, irPara) {
         </div>
         <p class="suave">Registre só o que fugiu do plano. O resto continua valendo como planejado.</p>
         ${d.status === "pendente" && !d.semDetalhes ? html`<p class="aviso atencao">Falta detalhar o que mudou (prazo até o fim de ${dataBr(d.prazoDetalhamento)}).</p>` : ""}
-        ${d.fechamento ? html`<p class="suave">Situação atual: comeu ${nf(d.fechamento.ingestao)} kcal · ${textoDeficit(d.fechamento.deficitFeito)} (planejado: ${nf(d.fechamento.deficitPlanejado)} kcal).</p>` : ""}
+        ${d.fechamento ? html`<p class="suave">Situação atual: comeu ${nf(d.fechamento.ingestao)} kcal · ${textoDeficit(d.fechamento.deficitFeito)} (planejado: ${textoDeficit(d.fechamento.deficitPlanejado)}).</p>` : ""}
         ${d.proteina ? html`<div class="macros proteina-dia">${barraMeta("Proteína do dia", "frango", d.proteina.consumidaG, d.proteina.metaG, "g")}</div>
           <p class="suave dica">Meta de proteína deste dia. Conta as refeições do plano que você marcou como comidas e as que registrou fora dele.</p>` : ""}
 

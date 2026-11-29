@@ -19,7 +19,7 @@ import {
   obterDiasDaSemana, registrarPedidoAtividade, salvarBlocosDoPerfil, salvarDiasDaSemana,
 } from "../db/rotina";
 import { obterPerfil } from "../db/usuarios";
-import { exigirCorpo, exigirTriagemLiberada, gastoDaSemana, tendenciaAte, deficitDaMeta } from "./semana";
+import { comPesoDeChegada, exigirCorpo, exigirTriagemLiberada, gastoDaSemana, tendenciaAte, deficitDaMeta } from "./semana";
 
 function minutosSentado(blocos: BlocoRotina[], P: Parametros): number {
   return blocos.filter((b) => b.codigo === P.categoriaSubstituidaPorTreino).reduce((s, b) => s + b.minutos, 0);
@@ -103,8 +103,6 @@ export function previaDaMeta(db: Banco, usuarioId: number, def: DefinicaoMeta, h
   const pt = tendenciaAte(listarPesos(db, usuarioId, hoje), hoje, P);
   if (!pt) throw new ErroMotor("CADASTRO_INCOMPLETO", "Registre seu peso antes de definir a meta.", { item: "peso" });
 
-  const deficit = deficitDaMeta(def, pt.kg, hoje, P);
-
   // Gasto médio previsto, se a rotina já estiver completa.
   let gMedio: number | null = null;
   try {
@@ -113,17 +111,19 @@ export function previaDaMeta(db: Banco, usuarioId: number, def: DefinicaoMeta, h
     if (!(e instanceof ErroMotor && e.codigo === "CADASTRO_INCOMPLETO")) throw e;
   }
 
+  const deficit = deficitDaMeta(def, pt.kg, hoje, P, gMedio);
+
   if (gMedio === null) {
-    const r = corPorRitmo(deficit.ritmoPercentualSemana, P);
+    const r = comPesoDeChegada(corPorRitmo(deficit.ritmoPercentualSemana, P), def, corpo.alturaCm, P);
     return {
       deficit, cor: r.cor, motivos: r.motivos, semaforoCompleto: false, metaCalorica: null,
-      sugestao: r.cor === "vermelho" ? sugerirDatas({ pesoTendencia: pt.kg, pesoAlvo: def.pesoAlvoKg, hoje, G: null, sexo: corpo.sexo }, P) : null,
+      sugestao: r.cor === "vermelho" && def.objetivo !== "ganhar" ? sugerirDatas({ pesoTendencia: pt.kg, pesoAlvo: def.pesoAlvoKg, hoje, G: null, sexo: corpo.sexo }, P) : null,
     };
   }
-  const s = avaliarSemaforo({ ritmoPercentualSemana: deficit.ritmoPercentualSemana, G: gMedio, D: deficit.D, sexo: corpo.sexo }, P);
+  const s = comPesoDeChegada(avaliarSemaforo({ ritmoPercentualSemana: deficit.ritmoPercentualSemana, G: gMedio, D: deficit.D, sexo: corpo.sexo }, P), def, corpo.alturaCm, P);
   return {
     deficit, cor: s.cor, motivos: s.motivos, semaforoCompleto: true, metaCalorica: metaDaSemana(Array(7).fill(gMedio), deficit.D, P).meta,
-    sugestao: s.cor === "vermelho" ? sugerirDatas({ pesoTendencia: pt.kg, pesoAlvo: def.pesoAlvoKg, hoje, G: gMedio, sexo: corpo.sexo }, P) : null,
+    sugestao: s.cor === "vermelho" && def.objetivo !== "ganhar" ? sugerirDatas({ pesoTendencia: pt.kg, pesoAlvo: def.pesoAlvoKg, hoje, G: gMedio, sexo: corpo.sexo }, P) : null,
   };
 }
 
@@ -134,7 +134,10 @@ export function previaDaMeta(db: Banco, usuarioId: number, def: DefinicaoMeta, h
 export function definirMeta(db: Banco, usuarioId: number, def: DefinicaoMeta, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO) {
   const previa = previaDaMeta(db, usuarioId, def, hoje, P, C);
   if (previa.cor === "vermelho") {
-    throw new ErroMotor("META_INSEGURA", "Esta meta está no vermelho. Escolha uma data mais distante.", {
+    const mensagem = def.objetivo === "ganhar"
+      ? "Este peso de chegada passa para a obesidade pela OMS (IMC 30). Escolha um peso menor."
+      : "Esta meta está no vermelho. Escolha uma data mais distante.";
+    throw new ErroMotor("META_INSEGURA", mensagem, {
       motivos: previa.motivos, sugestao: previa.sugestao,
     });
   }

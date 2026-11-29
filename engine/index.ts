@@ -21,3 +21,4 @@ export * from "./objetivo";
 export * from "./rotinaSimples";
 export * from "./progressao";
 export * from "./gordura";
+export * from "./ganho";

@@ -591,7 +591,7 @@ export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros =
   const pesos = listarPesos(db, usuarioId, hoje);
   const tendencia = tendenciaAte(pesos, hoje, P);
   const ritmo = ritmoReal(pesos, hoje, P);
-  const projecao = projecaoChegada({ pesoTendencia: tendencia?.kg ?? null, pesoAlvo: meta.pesoAlvoKg, ritmo, hoje });
+  const projecao = projecaoChegada({ pesoTendencia: tendencia?.kg ?? null, pesoAlvo: meta.pesoAlvoKg, ritmo, hoje, ganhar: meta.objetivo === "ganhar" });
   // Progresso até o peso-alvo desde o início do acompanhamento (decisão 53); só para emagrecer.
   const pesoInicial = tendenciaAte(pesos, inicio, P) ?? pesos[0] ?? null;
   const progresso =

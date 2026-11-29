@@ -11,7 +11,9 @@ export type DefinicaoMeta =
   | { objetivo: "emagrecer"; pesoAlvoKg: number; modo: "data"; dataAlvo: string }
   | { objetivo: "emagrecer"; pesoAlvoKg: number; modo: "ritmo"; ritmo: { unidade: "kg" | "percentual"; valor: number } }
   | { objetivo: "recomposicao"; pesoAlvoKg: number; modo: "manter" }
-  | { objetivo: "recomposicao"; pesoAlvoKg: number; modo: "data"; dataAlvo: string; gordura: GorduraDaMeta };
+  | { objetivo: "recomposicao"; pesoAlvoKg: number; modo: "data"; dataAlvo: string; gordura: GorduraDaMeta }
+  /** Decisão 111: ganhar massa. Peso de chegada e o ritmo escolhido (um dos dois do app, em % do peso por semana). */
+  | { objetivo: "ganhar"; pesoAlvoKg: number; modo: "ritmo"; ritmo: { unidade: "percentual"; valor: number } };
 
 /**
  * Decisão 92: definir o corpo com um nível de definição. O % de gordura do começo (medido ou estimado pela cintura),
@@ -28,6 +30,7 @@ export interface GorduraDaMeta {
 export function comObjetivo(d: Omit<DefinicaoMeta, "objetivo"> & { objetivo?: string }): DefinicaoMeta {
   if (d.modo === "manter") return { ...d, objetivo: "recomposicao" } as DefinicaoMeta;
   if (d.objetivo === "recomposicao" && "gordura" in d) return d as DefinicaoMeta;
+  if (d.objetivo === "ganhar") return d as DefinicaoMeta;
   return { ...d, objetivo: "emagrecer" } as DefinicaoMeta;
 }
 
@@ -35,7 +38,7 @@ export type Meta = DefinicaoMeta & { id: number; versaoParametros: string; criad
 
 interface LinhaMeta {
   id: number;
-  objetivo: "emagrecer" | "recomposicao" | "manter";
+  objetivo: "emagrecer" | "recomposicao" | "manter" | "ganhar";
   peso_alvo_kg: number;
   modo: "data" | "ritmo" | "manter";
   data_alvo: string | null;
@@ -52,6 +55,7 @@ interface LinhaMeta {
 function paraMeta(l: LinhaMeta): Meta {
   const base = { id: l.id, pesoAlvoKg: l.peso_alvo_kg, versaoParametros: l.versao_parametros, criadaEm: l.criada_em };
   if (l.modo === "manter") return { ...base, objetivo: "recomposicao", modo: "manter" };
+  if (l.objetivo === "ganhar") return { ...base, objetivo: "ganhar", modo: "ritmo", ritmo: { unidade: "percentual", valor: l.ritmo_valor! } };
   if (l.objetivo === "recomposicao" && l.modo === "data") {
     return {
       ...base, objetivo: "recomposicao", modo: "data", dataAlvo: l.data_alvo!,

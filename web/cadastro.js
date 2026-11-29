@@ -1,7 +1,7 @@
 // Cadastro em etapas (SPEC 3): corpo → triagem → meta → rotina → treinos → alimentação → preferências → revisão.
 // Cada etapa salva no servidor, que valida tudo com o motor. A tela só mostra e envia.
 import {
-  api, aoParar, cap, dataBr, DIAS_CURTOS, DIAS_SEMANA, html, MOTIVOS_SEMAFORO, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO,
+  api, aoParar, cap, dataBr, DIAS_CURTOS, DIAS_SEMANA, html, MOTIVOS_SEMAFORO, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO, SEMAFORO_GANHO,
 } from "./ui.js";
 import { kcalDaPorcao, ligarBuscaTaco, porcaoDaTaco, tacoInstalada } from "./alimentos.js";
 import { icone } from "./pixel.js";
@@ -399,7 +399,8 @@ const ETAPAS = {
     const vermelho = p.cor === "vermelho";
     const metodo = r.tmb.formula === "katch-mcardle" ? "Katch-McArdle, com o seu % de gordura" : "Mifflin-St Jeor";
     const c = r.composicao;
-    const s = SEMAFORO[p.cor];
+    const ganhar = m.objetivo === "ganhar";
+    const s = (ganhar ? SEMAFORO_GANHO : SEMAFORO)[p.cor];
     const refeicoes = estado.alimentacao[estado.rotina.dias.find((t) => t) ?? "util"] ?? [];
     const sessoes = estado.treinos.reduce((n, t) => n + t.diasDaSemana.length, 0);
     const avisoPlano = r.planos.some((pl) => pl.aviso);
@@ -413,7 +414,7 @@ const ETAPAS = {
           <summary>
             <span class="rotulo-bloco">1 · Seu objetivo</span>
             <strong>${manter ? `Definir o corpo` : html`${nf(r.pesoTendencia.kg, 1)} → ${nf(m.pesoAlvoKg, 1)} kg`}</strong>
-            <small>${manter ? `peso de referência ${nf(m.pesoAlvoKg, 1)} kg` : `até ${dataBr(p.deficit.dataAlvo)}`}</small>
+            <small>${manter ? `peso de referência ${nf(m.pesoAlvoKg, 1)} kg` : ganhar ? `chegada estimada em ${dataBr(p.deficit.dataAlvo)}` : `até ${dataBr(p.deficit.dataAlvo)}`}</small>
           </summary>
           <div class="detalhes-bloco">${destinoHtml(p.destino ? p : { ...p, destino: r.destino })}</div>
         </details>
@@ -422,7 +423,7 @@ const ETAPAS = {
           <summary>
             <span class="rotulo-bloco">2 · Suas calorias</span>
             <strong>${p.metaCalorica !== null ? `${nf(p.metaCalorica)} kcal` : "—"}</strong>
-            <small><span class="luz-mini" aria-hidden="true"></span>${s.titulo}${manter ? " · no gasto do dia" : ` · déficit de ${nf(p.deficit.D)} kcal`}</small>
+            <small><span class="luz-mini" aria-hidden="true"></span>${s.titulo}${manter ? " · no gasto do dia" : ganhar ? ` · ${nf(p.deficit.ganho?.kcalAMais ?? 0)} kcal acima do que mantém o peso` : ` · déficit de ${nf(p.deficit.D)} kcal`}</small>
           </summary>
           <div class="detalhes-bloco">
             <dl class="numeros conta">
@@ -465,7 +466,7 @@ const ETAPAS = {
       </div>
 
       ${vermelho ? html`<p class="aviso erro">A meta está no vermelho: ${p.motivos.filter((x) => MOTIVOS_SEMAFORO[x]).map((x) => MOTIVOS_SEMAFORO[x]).join("; ")}.
-        Ajuste a data da meta (ou some treinos) para continuar.</p>` : ""}
+        ${ganhar ? "Escolha um peso de chegada menor para continuar." : "Ajuste a data da meta (ou some treinos) para continuar."}</p>` : ""}
       ${erroBox}
       <div class="acoes">
         ${vermelho
@@ -486,6 +487,7 @@ const ETAPAS = {
 
 /** Caixa do semáforo com os números da prévia (SPEC 5). */
 export function previaHtml(p, hoje, opcoes = {}) {
+  if (p.deficit.ganho) return ganhoHtml(p, opcoes);
   const d = p.deficit;
   const s = SEMAFORO[p.cor];
   if (d.metaAtingida) {
@@ -1576,9 +1578,43 @@ export const OBJETIVOS = {
     titulo: "Definir o corpo",
     texto: "Manter o peso, perder gordura e ganhar músculo, com mais proteína e musculação. O corpo muda mesmo com a balança parada.",
   },
+  ganhar: {
+    titulo: "Ganhar massa",
+    texto: "Ganhar peso com músculo: comer um pouco acima do gasto, com proteína e musculação, num ritmo lento.",
+  },
 };
 // "manter" (antes da decisão 49) é lido como definir o corpo.
-const objetivoDe = (m) => (m?.modo === "manter" || m?.objetivo === "recomposicao" ? "recomposicao" : "emagrecer");
+export const objetivoDe = (m) =>
+  m?.objetivo === "ganhar" ? "ganhar" : m?.modo === "manter" || m?.objetivo === "recomposicao" ? "recomposicao" : "emagrecer";
+
+/** Textos dos dois ritmos de ganho (decisão 111). Os números vêm do servidor (Iraki 2019). */
+export const RITMOS_GANHO = {
+  devagar: { titulo: "Devagar", texto: "Menos gordura junto com o músculo. Indicado para quem já treina há mais de um ano." },
+  rapido: { titulo: "Mais rápido", texto: "Para quem está começando na musculação, que ganha músculo mais depressa." },
+};
+
+/** Prévia do ganho de massa (decisão 111): ritmo, chegada, calorias a mais e o semáforo do peso de chegada. */
+export function ganhoHtml(p, opcoes = {}) {
+  const d = p.deficit;
+  const g = d.ganho;
+  if (d.metaAtingida) return html`<div class="semaforo verde"><strong>Você já está no peso de chegada.</strong> O plano fica em manter o peso.</div>`;
+  const s = SEMAFORO_GANHO[p.cor];
+  const motivos = p.motivos.filter((x) => MOTIVOS_SEMAFORO[x]).map((x) => MOTIVOS_SEMAFORO[x]);
+  return html`
+    <div class="semaforo ${p.cor}">
+      <div class="semaforo-topo"><span class="luz" aria-hidden="true"></span><strong>${s.titulo}</strong>: ${s.texto}</div>
+      ${motivos.length ? html`<p>Porque ${motivos.join("; ")}.</p>` : ""}
+      <ul>
+        <li>Ritmo: cerca de <strong>${nf(g.kgSemana, 2)} kg</strong> por semana (${nf(g.ritmoPctSemana, 2)}% do peso)</li>
+        <li>Chegada estimada: <strong>${dataBr(d.dataAlvo)}</strong> (cerca de ${nf(Math.ceil(d.diasRestantes / 7))} semanas)</li>
+        <li>Comer a mais: ${p.metaCalorica !== null && g.kcalAMais !== null
+          ? html`cerca de <strong>${nf(g.kcalAMais)} kcal</strong> por dia (${nf(g.superavitFracao * 100)}% acima do que mantém o peso)`
+          : html`${nf(g.superavitFracao * 100)}% acima do que mantém o peso; as calorias aparecem depois da rotina e dos treinos`}</li>
+        ${p.metaCalorica !== null && !opcoes.completo ? html`<li>Meta de calorias: <strong>${nf(p.metaCalorica)} kcal</strong> por dia</li>` : ""}
+      </ul>
+      <p class="suave dica">A chegada é uma estimativa: cada corpo ganha num ritmo. O app confere com o seu peso real ao longo das semanas.</p>
+    </div>`;
+}
 
 // ---------- Nível de definição (decisão 92) ----------
 
@@ -1722,7 +1758,6 @@ function escolherObjetivo(cartao, estado, ir) {
     <div class="escolhas">
       ${Object.entries(OBJETIVOS).map(([k, o]) => html`
         <button type="button" class="escolha" data-objetivo="${k}"><strong>${o.titulo}</strong><span>${o.texto}</span></button>`)}
-      <button type="button" class="escolha" disabled><strong>Ganhar massa</strong><span>Em breve. Comer acima do gasto pede regras próprias, que ainda estão sendo definidas.</span></button>
     </div>
     <div class="acoes"><button type="button" class="link" id="ajuda">Não sei qual escolher. Me ajude</button></div>`;
   window.scrollTo(0, 0);
@@ -1784,8 +1819,9 @@ function ajudaObjetivo(cartao, estado, ir) {
 export function destinoHtml(p) {
   const d = p.destino;
   const emagrecer = d.objetivo === "emagrecer";
+  const ganhar = d.objetivo === "ganhar";
   const g = d.gordura;
-  const comData = emagrecer || g;
+  const comData = emagrecer || ganhar || g;
   const semanas = comData && !p.deficit.metaAtingida && p.deficit.diasRestantes > 0 ? Math.ceil(p.deficit.diasRestantes / 7) : null;
   return html`
     <div class="destino">
@@ -1798,18 +1834,22 @@ export function destinoHtml(p) {
       <div class="destino-colunas">
         <div><span class="suave">Hoje</span><strong>${nf(d.pesoAtualKg, 1)} kg</strong><small>IMC ${nf(d.imcAtual, 1)}</small></div>
         <div class="destino-seta" aria-hidden="true">→</div>
-        <div><span class="suave">${emagrecer ? "Destino" : "Peso de referência"}</span><strong>${nf(d.pesoAlvoKg, 1)} kg</strong>
-          <small>${emagrecer ? `IMC ${nf(d.imcAlvo, 1)}` : "manter perto disso"}</small></div>
+        <div><span class="suave">${emagrecer ? "Destino" : ganhar ? "Chegada" : "Peso de referência"}</span><strong>${nf(d.pesoAlvoKg, 1)} kg</strong>
+          <small>${emagrecer || ganhar ? `IMC ${nf(d.imcAlvo, 1)}` : "manter perto disso"}</small></div>
       </div>`}
       ${faixaHtml(d.faixaSaudavel, d.pesoAtualKg, comData ? d.pesoAlvoKg : null)}
       <ul class="destino-lista">
-        ${semanas !== null ? html`<li><strong>Chegada:</strong> ${dataBr(p.deficit.dataAlvo)} (cerca de ${nf(semanas)} semanas)</li>` : ""}
+        ${semanas !== null && !ganhar ? html`<li><strong>Chegada:</strong> ${dataBr(p.deficit.dataAlvo)} (cerca de ${nf(semanas)} semanas)</li>` : ""}
         <li><strong>Proteína por dia:</strong> cerca de ${nf(d.proteina.gramas)} g (${nf(d.proteina.gPorKg, 1)} g por kg)</li>
         <li><strong>Calorias por dia:</strong> ${p.metaCalorica !== null ? `${nf(p.metaCalorica)} kcal` : "aparecem depois que você preencher a rotina"}</li>
         <li><strong>Treino:</strong> ${d.objetivo === "recomposicao"
           ? "musculação 2 a 3 vezes por semana faz parte do plano: é ela que troca gordura por músculo."
-          : "musculação ajuda a manter os músculos enquanto a gordura vai embora."}</li>
-        ${d.objetivo !== "emagrecer" ? html`<li><strong>Como acompanhar:</strong> ${g
+          : ganhar
+            ? "musculação é o que transforma as calorias a mais em músculo. Sem ela, o peso a mais vira gordura."
+            : "musculação ajuda a manter os músculos enquanto a gordura vai embora."}</li>
+        ${ganhar ? html`<li><strong>Como acompanhar:</strong> o peso deve subir devagar. Meça a cintura no Perfil a cada duas semanas:
+          se ela subir depressa, o ganho está vindo mais em gordura.</li>` : ""}
+        ${d.objetivo === "recomposicao" ? html`<li><strong>Como acompanhar:</strong> ${g
           ? (g.metodo === "cintura"
             ? "meça a cintura no Perfil a cada uma ou duas semanas: é ela que move a barra de progresso."
             : "o peso tendência move a barra de progresso; a cintura e as fotos ajudam a ver a mudança.")
@@ -1877,12 +1917,53 @@ async function fotosHtml(caixa) {
   );
 }
 
+/**
+ * Campos do ganho de massa (decisão 111): peso de chegada e os dois ritmos do app. Usado no cadastro e no Perfil.
+ * `ganho` vem do servidor: as opções (ritmo e superávit) e o maior peso aceito (antes da obesidade pela OMS).
+ */
+export function camposGanho(estado, atual) {
+  const ganho = estado.corpoAtual?.ganho;
+  const c = estado.corpoAtual;
+  const ritmoAtual = atual?.ritmo?.valor;
+  const marcado = (o, i) => (ritmoAtual !== undefined ? Math.abs(o.ritmoPctSemana - ritmoAtual) < 1e-9 : i === 0);
+  return html`
+    <label class="campo curto">Peso de chegada (kg)
+      <input type="number" name="alvo" inputmode="decimal" min="1" step="0.1" value="${atual?.pesoAlvoKg ?? ""}" required>
+      ${c && ganho ? html`<small class="suave">Hoje: ${nf(c.pesoKg, 1)} kg. Faixa saudável para a sua altura até ${nf(c.faixaSaudavel.maxKg, 0)} kg;
+        o app aceita até ${nf(Math.floor(ganho.pesoMaximoKg * 10) / 10, 1)} kg (antes da obesidade pela OMS).</small>` : ""}
+    </label>
+    <fieldset class="campo">
+      <legend>Em que ritmo?</legend>
+      <div class="escolhas">
+        ${(ganho?.opcoes ?? []).map((o, i) => html`
+          <label class="escolha${marcado(o, i) ? " marcada" : ""}">
+            <input type="radio" name="ritmoGanho" value="${o.codigo}" ${marcado(o, i) ? "checked" : ""}>
+            <strong>${RITMOS_GANHO[o.codigo].titulo}: ${c ? `cerca de ${nf((o.ritmoPctSemana / 100) * c.pesoKg, 2)} kg por semana` : `${nf(o.ritmoPctSemana, 2)}% do peso por semana`}</strong>
+            <span>Comer ${nf(o.superavitFracao * 100)}% acima do que mantém o peso. ${RITMOS_GANHO[o.codigo].texto}</span>
+          </label>`)}
+      </div>
+    </fieldset>
+    <p class="suave dica">Os ritmos seguem a revisão de Iraki e colegas (2019): ganhar de 0,25% a 0,5% do peso por semana,
+      comendo de 10% a 20% acima do que mantém o peso.</p>`;
+}
+
+/** Marca visualmente a escolha de rádio dentro de `label.escolha` (mesmo jeito do foco do treino). */
+export function marcarEscolhas(raiz) {
+  raiz.addEventListener("change", (ev) => {
+    if (ev.target.type !== "radio" || !ev.target.closest("label.escolha")) return;
+    raiz.querySelectorAll(`label.escolha input[name="${ev.target.name}"]`).forEach((i) => i.closest("label.escolha").classList.toggle("marcada", i.checked));
+  });
+}
+
 /** Segunda tela: os detalhes do objetivo, o destino ao vivo e as fotos. */
 function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
   const o = OBJETIVOS[objetivo];
   const atual = estado.rascunhoMeta ?? estado.metaAtiva;
   const m = atual && objetivoDe(atual) === "emagrecer" ? atual : null;
   const emagrecer = objetivo === "emagrecer";
+  const ganhar = objetivo === "ganhar";
+  const metaGanhar = atual && objetivoDe(atual) === "ganhar" ? atual : null;
+  const ganho = estado.corpoAtual?.ganho;
   const metaDefinir = atual && objetivoDe(atual) === "recomposicao" ? atual : null;
   const faixa = estado.corpoAtual?.faixaSaudavel;
   cartao.innerHTML = html`
@@ -1915,7 +1996,7 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
               <option value="kg" ${m?.modo === "ritmo" && m.ritmo.unidade === "kg" ? "selected" : ""}>kg</option>
             </select>
           </label>
-        </div>` : html`<div id="definicao" class="definicao"></div>`}
+        </div>` : ganhar ? camposGanho(estado, metaGanhar) : html`<div id="definicao" class="definicao"></div>`}
       <div id="previa" class="previa" aria-live="polite"></div>
       <div id="fotos" class="bloco-fotos"></div>
       ${erroBox}
@@ -1929,6 +2010,11 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
   let definicao = null;
 
   const ler = () => {
+    if (ganhar) {
+      const alvo = numero(f.alvo.value);
+      const ritmo = f.querySelector("input[name=ritmoGanho]:checked")?.value;
+      return alvo && ritmo ? { objetivo, pesoAlvoKg: alvo, ritmoGanho: ritmo } : null;
+    }
     if (!emagrecer) {
       const parte = definicao?.ler();
       return parte ? { objetivo, ...parte } : null;
@@ -1954,7 +2040,7 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
   };
 
   const desenharPrevia = (p) => {
-    caixa.innerHTML = html`${emagrecer || p.destino.gordura ? ritmoHtml(p) : ""}${destinoHtml(p)}`;
+    caixa.innerHTML = html`${emagrecer || ganhar || p.destino.gordura ? ritmoHtml(p) : ""}${destinoHtml(p)}`;
     caixa.querySelectorAll("[data-usar]").forEach((b) => b.addEventListener("click", () => usarData(b.dataset.usar)));
   };
 
@@ -1963,6 +2049,7 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
     if (!def) {
       caixa.innerHTML = emagrecer
         ? html`<p class="suave">Preencha o peso-alvo e a ${f.modo.value === "data" ? "data" : "velocidade"} para ver o seu destino.</p>`
+        : ganhar ? html`<p class="suave">Preencha o peso de chegada para ver o seu plano.</p>`
         : html`<p class="suave">Escolha a data para ver o seu destino.</p>`;
       return;
     }
@@ -1980,7 +2067,8 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
     mostrarCampos();
     atualizar();
   });
-  if (!emagrecer) definicao = blocoDefinicao(cartao.querySelector("#definicao"), { hoje: estado.hoje, atual: metaDefinir, aoMudar: atualizar });
+  if (ganhar) marcarEscolhas(f);
+  if (!emagrecer && !ganhar) definicao = blocoDefinicao(cartao.querySelector("#definicao"), { hoje: estado.hoje, atual: metaDefinir, aoMudar: atualizar });
   mostrarCampos();
   atualizar();
 
@@ -1988,7 +2076,7 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
     ev.preventDefault();
     enviando(cartao, f.querySelector("[type=submit]"), async () => {
       const def = ler();
-      if (!def) throw new Error(emagrecer ? "Preencha o peso-alvo e a data ou o ritmo." : "Escolha a data para chegar.");
+      if (!def) throw new Error(emagrecer ? "Preencha o peso-alvo e a data ou o ritmo." : ganhar ? "Preencha o peso de chegada e o ritmo." : "Escolha a data para chegar.");
       try {
         await api("cadastro/meta", { body: def });
       } catch (e) {
@@ -2007,6 +2095,7 @@ function detalhesObjetivo(cartao, estado, avancar, objetivo, ir) {
  * a rotina e os treinos, que ainda não foram informados. O semáforo completo aparece na alimentação.
  */
 export function ritmoHtml(p) {
+  if (p.deficit.ganho) return ganhoHtml(p);
   const d = p.deficit;
   if (d.metaAtingida) return html`<div class="aviso info">Você já está no peso-alvo. Não há déficit a cumprir.</div>`;
   return html`
@@ -2036,7 +2125,7 @@ function desenharBalanco(quadro, b, recarregar, podeAjustarMeta = true) {
       <div><dt>Dia a dia</dt><dd>+${nf(c.rotina)} <span class="unidade">kcal</span></dd><small>trabalho, deslocamento e tarefas</small></div>
       <div><dt>Treinos</dt><dd>+${nf(c.treinos)} <span class="unidade">kcal</span></dd><small>média por dia na semana</small></div>
       <div class="total"><dt>Meta de calorias</dt><dd>${p.metaCalorica !== null ? html`${nf(p.metaCalorica)} <span class="unidade">kcal</span>` : "—"}</dd>
-        <small>${manter ? "no gasto do dia, para manter o peso" : `por dia · déficit de ${nf(p.deficit.D)} kcal`}</small></div>
+        <small>${manter ? "no gasto do dia, para manter o peso" : p.deficit.ganho ? `por dia · ${nf(p.deficit.ganho.kcalAMais ?? 0)} kcal acima do que mantém o peso` : `por dia · déficit de ${nf(p.deficit.D)} kcal`}</small></div>
     </dl>
     ${manter ? "" : previaHtml(p, null, { completo: true, avaliacao: true })}
     ${p.cor === "vermelho" && p.sugestao ? html`

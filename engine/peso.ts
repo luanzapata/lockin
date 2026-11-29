@@ -48,13 +48,21 @@ export type Projecao =
   | { tipo: "atingida"; data: Data }
   | { tipo: "data"; data: Data; dias: number }
   | { tipo: "sem_queda" }
+  /** Ganhar massa (decisão 111): o peso não está subindo no ritmo atual. */
+  | { tipo: "sem_subida" }
   | { tipo: "dados_insuficientes" };
 
-/** Data estimada em que o peso tendência alcança o alvo mantendo o ritmo real atual. */
+/** Data estimada em que o peso tendência alcança o alvo mantendo o ritmo real atual (para cima, ao ganhar massa). */
 export function projecaoChegada(
-  e: { pesoTendencia: number | null; pesoAlvo: number; ritmo: RitmoReal | null; hoje: Data },
+  e: { pesoTendencia: number | null; pesoAlvo: number; ritmo: RitmoReal | null; hoje: Data; ganhar?: boolean },
 ): Projecao {
   if (e.pesoTendencia === null || e.ritmo === null) return { tipo: "dados_insuficientes" };
+  if (e.ganhar) {
+    if (e.pesoTendencia >= e.pesoAlvo) return { tipo: "atingida", data: e.hoje };
+    if (e.ritmo.kgPorSemana <= 0) return { tipo: "sem_subida" };
+    const dias = Math.ceil(((e.pesoAlvo - e.pesoTendencia) / e.ritmo.kgPorSemana) * 7);
+    return { tipo: "data", data: somarDias(e.hoje, dias), dias };
+  }
   if (e.pesoTendencia <= e.pesoAlvo) return { tipo: "atingida", data: e.hoje };
   if (e.ritmo.kgPorSemana >= 0) return { tipo: "sem_queda" };
   const dias = Math.ceil(((e.pesoTendencia - e.pesoAlvo) / -e.ritmo.kgPorSemana) * 7);

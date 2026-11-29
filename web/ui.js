@@ -68,6 +68,15 @@ export const MOTIVOS_SEMAFORO = {
   ritmo_acima_do_limite: "o ritmo de perda passa do limite seguro por semana",
   abaixo_do_piso: "a meta de calorias fica abaixo do mínimo seguro por dia",
   deficit_acima_do_limite: "o déficit passa de 25% do seu gasto total",
+  alvo_sobrepeso: "o peso de chegada fica na faixa de sobrepeso da OMS (IMC 25 ou mais)",
+  alvo_obesidade: "o peso de chegada passa para a obesidade pela OMS (IMC 30 ou mais)",
+};
+
+/** Ganhar massa (decisão 111): o semáforo olha o peso de chegada, não um ritmo de perda. */
+export const SEMAFORO_GANHO = {
+  verde: { titulo: "Verde", texto: "Peso de chegada dentro da faixa saudável, num ritmo recomendado." },
+  amarelo: { titulo: "Amarelo", texto: "Dá para seguir: com musculação, parte do peso a mais é músculo. Acompanhe a cintura." },
+  vermelho: { titulo: "Vermelho", texto: "Peso de chegada alto demais para a sua altura." },
 };
 
 /** Mostra uma mensagem de erro (ou limpa, se `erro` for vazio) dentro de `alvo`. */

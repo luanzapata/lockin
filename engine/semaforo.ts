@@ -13,7 +13,10 @@ import { ritmoPercentualDeDeficit } from "./deficit";
 
 export type Cor = "verde" | "amarelo" | "vermelho";
 
-export type MotivoSemaforo = "ritmo_agressivo" | "ritmo_acima_do_limite" | "abaixo_do_piso" | "deficit_acima_do_limite";
+export type MotivoSemaforo =
+  | "ritmo_agressivo" | "ritmo_acima_do_limite" | "abaixo_do_piso" | "deficit_acima_do_limite"
+  // Ganho de massa (decisão 111): peso de chegada no sobrepeso (amarelo) ou na obesidade (vermelho).
+  | "alvo_sobrepeso" | "alvo_obesidade";
 
 export interface ResultadoSemaforo {
   cor: Cor;
