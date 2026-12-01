@@ -126,6 +126,8 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
   cadastro depois de escolhida; Perfil reorganizado.
 - **Linha do dia sem botões** (decisão 118): sem "Segui o plano"/"Algo mudou" no painel; marcar todas as refeições confirma o
   dia (`marcarComida`), trilha horizontal de refeições no topo (`trilhaDoDia` em `web/dia.js`) e avisos de uma linha.
+- **Escolher ou inserir e montar minha opção** (decisão 119): refeição do dia com "Escolher da dieta" / "Inserir manualmente";
+  na Dieta, "Montar minha opção" com alvo, macros e "Ajustar ao alvo" (`ajudaParaOpcao`, `/api/dieta/ajuda-opcao`).
 - **Água** (decisão 102): meta da EFSA, garrafa da pessoa, lembretes entre as refeições e barra em "Metas de hoje"
   (`engine/agua.ts`, `servicos/agua.ts`, migração 12, rotas `/api/agua`).
 - **Identidade** (decisão 48): nome "lockin" minúsculo desenhado em SVG no cabeçalho (`web/marca.svg`), logo de

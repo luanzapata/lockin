@@ -867,7 +867,11 @@ function cardapio(cartao, estado, avancar, proposta, ir) {
                 ${r.opcoes.length > 1 ? html`<button type="button" class="link" data-tirar="${ri}:${oi}">Tirar esta opção</button>` : ""}
               </article>`)}
           </div>
-          ${estado.montadorDieta.respostas ? html`<button type="button" class="botao secundario pequeno" data-outras="${ri}">Ver outras opções</button>` : ""}
+          <div class="acoes esquerda">
+            ${escolhida ? html`<button type="button" class="botao pequeno" data-montar="${ri}">Montar minha opção</button>` : ""}
+            ${estado.montadorDieta.respostas ? html`<button type="button" class="botao secundario pequeno" data-outras="${ri}">Ver outras opções</button>` : ""}
+          </div>
+          <div class="montar-opcao" id="montar-${ri}" hidden></div>
         </section>`)}
       <p class="soma" id="total"></p>
       <div id="proteinaDia"></div>
@@ -919,24 +923,147 @@ function cardapio(cartao, estado, avancar, proposta, ir) {
     );
     cartao.querySelector("#refazer").addEventListener("click", () => ir("perguntas"));
     cartao.querySelector("#manual").addEventListener("click", () => ir("manual"));
-    const usar = cartao.querySelector("#usar");
-    usar.addEventListener("click", () =>
-      enviando(cartao, usar, async () => {
-        for (const r of refeicoes) for (const o of r.opcoes) for (const i of o.itens) {
-          if (!(numero(i.gramas) > 0)) throw new Error(`Informe as gramas de "${i.nome}" (${r.nome}).`);
-        }
-        const corpo = refeicoes.map((r) => ({
-          nome: r.nome,
-          opcoes: r.opcoes.map((o) => ({
-            nome: o.nome,
-            itens: o.itens.map((i) => ({ tacoId: i.tacoId, quantidade: numero(i.gramas), apelido: i.nome })),
-          })),
-        }));
-        for (const t of usados) await api("cadastro/alimentacao", { body: { tipo: t, refeicoes: corpo } });
-        await api("cadastro/etapa", { body: { etapa: "alimentacao" } });
-        avancar();
+    cartao.querySelectorAll("[data-montar]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const ri = Number(b.dataset.montar);
+        cartao.querySelectorAll(".montar-opcao").forEach((c) => ((c.hidden = true), (c.innerHTML = "")));
+        montarOpcao(cartao.querySelector(`#montar-${ri}`), ri);
       }),
     );
+    const usar = cartao.querySelector("#usar");
+    usar.addEventListener("click", () => enviando(cartao, usar, salvar));
+  };
+
+  const salvar = async () => {
+    for (const r of refeicoes) for (const o of r.opcoes) for (const i of o.itens) {
+      if (!(numero(i.gramas) > 0)) throw new Error(`Informe as gramas de "${i.nome}" (${r.nome}).`);
+    }
+    const corpo = refeicoes.map((r) => ({
+      nome: r.nome,
+      opcoes: r.opcoes.map((o) => ({
+        nome: o.nome,
+        itens: o.itens.map((i) => ({ tacoId: i.tacoId, quantidade: numero(i.gramas), apelido: i.nome })),
+      })),
+    }));
+    for (const t of usados) await api("cadastro/alimentacao", { body: { tipo: t, refeicoes: corpo } });
+    await api("cadastro/etapa", { body: { etapa: "alimentacao" } });
+    avancar();
+  };
+
+  /**
+   * Decisão 119, "Montar minha opção": a pessoa escolhe os alimentos e as quantidades; o servidor mostra o alvo da
+   * refeição, as calorias e os macros do que ela montou e pode ajustar as quantidades ao alvo. A opção pronta entra
+   * no cardápio no lugar de uma das opções (ou como nova, se a refeição tiver menos de três) e o cardápio é salvo.
+   */
+  const montarOpcao = (caixa, ri) => {
+    const r = refeicoes[ri];
+    const medidas = estado.montadorDieta.medidas ?? {};
+    const itens = [];
+    let nome = "";
+    let ajuda = null;
+    const gramasDe = (i) => (i.medida ? numero(i.valor) * i.medida.gramas : numero(i.valor));
+    const lista = () => itens.filter((i) => gramasDe(i) > 0).map((i) => ({ tacoId: i.tacoId, quantidade: gramasDe(i) }));
+    const textoQtd = (i) => (i.medida ? `${(numero(i.valor) || 0) > 1 ? i.medida.plural : i.medida.singular} (≈ ${nf(gramasDe(i) || 0)} ${i.medida.ml ? "ml" : "g"})` : "g");
+
+    const desenharAjuda = () => {
+      const alvo = caixa.querySelector(".ajuda-opcao");
+      if (!alvo) return;
+      if (!ajuda) return (alvo.innerHTML = "");
+      const fracao = ajuda.alvoKcal > 0 ? Math.min(ajuda.kcal / ajuda.alvoKcal, 1) : 0;
+      const dif = Math.round(ajuda.kcal - ajuda.alvoKcal);
+      const perto = Math.abs(dif) <= ajuda.alvoKcal * 0.05;
+      const cor = perto ? "var(--verde)" : dif > 0 ? "var(--vermelho)" : "var(--amarelo)";
+      alvo.innerHTML = html`
+        <p><strong>Alvo desta refeição:</strong> ~${nf(ajuda.alvoKcal)} kcal · ${nf(ajuda.alvoProteinaG)} g de proteína</p>
+        <div class="barra fina" role="img" aria-label="${nf(fracao * 100)}% do alvo"><span style="width:${(fracao * 100).toFixed(1)}%;background:${cor}"></span></div>
+        <p class="suave">Sua opção: <strong>${nf(ajuda.kcal)} kcal</strong> · P ${nf(ajuda.proteinaG)} g · C ${nf(ajuda.carboidratoG)} g · G ${nf(ajuda.lipidiosG)} g
+          · ${perto ? "na medida" : dif > 0 ? `${nf(dif)} kcal acima` : `faltam ${nf(-dif)} kcal`}</p>
+        ${ajuda.proteinaG < ajuda.alvoProteinaG * 0.8 ? html`<p class="suave dica">Pouca proteína para esta refeição: inclua ovo, carne, frango, peixe, iogurte ou queijo.</p>` : ""}
+        ${!perto && ajuda.ajustada ? html`<button type="button" class="botao secundario pequeno" id="ajustarAlvo">Ajustar as quantidades ao alvo</button>` : ""}`;
+      alvo.querySelector("#ajustarAlvo")?.addEventListener("click", () => {
+        for (const a of ajuda.ajustada) {
+          const i = itens.find((x) => x.tacoId === a.tacoId);
+          if (i) i.valor = i.medida ? Math.round((a.gramas / i.medida.gramas) * 100) / 100 : Math.round(a.gramas);
+        }
+        desenharMontagem();
+      });
+    };
+    const pedirAjuda = aoParar(async () => {
+      const l = lista();
+      ajuda = l.length ? await api("dieta/ajuda-opcao", { body: { refeicao: r.nome, itens: l } }).catch(() => null) : null;
+      desenharAjuda();
+    }, 250);
+
+    const desenharMontagem = () => {
+      caixa.hidden = false;
+      const vagas = r.opcoes.length < 3;
+      caixa.innerHTML = html`
+        <h3>Sua opção para ${r.nome.toLowerCase()}</h3>
+        <label class="campo">Nome (opcional)<input type="text" id="nomeMinha" maxlength="60" placeholder="ex.: meu café de sempre" value="${nome}"></label>
+        <ul class="editor-itens">
+          ${itens.map((i, n) => html`
+            <li>
+              <span class="nome-item">${i.nome}</span>
+              <span class="porcao">
+                <input type="number" min="0" step="${i.medida ? i.medida.passo : 5}" inputmode="decimal" value="${i.valor}" data-n="${n}" aria-label="Quantidade de ${i.nome}">
+                <span class="medida">${textoQtd(i)}</span>
+                <button type="button" class="tirar" data-tirar-m="${n}" aria-label="Tirar ${i.nome}" title="Tirar">✕</button>
+              </span>
+            </li>`)}
+        </ul>
+        <div class="com-busca-linha"><input type="text" placeholder="+ adicionar alimento (ex.: ovo cozido)" aria-label="Adicionar alimento" id="buscaMinha"></div>
+        <div class="ajuda-opcao" aria-live="polite"></div>
+        ${itens.length ? html`<label class="campo">Entra no cardápio
+          <select id="vagaMinha">
+            ${vagas ? html`<option value="nova">como nova opção</option>` : ""}
+            ${r.opcoes.map((o, oi) => html`<option value="${oi}">no lugar de: ${o.nome}</option>`)}
+          </select></label>` : ""}
+        <p class="aviso erro" role="alert" hidden></p>
+        <div class="acoes esquerda">
+          ${itens.length ? html`<button type="button" class="botao pequeno" id="colocarMinha">Colocar no cardápio</button>` : ""}
+          <button type="button" class="botao secundario pequeno" id="cancelarMinha">Cancelar</button>
+        </div>`;
+      caixa.querySelector("#nomeMinha").addEventListener("input", (e) => (nome = e.target.value));
+      caixa.querySelectorAll("input[data-n]").forEach((inp) =>
+        inp.addEventListener("input", () => {
+          const i = itens[Number(inp.dataset.n)];
+          i.valor = inp.value;
+          inp.parentElement.querySelector(".medida").textContent = textoQtd(i);
+          pedirAjuda();
+        }),
+      );
+      caixa.querySelectorAll("[data-tirar-m]").forEach((b) => b.addEventListener("click", () => (itens.splice(Number(b.dataset.tirarM), 1), desenharMontagem())));
+      ligarBuscaTaco(caixa.querySelector("#buscaMinha"), (a) => {
+        const m = medidas[String(a.id)] ?? null;
+        itens.push({ tacoId: a.id, nome: a.nome, medida: m, valor: m ? 1 : 100 });
+        desenharMontagem();
+        caixa.querySelector("#buscaMinha").focus();
+      });
+      caixa.querySelector("#cancelarMinha").addEventListener("click", () => ((caixa.hidden = true), (caixa.innerHTML = "")));
+      const colocar = caixa.querySelector("#colocarMinha");
+      colocar?.addEventListener("click", () =>
+        enviando(caixa, colocar, async () => {
+          const l = lista();
+          if (l.length === 0) throw new Error("Informe a quantidade de pelo menos um alimento.");
+          const opcao = {
+            nome: nome.trim() || `Minha opção`,
+            itens: await Promise.all(l.map(async (x) => {
+              const i = itens.find((y) => y.tacoId === x.tacoId);
+              const porcao = await porcaoDaTaco(x.tacoId, x.quantidade);
+              return { tacoId: x.tacoId, nome: i.nome, gramas: x.quantidade, kcal: porcao?.kcal ?? 0, macros: porcao?.macros ?? null, medida: medidaDoItem(medidas, { tacoId: x.tacoId, quantidade: x.quantidade }) };
+            })),
+          };
+          const vaga = caixa.querySelector("#vagaMinha").value;
+          if (vaga === "nova") r.opcoes.push(opcao);
+          else r.opcoes[Number(vaga)] = opcao;
+          await salvar();
+        }),
+      );
+      desenharAjuda();
+      pedirAjuda();
+    };
+    desenharMontagem();
+    caixa.scrollIntoView({ block: "nearest" });
   };
 
   const mostrarTotal = () => {

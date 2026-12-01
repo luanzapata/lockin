@@ -106,6 +106,7 @@ export const ROTAS: Record<string, Rota> = {
   "GET /api/perfil": (o, _c, hoje) => cadastro.perfilDoUsuario(o.db, o.usuarioId, hoje),
   "POST /api/perfil/meta": (o, c, hoje) => cadastro.mudarMeta(o.db, o.usuarioId, c, hoje),
   "POST /api/dieta/ajustar-a-meta": (o, _c, hoje) => cadastro.ajustarCardapioAMeta(o.db, o.usuarioId, hoje, alimentos(o)),
+  "POST /api/dieta/ajuda-opcao": (o, c, hoje) => cadastro.ajudaParaOpcao(o.db, o.usuarioId, c, hoje, alimentos(o)),
   "POST /api/cadastro/dieta/propor": (o, c, hoje) => cadastro.proporDieta(o.db, o.usuarioId, c, hoje, alimentos(o)),
   "POST /api/cadastro/preferencias": (o, c, hoje) => cadastro.salvarPreferenciasDoCadastro(o.db, o.usuarioId, c, hoje),
   "POST /api/cadastro/etapa": (o, c, hoje) => ({ proxima: cadastro.concluirEtapa(o.db, o.usuarioId, c.etapa as never, hoje) }),

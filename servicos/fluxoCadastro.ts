@@ -831,6 +831,53 @@ export function ajustarCardapioAMeta(
   return { metaKcal, planos: resultado };
 }
 
+/**
+ * Decisão 119, "Montar minha opção" na página Dieta: a pessoa monta uma opção para uma refeição e o app mostra o alvo
+ * dessa refeição (a parte da meta do dia que cabe a ela, como em `ajustarCardapioAMeta`), as calorias e os macros do
+ * que ela montou e, se der, as mesmas comidas com as quantidades ajustadas ao alvo (`reescalarOpcao`). Não grava nada.
+ */
+export function ajudaParaOpcao(
+  db: Banco, usuarioId: number, entrada: { refeicao?: unknown; itens?: unknown }, hoje: Data, taco: AlimentoTaco[] | null,
+  P: Parametros = PARAMETROS, C: Catalogo = CATALOGO, K: Cardapio = CARDAPIO,
+) {
+  exigirEtapaLiberada(db, usuarioId, "alimentacao");
+  if (!taco) throw new ErroMotor("CADASTRO_INCOMPLETO", "A tabela TACO não está instalada neste computador.", { item: "taco" });
+  const tipos = tiposUsados(db, usuarioId);
+  const tipo = tipos.includes("util") ? "util" : tipos[0];
+  const plano = tipo ? obterPlanoAlimentar(db, usuarioId, tipo) : [];
+  const total = plano.reduce((s, r) => s + r.kcal, 0);
+  const refeicao = plano.find((r) => r.nome === entrada.refeicao);
+  if (!refeicao || total <= 0) throw new ErroMotor("ENTRADA_INVALIDA", "Essa refeição não está no seu cardápio.", { refeicao: entrada.refeicao });
+  if (!Array.isArray(entrada.itens)) throw new ErroMotor("ENTRADA_INVALIDA", "Itens inválidos.");
+  const metaKcal = metaParaODia(db, usuarioId, hoje, P, C);
+  const pisoKcal = pisoDoUsuario(db, usuarioId, P);
+  const definicao = obterRascunhoMeta(db, usuarioId) ?? obterMetaAtiva(db, usuarioId)!;
+  const proteinaDia = destinoDaMeta(db, usuarioId, definicao, hoje, P).proteina.gramas;
+  const alvoKcal = (metaKcal * refeicao.kcal) / total;
+  const alvoProteinaG = (proteinaDia * alvoKcal) / metaKcal;
+  const minimo = Math.max(alvoKcal * (1 - P.toleranciaPorcaoAbaixo), (alvoKcal * pisoKcal) / metaKcal);
+
+  const itens = (entrada.itens as { tacoId?: unknown; quantidade?: unknown }[])
+    .filter((i) => typeof i?.quantidade === "number" && i.quantidade > 0)
+    .map((i) => {
+      const { alimento, kcal } = porcaoTaco(taco, i.tacoId, i.quantidade);
+      return { alimento, gramas: i.quantidade as number, kcal };
+    });
+  const somar = (k: "proteinaG" | "carboidratoG" | "lipidiosG") =>
+    itens.reduce((s, i) => s + (macrosDaPorcao(i.alimento, i.gramas)[k] ?? 0), 0);
+  const kcalMap = new Map(taco.map((a) => [a.id, a.kcal]));
+  const macrosMap = new Map(taco.map((a) => [a.id, { proteinaG: a.proteinaG, carboidratoG: a.carboidratoG, lipidiosG: a.lipidiosG }]));
+  const nova = itens.length
+    ? reescalarOpcao(itens.map((i) => ({ alimento: i.alimento.nome, quantidade: i.gramas, kcal: i.kcal, tacoId: i.alimento.id })), alvoKcal, minimo, kcalMap, P, K, macrosMap, alvoProteinaG)
+    : null;
+  return {
+    alvoKcal, alvoProteinaG,
+    kcal: itens.reduce((s, i) => s + i.kcal, 0),
+    proteinaG: somar("proteinaG"), carboidratoG: somar("carboidratoG"), lipidiosG: somar("lipidiosG"),
+    ajustada: nova ? nova.itens.map((i) => ({ tacoId: i.tacoId, gramas: i.gramas, kcal: i.kcal })) : null,
+  };
+}
+
 export type PropostaDieta = CardapioProposto & {
   respostas: RespostasDieta;
   verificacao: ReturnType<typeof verificarPlanoAlimentar>;

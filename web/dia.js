@@ -830,6 +830,12 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
                 </div>
                 <details class="detalhes-refeicao"><summary>Mostrar detalhes</summary><p>${resumoItens(marcada.itens)}</p></details>
               </div>`
+            : r.marcada === null && !abertas.has(r.id)
+            // Decisão 119: refeição ainda não feita mostra dois caminhos; as opções só aparecem em "Escolher da dieta".
+            ? html`<div class="acoes esquerda escolha-refeicao">
+                <button type="button" class="botao pequeno" data-escolher="${r.id}">Escolher da dieta</button>
+                <button type="button" class="botao secundario pequeno" data-manual="${r.id}">Inserir manualmente</button>
+              </div>`
             : html`<span class="chips">${r.opcoes.map((o) => {
                 // Decisão 89: a opção é sempre a do plano; a versão ajustada é só sugestão (abaixo).
                 const prot = o.proteinaG;
@@ -840,7 +846,7 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
                   </button>
                   ${r.marcada === o.numero ? html`<button type="button" class="lapis" data-ajustar="${r.id}" aria-label="Editar o que comi em ${r.nome}" title="Editar">✎</button>` : ""}
                 </span>`;
-              })}</span>
+              })}<button type="button" class="link pequeno" data-fechar-opcoes="${r.id}">Voltar</button></span>
               ${r.ajuste ? html`<details class="ajuste-dia"><summary>Sugestão: ~${nf(r.ajuste.alvoKcal)} kcal (plano: ${nf(r.ajuste.planoKcal)})</summary>
                 <ul>${r.ajuste.opcoes.map((a) => html`<li><span><strong>${r.opcoes.find((o) => o.numero === a.numero)?.nome}</strong>:
                   ${resumoItens(a.itens)} · ${nf(a.kcal)} kcal</span>
@@ -881,6 +887,27 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
       } catch (e) {
         mostrarErro(erro(), e);
       }
+    }),
+  );
+  caixa.querySelectorAll("[data-escolher]").forEach((b) =>
+    b.addEventListener("click", () => {
+      abertas.add(Number(b.dataset.escolher));
+      desenharProteina(caixa, pr, aoMudar, ctx);
+    }),
+  );
+  caixa.querySelectorAll("[data-fechar-opcoes]").forEach((b) =>
+    b.addEventListener("click", () => {
+      abertas.delete(Number(b.dataset.fecharOpcoes));
+      desenharProteina(caixa, pr, aoMudar, ctx);
+    }),
+  );
+  // Decisão 119: "Inserir manualmente" abre o mesmo editor do lápis, em branco.
+  caixa.querySelectorAll("[data-manual]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const id = Number(b.dataset.manual);
+      const li = caixa.querySelector(`[data-refeicao="${id}"]`);
+      abrirEditorDoDia(li, id, []);
+      li.querySelector("#buscaNovo")?.focus();
     }),
   );
   caixa.querySelectorAll("[data-trocar-opcao]").forEach((b) =>
@@ -936,7 +963,11 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
       const r = pr.refeicoes.find((x) => x.id === id);
       const reg = registroDe(id);
       const base = reg ? reg.itens : (r.opcoes.find((o) => o.numero === r.marcada) ?? r.opcoes[0]).itens;
-      const li = caixa.querySelector(`[data-refeicao="${id}"]`);
+      abrirEditorDoDia(caixa.querySelector(`[data-refeicao="${id}"]`), id, base);
+    }),
+  );
+  function abrirEditorDoDia(li, id, base) {
+      const r = pr.refeicoes.find((x) => x.id === id);
       editorRefeicao(li.querySelector(".editor-refeicao"), base, medidas, async (itens) => {
         await api("dia/refeicao", { body: { data: pr.data, refeicaoId: id, itens } });
         recarregar();
@@ -947,8 +978,7 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
         avisoPainel = `${r.nome}: a refeição entrou no cardápio fixo, no lugar da opção escolhida. O cardápio de ${r.nome.toLowerCase()} mudou; o que você comeu hoje continua registrado.`;
         recarregar();
       });
-    }),
-  );
+  }
 }
 
 /** Decisão 103: kcal, proteína, carboidrato e gordura de uma refeição comida, numa linha só. */

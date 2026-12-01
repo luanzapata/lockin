@@ -5,7 +5,7 @@ import { ErroMotor } from "../engine/erros";
 import { abrirBanco, type Banco } from "../db/conexao";
 import { usuarioPrincipal } from "../db/usuarios";
 import { cadastroCompleto } from "./apoioTestes";
-import { adicionarTreinoDoCadastro, ajustarCardapioAMeta, balancoDoPlano, concluirEtapa, estadoDoCadastro, guardarRascunhoMeta, mudarMeta, perfilDoUsuario, responderTriagem, salvarCorpo, salvarDiasDoCadastro, salvarPlanoDoDia, salvarRotinaDoCadastro } from "./fluxoCadastro";
+import { adicionarTreinoDoCadastro, ajudaParaOpcao, ajustarCardapioAMeta, balancoDoPlano, concluirEtapa, estadoDoCadastro, guardarRascunhoMeta, mudarMeta, perfilDoUsuario, responderTriagem, salvarCorpo, salvarDiasDoCadastro, salvarPlanoDoDia, salvarRotinaDoCadastro } from "./fluxoCadastro";
 import { adicionarRefeicaoAoCardapio, ajustarRefeicaoDoDia, detalhesDoDia, marcarTreinoDoDia, marcarTreinoNaoFeito, previaRefeicaoDoDia, marcarComida, painel, proteinaDoDia, registrarPesoDoDia, registrarSeguiOPlano, salvarDetalhesDoDia } from "./registroDia";
 import { resumoDiario, resumoSemanal } from "./resumos";
 import type { AlimentoTaco } from "./taco";
@@ -307,6 +307,28 @@ describe("ajustar o cardápio à meta (decisão 66)", () => {
     expect(depois[1]!.itens.find((i) => i.alimento === "Suco caseiro")).toMatchObject({ kcal: 120, quantidade: 1 });
     // Ovos em unidades inteiras de 45 g (medida caseira do IBGE).
     expect(depois[0]!.opcoes[0]!.itens[0]!.quantidade % 45).toBe(0);
+    db.close();
+  });
+});
+
+describe("montar minha opção (decisão 119)", () => {
+  it("mostra o alvo da refeição, soma o que foi montado e ajusta as quantidades ao alvo; refeição desconhecida é recusada", () => {
+    const db = abrirBanco(":memory:");
+    const { u } = cadastroCompleto(db, INICIO);
+    salvarPlanoDoDia(db, u, "util", [
+      { nome: "Café", opcoes: [{ nome: "Ovos", itens: [{ tacoId: 488, quantidade: 180 }] }] },
+      { nome: "Almoço", itens: [{ tacoId: 410, quantidade: 600 }] },
+    ], TACO);
+    const r = ajudaParaOpcao(db, u, { refeicao: "Café", itens: [{ tacoId: 410, quantidade: 100 }] }, INICIO, TACO);
+    const meta = ajustarCardapioAMeta(db, u, INICIO, TACO).metaKcal;
+    // O café tem 262 kcal de 1.217 no plano: o alvo é essa parte da meta do dia.
+    expect(r.alvoKcal).toBeCloseTo((meta * Math.round(1.457 * 180)) / (Math.round(1.457 * 180) + Math.round(1.592 * 600)), 0);
+    expect(r.kcal).toBe(159);
+    expect(r.proteinaG).toBeCloseTo(32, 6);
+    expect(r.ajustada).not.toBeNull();
+    // Em medidas caseiras inteiras (filé), chega bem mais perto do alvo do que o que foi montado.
+    expect(Math.abs(r.ajustada!.reduce((s, i) => s + i.kcal, 0) - r.alvoKcal)).toBeLessThan(Math.abs(r.kcal - r.alvoKcal) / 3);
+    expect(codigo(() => ajudaParaOpcao(db, u, { refeicao: "Ceia", itens: [] }, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
     db.close();
   });
 });
