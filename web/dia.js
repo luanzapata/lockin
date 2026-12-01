@@ -61,16 +61,16 @@ export async function telaPainel(alvo, irPara) {
   const avisos = p.avisos.map((a) => {
     switch (a.tipo) {
       case "detalhar":
-        return html`<li><span>${nomeDoDia(a.data, p.hoje)}: algo mudou e ainda falta detalhar (prazo até o fim de ${dataBr(a.prazo).slice(0, 5)}).</span>
+        return html`<li><span>${nomeDoDia(a.data, p.hoje)}: falta detalhar (até ${dataBr(a.prazo).slice(0, 5)}).</span>
           <a class="botao pequeno" href="#/dia/${a.data}">Detalhar</a></li>`;
       case "sem_detalhes":
-        return html`<li><span>${nomeDoDia(a.data, p.hoje)}: alteração sem detalhes. Esse dia fica fora da conta até ser detalhado.</span>
+        return html`<li><span>${nomeDoDia(a.data, p.hoje)}: sem detalhes, fora da conta.</span>
           <a class="botao secundario pequeno" href="#/dia/${a.data}">Detalhar</a></li>`;
       case "confirmar_ingestao":
-        return html`<li><span>${nomeDoDia(a.data, p.hoje)}: a ingestão registrada ficou muito baixa. Foi isso mesmo?</span>
+        return html`<li><span>${nomeDoDia(a.data, p.hoje)}: comeu muito pouco?</span>
           <a class="botao pequeno" href="#/dia/${a.data}">Conferir</a></li>`;
       case "presumidos_seguidos":
-        return html`<li><span>Faz ${a.quantidade} dias que nada é registrado. Esses dias seguiram o plano? Confira na janela Semana.</span></li>`;
+        return html`<li><span>${a.quantidade} dias sem registro. Confira na janela Semana.</span></li>`;
       default:
         return "";
     }
@@ -92,28 +92,12 @@ export async function telaPainel(alvo, irPara) {
     ${avisos.length ? html`<section class="cartao avisos"><h2>Pendências</h2><ul class="itens">${avisos}</ul></section>` : ""}
     ${avisoSemana ? html`<p class="aviso info" role="status">${avisoSemana}</p>` : ""}
     ${p.semanaPassada ? cartaoSemanaPassada(p.semanaPassada) : ""}
-    ${p.margemDaSemana > 0 ? html`<p class="aviso info">Margem liberada nesta semana: até ${nf(p.margemDaSemana)} kcal a mais, sem contar como deslize.</p>` : ""}
 
     <div class="grade-painel">
       <section class="cartao linha-dia" id="hoje">
         <div class="topo-cartao">
           <h2>${icone("prato")}Linha do dia</h2>
         </div>
-        <div class="acoes esquerda" id="acoesHoje">
-          <button class="botao" id="segui" type="button">${h.status === "confirmado" ? "Segui o plano ✓" : "Segui o plano"}</button>
-          <button class="botao secundario" id="mudou" type="button" aria-expanded="false">Algo mudou</button>
-          ${h.status === "alterado" || h.status === "pendente" ? html`<a class="botao secundario" href="#/dia/${p.hoje}">Ver o que mudou</a>` : ""}
-        </div>
-        <div id="segundoToque" class="segundo-toque" hidden>
-          <p>O que mudou? <span class="suave">(opcional)</span></p>
-          <div class="acoes esquerda">
-            <button class="botao secundario pequeno" data-mudou="comida" type="button">Comida</button>
-            <button class="botao secundario pequeno" data-mudou="treino" type="button">Treino</button>
-            <button class="botao secundario pequeno" data-mudou="ambos" type="button">Os dois</button>
-            <button class="botao secundario pequeno" data-mudou="" type="button">Não sei agora</button>
-          </div>
-        </div>
-        <div id="resultadoHoje"></div>
         ${erroBox}
         ${avisoPainel ? html`<p class="aviso info" role="status">${avisoPainel}</p>` : ""}
         <div id="proteina"></div>
@@ -152,6 +136,7 @@ export async function telaPainel(alvo, irPara) {
                 <span aria-hidden="true"></span><small>${diaSemana(d.data).slice(0, 3)}</small>
               </a>`)}
           </div>
+          ${p.margemDaSemana > 0 ? html`<p class="suave pequeno-texto" title="Até esse tanto a mais nesta semana não conta como deslize.">Margem da semana: +${nf(p.margemDaSemana)} kcal</p>` : ""}
         </section>
 
         <section class="cartao">
@@ -190,13 +175,7 @@ export async function telaPainel(alvo, irPara) {
     }),
   );
 
-  // ----- ações de hoje -----
-  const cartaoHoje = alvo.querySelector("#hoje");
-  const mostrarResultado = (r, data) => {
-    const caixa = alvo.querySelector("#resultadoHoje");
-    caixa.innerHTML = resultadoHtml(r, data);
-    ligarConfirmacao(caixa, data, () => irPara("/"));
-  };
+  // ----- linha do dia (decisão 118: sem "Segui o plano"/"Algo mudou"; marcar as refeições já confirma o dia) -----
   avisoPainel = null;
   // As barras de "Metas de hoje" acompanham o que foi marcado (comida e água) sem recarregar a página.
   let ultimo = p.proteina;
@@ -215,31 +194,6 @@ export async function telaPainel(alvo, irPara) {
   };
   desenharProteina(alvo.querySelector("#proteina"), p.proteina, aoMudar, ctxLinha);
   redesenharMetas();
-
-  alvo.querySelector("#segui").addEventListener("click", (ev) =>
-    enviando(cartaoHoje, ev.currentTarget, async () => {
-      const r = await api("dia/segui", { body: { data: p.hoje } });
-      if (r.tipo === "requer_confirmacao") return mostrarResultado(r, p.hoje);
-      irPara("/");
-    }),
-  );
-  const botaoMudou = alvo.querySelector("#mudou");
-  botaoMudou.addEventListener("click", () => {
-    const toque = alvo.querySelector("#segundoToque");
-    toque.hidden = !toque.hidden;
-    botaoMudou.setAttribute("aria-expanded", String(!toque.hidden));
-  });
-  alvo.querySelectorAll("[data-mudou]").forEach((b) =>
-    b.addEventListener("click", () =>
-      enviando(cartaoHoje, b, async () => {
-        await api("dia/algo-mudou", { body: { data: p.hoje, oQueMudou: b.dataset.mudou || null } });
-        alvo.querySelector("#segundoToque").innerHTML = html`
-          <p>Anotado. Você pode detalhar agora ou até o fim de amanhã; enquanto isso, hoje fica fora da conta.</p>
-          <div class="acoes esquerda"><a class="botao" href="#/dia/${p.hoje}">Detalhar agora</a>
-          <a class="botao secundario" href="#/">Depois</a></div>`;
-      }),
-    ),
-  );
 
   // ----- peso -----
   const fp = alvo.querySelector("#formPeso");
@@ -840,10 +794,11 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
     </li>`;
   };
   caixa.innerHTML = html`
+    ${trilhaDoDia(pr)}
     ${ctx.foraDaMeta && metaKcal ? html`
       <div class="aviso atencao aviso-acao">
-        <span>Seu cardápio tem ${nf(ctx.planoKcal)} kcal e a meta de hoje é ${nf(metaKcal)} kcal (a meta muda com o peso e os treinos).</span>
-        <button type="button" class="botao pequeno" id="ajustarCardapio">Ajustar o cardápio à meta</button>
+        <span>Cardápio: ${nf(ctx.planoKcal)} kcal · meta de hoje: ${nf(metaKcal)} kcal</span>
+        <button type="button" class="botao pequeno" id="ajustarCardapio">Ajustar à meta</button>
       </div>` : ""}
     ${avisoRestoDoDia(pr.restoDoDia)}
     <ol class="comidas">
@@ -886,8 +841,7 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
                   ${r.marcada === o.numero ? html`<button type="button" class="lapis" data-ajustar="${r.id}" aria-label="Editar o que comi em ${r.nome}" title="Editar">✎</button>` : ""}
                 </span>`;
               })}</span>
-              ${r.ajuste ? html`<details class="ajuste-dia"><summary>Sugestão para fechar o dia na meta: cerca de ${nf(r.ajuste.alvoKcal)} kcal (no plano, ${nf(r.ajuste.planoKcal)})</summary>
-                <p class="suave">Opcional. Se comer como no plano, é só tocar na opção acima.</p>
+              ${r.ajuste ? html`<details class="ajuste-dia"><summary>Sugestão: ~${nf(r.ajuste.alvoKcal)} kcal (plano: ${nf(r.ajuste.planoKcal)})</summary>
                 <ul>${r.ajuste.opcoes.map((a) => html`<li><span><strong>${r.opcoes.find((o) => o.numero === a.numero)?.nome}</strong>:
                   ${resumoItens(a.itens)} · ${nf(a.kcal)} kcal</span>
                   <button type="button" class="link" data-usar-ajuste="${r.id}:${a.numero}">Comi esta versão</button></li>`)}</ul></details>` : ""}`}
@@ -1009,34 +963,37 @@ function macrosLinha(x) {
  */
 function avisoRestoDoDia(rd) {
   if (!rd) return "";
-  // Decisão 90: treino planejado que não aconteceu hoje.
+  // Decisão 118: uma linha só. Os detalhes ficam na "Sugestão" de cada refeição e no resumo do dia.
   const semTreino = Math.round(rd.semTreinoKcal ?? 0);
-  if (semTreino > 0) {
-    const semana = "Sem problema: a diferença entra na conta da semana. Se quiser, dá para treinar outro dia e registrar como treino extra.";
-    if (!rd.ajustado) {
-      return html`<div class="aviso info"><p>Sem o treino de hoje, o gasto do dia fica cerca de ${nf(semTreino)} kcal menor.</p><p>${semana}</p></div>`;
-    }
-    const dif = Math.round(rd.seguindoOPlano ?? 0);
-    return html`<div class="aviso info">
-      <p>Sem o treino de hoje, o gasto do dia fica cerca de ${nf(semTreino)} kcal menor.</p>
-      <p><strong>Sugestão (opcional):</strong> para manter o déficit planejado, as refeições que faltam somariam cerca de
-        ${nf(rd.restoKcal)} kcal. Veja em "Sugestão para fechar o dia" em cada refeição.</p>
-      ${dif > 0 ? html`<p>Se preferir seguir o plano normal, tudo bem: o déficit de hoje fica cerca de ${nf(dif)} kcal menor e entra na conta da semana.</p>` : ""}
+  const partes = [];
+  if (semTreino > 0) partes.push(`Sem treino hoje: gasto ~${nf(semTreino)} kcal menor.`);
+  if (rd.metaAlcancada) partes.push("Meta de calorias de hoje alcançada.");
+  else if (rd.ajustado) partes.push(`Para fechar na meta: ~${nf(rd.restoKcal)} kcal no que falta (opcional).`);
+  return partes.length ? html`<p class="aviso info curto">${partes.join(" ")}</p>` : "";
+}
+
+/**
+ * Trilha do dia (decisão 118): barra horizontal com uma casa por refeição do plano. Cada refeição marcada (ou
+ * registrada com o que foi comido) enche uma casa, e a seta ▶ anda até a última feita.
+ */
+function trilhaDoDia(pr) {
+  const n = pr.refeicoes.length;
+  if (n === 0) return "";
+  const feitas = pr.refeicoes.map((r) => r.marcada !== null || r.substituida);
+  const total = feitas.filter(Boolean).length;
+  const ultima = feitas.lastIndexOf(true);
+  const curto = (nome) => nome.split(" ")[0];
+  return html`
+    <div class="trilha-dia" role="img" aria-label="${total} de ${n} refeições feitas">
+      <div class="trilha-topo"><span class="pixel-num">${total}/${n}</span><span class="suave">refeições</span>
+        ${total === n ? html`<span class="trilha-fim">${icone("bandeira", 14)} dia completo</span>` : ""}</div>
+      <ol class="trilha" style="--casas:${n}">
+        ${pr.refeicoes.map((r, i) => html`
+          <li class="casa ${feitas[i] ? "feita" : ""} ${i === ultima ? "atual" : ""}">
+            <span class="casa-bloco" aria-hidden="true"></span><small>${curto(r.nome)}</small>
+          </li>`)}
+      </ol>
     </div>`;
-  }
-  if (!rd.ajustado && !rd.metaAlcancada) return "";
-  const dif = Math.round(rd.seguindoOPlano ?? 0);
-  const seguir = dif > 0
-    ? `Se preferir seguir o plano normal, tudo bem: o dia fecha cerca de ${nf(dif)} kcal acima da meta, e isso aparece no resumo do dia e da semana.`
-    : dif < 0 ? `Seguindo o plano normal, o dia fecha cerca de ${nf(-dif)} kcal abaixo da meta.` : "";
-  if (rd.metaAlcancada) {
-    return html`<div class="aviso info"><p>Você já chegou à meta de calorias de hoje.</p>${rd.planoQueFalta > 0 && seguir ? html`<p>${seguir}</p>` : ""}</div>`;
-  }
-  return html`<div class="aviso info">
-    <p><strong>Sugestão (opcional):</strong> para fechar o dia na meta, as refeições que faltam somariam cerca de
-      ${nf(rd.restoKcal)} kcal. Veja em "Sugestão para fechar o dia" em cada refeição.</p>
-    ${seguir ? html`<p>${seguir}</p>` : ""}
-  </div>`;
 }
 
 /**

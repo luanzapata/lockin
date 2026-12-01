@@ -141,6 +141,24 @@ describe("proteína do dia (decisão 57)", () => {
     expect(codigo(() => marcarComida(db, u, INICIO, 9999, 1, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
     expect(codigo(() => marcarComida(db, u, "2026-11-30", cafe!.id, 1, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
   });
+
+  it("decisão 118: marcar todas as refeições confirma o dia; desmarcar uma volta a presumido", () => {
+    const [cafe, almoco] = proteinaDoDia(db, u, INICIO, INICIO, TACO).refeicoes;
+    const status = () => painel(db, u, INICIO, undefined, undefined, TACO).hojeDia.status;
+    marcarComida(db, u, INICIO, cafe!.id, 1, INICIO, TACO);
+    expect(status()).toBe("presumido");
+    marcarComida(db, u, INICIO, almoco!.id, 1, INICIO, TACO);
+    expect(status()).toBe("confirmado");
+    marcarComida(db, u, INICIO, cafe!.id, null, INICIO, TACO);
+    expect(status()).toBe("presumido");
+  });
+
+  it("decisão 118: dia com alteração registrada não muda de status ao marcar", () => {
+    const [cafe, almoco] = proteinaDoDia(db, u, INICIO, INICIO, TACO).refeicoes;
+    ajustarRefeicaoDoDia(db, u, INICIO, cafe!.id, [{ tacoId: 410, quantidade: 100 }], INICIO, TACO);
+    marcarComida(db, u, INICIO, almoco!.id, 1, INICIO, TACO);
+    expect(painel(db, u, INICIO, undefined, undefined, TACO).hojeDia.status).toBe("alterado");
+  });
 });
 
 describe("proteína no dia e nos resumos (decisão 98)", () => {

@@ -21,6 +21,7 @@ import {
 import { type Banco, transacao } from "../db/conexao";
 import {
   type NovoAjuste, type OQueMudou, limparFechamentoDia, listarAjustesTreino, listarDias, obterDia, registrarAjusteTreino, removerAjusteTreino,
+  salvarStatusDia,
 } from "../db/dias";
 import { historicoDeMetas, obterMetaAtiva } from "../db/metas";
 import { listarPesos, registrarPeso } from "../db/pesos";
@@ -568,16 +569,40 @@ export function marcarTreinoDoDia(
   return { fechamento, proteina: proteinaDoDia(db, usuarioId, d, hoje, taco, P) };
 }
 
-/** "Comi esta opção" (ou desmarca, com `opcao` null). Só serve para acompanhar a proteína. */
-export function marcarComida(db: Banco, usuarioId: number, data: unknown, refeicaoId: unknown, opcao: unknown, hoje: Data, taco: AlimentoTaco[] | null) {
+/**
+ * "Comi esta opção" (ou desmarca, com `opcao` null).
+ * Decisão 118 (o painel não tem mais "Segui o plano"): num dia sem alterações, marcar todas as refeições do plano
+ * confirma o dia, como o antigo "Segui o plano". Desmarcar uma delas volta o dia a presumido. Dias com alteração
+ * (status alterado ou pendente) não mudam de status por aqui.
+ */
+export function marcarComida(
+  db: Banco, usuarioId: number, data: unknown, refeicaoId: unknown, opcao: unknown, hoje: Data, taco: AlimentoTaco[] | null,
+  P: Parametros = PARAMETROS, C: Catalogo = CATALOGO,
+) {
   const d = typeof data === "string" ? validarData(data) : hoje;
   if (d > hoje) invalido("Não dá para marcar um dia que ainda não chegou.");
   const tipo = tipoDoDia(db, usuarioId, d) ?? "util";
   const refeicao = obterPlanoAlimentar(db, usuarioId, tipo).find((r) => r.id === refeicaoId);
   if (!refeicao) invalido("Essa refeição não está no plano desse dia.", { refeicaoId });
   if (opcao !== null && !refeicao!.opcoes.some((o) => o.numero === opcao)) invalido("Opção inválida.", { opcao });
-  marcarOpcaoComida(db, usuarioId, d, refeicao!.id, opcao as number | null);
-  return proteinaDoDia(db, usuarioId, d, hoje, taco);
+  return transacao(db, () => {
+    marcarOpcaoComida(db, usuarioId, d, refeicao!.id, opcao as number | null);
+    const pr = proteinaDoDia(db, usuarioId, d, hoje, taco, P);
+    const registro = obterDia(db, usuarioId, d);
+    const status: StatusDia = registro?.status ?? "presumido";
+    const inicio = inicioDoAcompanhamento(db, usuarioId);
+    if (!inicio || d < inicio || (status !== "presumido" && status !== "confirmado")) return pr;
+    const todas = pr.refeicoes.length > 0 && pr.refeicoes.every((r) => r.marcada !== null || r.substituida);
+    if (todas && status === "presumido") {
+      seguiOPlano(db, usuarioId, d);
+      refechar(db, usuarioId, d, P, C);
+    } else if (!todas && status === "confirmado") {
+      salvarStatusDia(db, usuarioId, d, { status: "presumido" });
+      if (d === hoje) limparFechamentoDia(db, usuarioId, d);
+      else refechar(db, usuarioId, d, P, C);
+    }
+    return pr;
+  });
 }
 
 export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO, taco: AlimentoTaco[] | null = null) {
