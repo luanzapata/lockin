@@ -418,54 +418,65 @@ describe("resto do dia se ajusta ao que foi comido (decisão 74)", () => {
     expect(estadoDoCadastro(db, u, INICIO).alimentacao.util[1]!.kcal).toBe(almoco.opcoes[0]!.kcal);
   });
 
-  it("decisão 90: treino não feito tira o gasto do treino do dia; a sugestão desconta isso e dá para desfazer", () => {
-    const { db, u, cafe, almoco } = preparar();
-    const treinoId = painel(db, u, INICIO).hojeDia.treinos[0]!.id; // segunda-feira tem treino no cadastro de teste
-    const antes = detalhesDoDia(db, u, INICIO, INICIO);
-    // Ainda sem comer nada: a sugestão já aparece, mirando a meta menos o gasto do treino.
-    const r = marcarTreinoNaoFeito(db, u, INICIO, treinoId, true, INICIO, TACO);
-    const rd = r.proteina.restoDoDia;
-    expect(rd.semTreinoKcal).toBeGreaterThan(0);
-    expect(rd.restoKcal).toBeCloseTo(rd.metaKcal - rd.semTreinoKcal, 6);
-    expect(rd.ajustado).toBe(true);
-    expect(r.proteina.refeicoes[1]!.ajuste!.alvoKcal).toBeLessThan(Math.max(...almoco.opcoes.map((o) => o.kcal)));
-    expect(painel(db, u, INICIO).hojeDia.treinos[0]!.naoFeito).toBe(true);
-    expect(detalhesDoDia(db, u, INICIO, INICIO).ajustes).toMatchObject([{ tipo: "nao_feito", treinoPlanejadoId: treinoId }]);
-    // A refeição registrada antes continua; desfazer volta o treino.
-    ajustarRefeicaoDoDia(db, u, INICIO, cafe.id, [{ tacoId: 488, quantidade: 90 }], INICIO, TACO);
-    const desfeito = marcarTreinoNaoFeito(db, u, INICIO, treinoId, false, INICIO, TACO);
-    expect(desfeito.proteina.restoDoDia.semTreinoKcal).toBe(0);
-    expect(detalhesDoDia(db, u, INICIO, INICIO).refeicoes.map((x) => x.nome)).toEqual(["Café"]);
-    expect(detalhesDoDia(db, u, INICIO, INICIO).ajustes).toEqual([]);
-    expect(antes.status).toBe("presumido");
-    expect(codigo(() => marcarTreinoNaoFeito(db, u, INICIO, 99999, true, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
-  });
-
-  it("decisão 96: 'treinei' confirma o treino sem mudar o gasto; trocar para 'não treinei' e desfazer", () => {
-    const { db, u } = preparar();
+  it("decisão 120: descanso desce a meta do dia, treino sobe, sem resposta fica na meta da semana; na semana se anulam", () => {
+    const { db, u, almoco } = preparar();
     const treinoId = painel(db, u, INICIO).hojeDia.treinos[0]!.id;
-    const r = marcarTreinoDoDia(db, u, INICIO, treinoId, "feito", INICIO, TACO);
-    expect(r.proteina.restoDoDia.semTreinoKcal).toBe(0);
-    expect(painel(db, u, INICIO).hojeDia.treinos[0]).toMatchObject({ feito: true, naoFeito: false });
-    expect(detalhesDoDia(db, u, INICIO, INICIO).ajustes).toMatchObject([{ tipo: "feito", treinoPlanejadoId: treinoId, minutos: null }]);
-    marcarTreinoDoDia(db, u, INICIO, treinoId, "nao_feito", INICIO, TACO);
-    expect(painel(db, u, INICIO).hojeDia.treinos[0]).toMatchObject({ feito: false, naoFeito: true });
-    marcarTreinoDoDia(db, u, INICIO, treinoId, null, INICIO, TACO);
+    const semResposta = proteinaDoDia(db, u, INICIO, INICIO, TACO);
+    expect(semResposta.metaDoDia).toBeCloseTo(semResposta.metaKcal, 6);
+    expect(semResposta.restoDoDia.respostaTreino).toBeNull();
+
+    const desc = marcarTreinoDoDia(db, u, INICIO, null, "descanso", INICIO, TACO).proteina;
+    expect(desc.restoDoDia.respostaTreino).toBe("descanso");
+    expect(desc.metaDoDia).toBeLessThan(desc.metaKcal);
+    expect(desc.restoDoDia.treinoKcal).toBeCloseTo(desc.metaDoDia - desc.metaKcal, 6);
+    // As refeições que faltam já vêm ajustadas para a meta do dia.
+    expect(desc.restoDoDia.ajustado).toBe(true);
+    expect(desc.refeicoes[1]!.ajuste!.alvoKcal).toBeLessThan(Math.max(...almoco.opcoes.map((o) => o.kcal)));
+
+    const trein = marcarTreinoDoDia(db, u, INICIO, treinoId, "feito", INICIO, TACO).proteina;
+    expect(trein.restoDoDia.respostaTreino).toBe("treinei");
+    expect(trein.metaDoDia).toBeGreaterThan(trein.metaKcal);
+    expect(painel(db, u, INICIO).hojeDia.treinos[0]!.feito).toBe(true);
+    // Cadastro de teste: 3 treinos por semana. 3 dias de treino e 4 de descanso deixam a semana na meta.
+    expect(3 * (trein.metaDoDia - trein.metaKcal) + 4 * (desc.metaDoDia - desc.metaKcal)).toBeCloseTo(0, 6);
+    // Treinar ou descansar não é desvio do plano: o status do dia não muda.
+    expect(detalhesDoDia(db, u, INICIO, INICIO).status).toBe("presumido");
+
+    marcarTreinoDoDia(db, u, INICIO, null, null, INICIO, TACO);
+    expect(proteinaDoDia(db, u, INICIO, INICIO, TACO).metaDoDia).toBeCloseTo(semResposta.metaKcal, 6);
     expect(detalhesDoDia(db, u, INICIO, INICIO).ajustes).toEqual([]);
+    expect(codigo(() => marcarTreinoDoDia(db, u, INICIO, 99999, "feito", INICIO, TACO))).toBe("ENTRADA_INVALIDA");
     expect(codigo(() => marcarTreinoDoDia(db, u, INICIO, treinoId, "talvez", INICIO, TACO))).toBe("ENTRADA_INVALIDA");
   });
 
-  it("decisão 89: o ajuste é só sugestão; mostra quanto o dia passa da meta seguindo o plano, e marcar a opção conta o plano", () => {
+  it("decisão 120: qualquer treino vale em qualquer dia; descansar tira os treinos marcados", () => {
+    const { db, u } = preparar();
+    const terca = "2026-11-24"; // no cadastro antigo, terça não tinha treino
+    const treinoId = painel(db, u, terca).hojeDia.treinos[0]!.id;
+    const r = marcarTreinoDoDia(db, u, terca, treinoId, "feito", terca, TACO).proteina;
+    expect(r.metaDoDia).toBeGreaterThan(r.metaKcal);
+    marcarTreinoDoDia(db, u, terca, null, "descanso", terca, TACO);
+    expect(detalhesDoDia(db, u, terca, terca).ajustes).toEqual([]);
+    expect(detalhesDoDia(db, u, terca, terca).respostaTreino).toBe("descanso");
+  });
+
+  it("decisão 120: com as porções ajustadas, marcar a opção registra a versão ajustada; mudança grande fica só sugestão", () => {
     const { db, u, cafe, almoco, ovos } = preparar();
-    const mais = ajustarRefeicaoDoDia(db, u, INICIO, cafe.id, [{ tacoId: 488, quantidade: ovos * 2 }], INICIO, TACO).proteina;
-    const planoAlmoco = Math.max(...almoco.opcoes.map((o) => o.kcal));
-    expect(mais.restoDoDia.planoQueFalta).toBe(planoAlmoco);
-    expect(mais.restoDoDia.seguindoOPlano).toBeCloseTo(mais.kcalMarcada + planoAlmoco - mais.restoDoDia.metaKcal, 6);
-    expect(mais.restoDoDia.seguindoOPlano).toBeGreaterThan(0);
-    // Marcar a opção do almoço (sem usar a sugestão) conta o almoço do plano, não o ajustado.
+    // Um ovo a mais no café: o almoço desce um pouco e o ajuste vale sozinho.
+    const pouco = ajustarRefeicaoDoDia(db, u, INICIO, cafe.id, [{ tacoId: 488, quantidade: ovos + 45 }], INICIO, TACO).proteina;
+    const aj = pouco.refeicoes[1]!.ajuste!;
+    expect(aj.automatico).toBe(true);
     const depois = marcarComida(db, u, INICIO, almoco.id, 1, INICIO, TACO);
-    expect(depois.refeicoes[1]!.substituida).toBe(false);
-    expect(depois.kcalMarcada).toBeCloseTo(mais.kcalMarcada + almoco.opcoes[0]!.kcal, 6);
+    expect(depois.refeicoes[1]!.substituida).toBe(true);
+    expect(depois.kcalMarcada).toBeCloseTo(pouco.kcalMarcada + aj.opcoes[0]!.kcal, 6);
+
+    // O dobro do café: o almoço mudaria demais; o ajuste fica só como sugestão e marcar conta o plano.
+    const outro = preparar();
+    const muito = ajustarRefeicaoDoDia(outro.db, outro.u, INICIO, outro.cafe.id, [{ tacoId: 488, quantidade: outro.ovos * 2 }], INICIO, TACO).proteina;
+    expect(muito.refeicoes[1]!.ajuste!.automatico).toBe(false);
+    const marcado = marcarComida(outro.db, outro.u, INICIO, outro.almoco.id, 1, INICIO, TACO);
+    expect(marcado.refeicoes[1]!.substituida).toBe(false);
+    expect(marcado.kcalMarcada).toBeCloseTo(muito.kcalMarcada + outro.almoco.opcoes[0]!.kcal, 6);
   });
 });
 

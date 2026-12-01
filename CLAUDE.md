@@ -128,6 +128,9 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
   dia (`marcarComida`), trilha horizontal de refeições no topo (`trilhaDoDia` em `web/dia.js`) e avisos de uma linha.
 - **Escolher ou inserir e montar minha opção** (decisão 119): refeição do dia com "Escolher da dieta" / "Inserir manualmente";
   na Dieta, "Montar minha opção" com alvo, macros e "Ajustar ao alvo" (`ajudaParaOpcao`, `/api/dieta/ajuda-opcao`).
+- **Treino sem dia fixo** (decisão 120): o cadastro pede só vezes por semana (`diasDaFrequencia`); o gasto de cada dia é a
+  média dos treinos (`gastoMedioDoDia`); "Treinei" (escolhe o treino) ou "Não treinei" no painel (`cartaoTreino`,
+  `marcarTreinoDoDia`, migração 15 `dia_treino`) muda a meta do dia e já ajusta as refeições que faltam (`metaDoDia`).
 - **Água** (decisão 102): meta da EFSA, garrafa da pessoa, lembretes entre as refeições e barra em "Metas de hoje"
   (`engine/agua.ts`, `servicos/agua.ts`, migração 12, rotas `/api/agua`).
 - **Identidade** (decisão 48): nome "lockin" minúsculo desenhado em SVG no cabeçalho (`web/marca.svg`), logo de

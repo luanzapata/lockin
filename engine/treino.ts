@@ -97,6 +97,21 @@ export function espalharDias(disponiveis: number[], n: number): number[] {
   return melhor;
 }
 
+/**
+ * Decisão 120: a pessoa diz só quantas vezes por semana treina. Para guardar a frequência, as sessões são espalhadas
+ * pela semana (o mais longe possível umas das outras) e repartidas em rodízio entre os `quantos` treinos (A, B...).
+ * Esses dias são internos: não aparecem na tela e não dizem qual treino fazer em cada dia.
+ */
+export function diasDaFrequencia(vezes: number, quantos = 1): number[][] {
+  if (!Number.isInteger(vezes) || vezes < 1 || vezes > 7) invalido("Escolha de 1 a 7 vezes por semana.", { vezes });
+  if (!Number.isInteger(quantos) || quantos < 1 || quantos > vezes) {
+    invalido(`Com ${quantos} treinos diferentes, treine pelo menos ${quantos} vezes por semana.`, { vezes, quantos });
+  }
+  const r = Array.from({ length: quantos }, () => [] as number[]);
+  espalharDias([0, 1, 2, 3, 4, 5, 6], vezes).forEach((d, i) => r[i % quantos]!.push(d));
+  return r;
+}
+
 /** Distribui as letras em rodízio e confere o intervalo mínimo entre sessões do mesmo treino. */
 function distribuir(dias: number[], divisao: DivisaoTreino, intervaloMinimo: number): Map<string, number[]> | null {
   const porLetra = new Map<string, number[]>(divisao.treinos.map((t) => [t.letra, []]));

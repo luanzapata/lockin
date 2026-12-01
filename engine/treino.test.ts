@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { carregarConfigTreino, TREINO as T } from "./config";
 import treinoJson from "../config/treino.json";
 import { ErroMotor } from "./erros";
-import { espalharDias, exerciciosQueCabem, montarTreino, type EntradaTreino } from "./treino";
+import { diasDaFrequencia, espalharDias, exerciciosQueCabem, montarTreino, type EntradaTreino } from "./treino";
 
 const SEG_A_SEX = [0, 1, 2, 3, 4];
 const BASE: EntradaTreino = { diasDisponiveis: SEG_A_SEX, diasPorSemana: 3, minutos: 60, local: "academia", nivel: "iniciante", divisao: "auto" };
@@ -201,5 +201,17 @@ describe("foco do treino (decisão 107)", () => {
     const ruim = structuredClone(treinoJson) as unknown as NonNullable<Parameters<typeof carregarConfigTreino>[0]>;
     ruim.focos.lista[1]!.divisoes!.AB = ruim.focos.lista[1]!.divisoes!.AB!.slice(0, 1);
     expect(codigoErro(() => carregarConfigTreino(ruim))).toBe("CATALOGO_INVALIDO");
+  });
+});
+
+describe("frequência sem dias fixos (decisão 120)", () => {
+  it("espalha as sessões pela semana e reveza entre os treinos", () => {
+    expect(diasDaFrequencia(3)).toEqual([espalharDias([0, 1, 2, 3, 4, 5, 6], 3)]);
+    const abc = diasDaFrequencia(5, 3);
+    expect(abc.map((d) => d.length)).toEqual([2, 2, 1]);
+    expect(new Set(abc.flat()).size).toBe(5);
+    expect(() => diasDaFrequencia(0)).toThrow(ErroMotor);
+    expect(() => diasDaFrequencia(8)).toThrow(ErroMotor);
+    expect(() => diasDaFrequencia(2, 3)).toThrow(ErroMotor);
   });
 });

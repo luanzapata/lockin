@@ -165,7 +165,7 @@ describe("check-in e exceções (SPEC 6.1 a 6.3)", () => {
     expect(codigo(() => registrarSeguiOPlano(db, u, "2026-11-27", QUI))).toBe("ENTRADA_INVALIDA"); // futuro
     expect(codigo(() => registrarSeguiOPlano(db, u, "2026-11-20", QUI))).toBe("ENTRADA_INVALIDA"); // antes do início
     expect(codigo(() => salvarDetalhesDoDia(db, u, QUA, { refeicoes: [{ nome: "X", substituiPlanoRefeicaoId: 9999, itens: [] }] }, QUI))).toBe("ENTRADA_INVALIDA");
-    expect(codigo(() => salvarDetalhesDoDia(db, u, "2026-11-24", { ajustes: [{ tipo: "nao_feito", treinoPlanejadoId: treinoId }] }, QUI))).toBe("ENTRADA_INVALIDA"); // terça não tem treino
+    expect(codigo(() => salvarDetalhesDoDia(db, u, "2026-11-24", { ajustes: [{ tipo: "feito", treinoPlanejadoId: 9999 }] }, QUI))).toBe("ENTRADA_INVALIDA"); // treino que não existe
     expect(codigo(() => salvarDetalhesDoDia(db, u, QUA, { ajustes: [
       { tipo: "nao_feito", treinoPlanejadoId: treinoId }, { tipo: "feito", treinoPlanejadoId: treinoId, minutos: 30 },
     ] }, QUI))).toBe("ENTRADA_INVALIDA");

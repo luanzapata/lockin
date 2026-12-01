@@ -4,21 +4,20 @@
  * Ingestão do dia:
  * - confirmado e presumido: total do plano alimentar do tipo do dia;
  * - alterado: plano − refeições do plano que foram substituídas + refeições registradas.
- * Treinos do dia:
- * - confirmado e presumido: os planejados;
- * - alterado: planejados com os ajustes registrados (feito com ajuste, não feito, trocado, extra).
+ * Treinos do dia (decisão 120): os que a pessoa marcou (feito, trocado, extra). Sem resposta e sem ajustes, o dia
+ * fica com a média dos treinos da semana (o gasto previsto do dia).
  */
 import { CATALOGO, type Catalogo, PARAMETROS, type Parametros } from "../engine/config";
 import { type Data, diaDaSemana, diasEntre, somarDias } from "../engine/datas";
 import { type StatusDia, checarPlausibilidade, precisaPedirConfirmacao, prazoExpirado, saldoDoDia } from "../engine/dia";
 import { deficitFeito } from "../engine/resumo";
 import { ErroMotor } from "../engine/erros";
-import { type AjusteTreino, type Treino, gastoDoDia, treinosRealizados } from "../engine/gasto";
+import { type Treino, gastoDoDia } from "../engine/gasto";
 import { listarRefeicoes, obterPlanoAlimentar } from "../db/alimentacao";
 import type { Banco } from "../db/conexao";
-import { type OQueMudou, listarAjustesTreino, obterDia, salvarFechamentoDia, salvarStatusDia } from "../db/dias";
+import { type OQueMudou, listarAjustesTreino, obterDia, obterRespostaTreino, salvarFechamentoDia, salvarStatusDia } from "../db/dias";
 import { listarPesos } from "../db/pesos";
-import { obterBlocosDoPerfil, treinosDoDiaDaSemana } from "../db/rotina";
+import { obterBlocosDoPerfil, obterTreinoPlanejado } from "../db/rotina";
 import { planoDaSemana } from "./semana";
 
 /** SPEC 6.2: botão "algo mudou", com o segundo toque opcional (comida, treino ou os dois). */
@@ -50,24 +49,27 @@ export function situacaoDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
   return { status, semDetalhes: status === "pendente" && prazoExpirado(data, hoje, P) };
 }
 
-export function treinosDoDia(db: Banco, usuarioId: number, data: Data, status: StatusDia): Treino[] {
-  const planejados = treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(data));
-  const base = planejados.map((t) => ({ codigo: t.codigo, minutos: t.minutos }));
-  if (status !== "alterado") return base;
-  const indice = (id: number) => {
-    const i = planejados.findIndex((t) => t.id === id);
-    if (i < 0) throw new ErroMotor("ENTRADA_INVALIDA", "Ajuste aponta para um treino que não estava planejado neste dia.", { treinoPlanejadoId: id, data });
-    return i;
-  };
-  const ajustes: AjusteTreino[] = listarAjustesTreino(db, usuarioId, data).map((a): AjusteTreino => {
-    switch (a.tipo) {
-      case "feito": return a.minutos === null ? { tipo: "feito", indice: indice(a.treinoPlanejadoId) } : { tipo: "feito", indice: indice(a.treinoPlanejadoId), minutos: a.minutos };
-      case "nao_feito": return { tipo: "nao_feito", indice: indice(a.treinoPlanejadoId) };
-      case "trocado": return { tipo: "trocado", indice: indice(a.treinoPlanejadoId), novo: { codigo: a.codigo, minutos: a.minutos } };
-      case "extra": return { tipo: "extra", treino: { codigo: a.codigo, minutos: a.minutos } };
+/**
+ * Decisão 120: treinos feitos no dia. `null` quando a pessoa não respondeu nem registrou nada: o gasto do dia é o
+ * previsto (média dos treinos da semana). "Descanso" deixa só as atividades extras. "Feito" usa o treino marcado
+ * (com a duração ajustada, se houver), "trocado" a atividade da troca e "não feito" (registros antigos) não soma.
+ */
+export function treinosDoDia(db: Banco, usuarioId: number, data: Data): Treino[] | null {
+  const resposta = obterRespostaTreino(db, usuarioId, data);
+  const ajustes = listarAjustesTreino(db, usuarioId, data);
+  if (resposta === null && ajustes.length === 0) return null;
+  const treinos: Treino[] = [];
+  for (const a of ajustes) {
+    if (a.tipo === "extra") treinos.push({ codigo: a.codigo, minutos: a.minutos });
+    if (resposta === "descanso") continue;
+    if (a.tipo === "trocado") treinos.push({ codigo: a.codigo, minutos: a.minutos });
+    if (a.tipo === "feito") {
+      const t = obterTreinoPlanejado(db, usuarioId, a.treinoPlanejadoId);
+      if (!t) throw new ErroMotor("ENTRADA_INVALIDA", "Esse treino não existe.", { treinoPlanejadoId: a.treinoPlanejadoId, data });
+      treinos.push({ codigo: t.codigo, minutos: a.minutos ?? t.minutos });
     }
-  });
-  return treinosRealizados(base, ajustes);
+  }
+  return treinos;
 }
 
 function ingestaoDoDia(db: Banco, usuarioId: number, data: Data, tipo: "util" | "folga", status: StatusDia): number {
@@ -109,7 +111,10 @@ export function fecharDia(
 
   const semana = planoDaSemana(db, usuarioId, data, P, C);
   const tipo = semana.tipos[diaDaSemana(data)]!;
-  const gReal = gastoDoDia({ tmb: semana.tmb.tmb, orcamento: obterBlocosDoPerfil(db, usuarioId, tipo), treinos: treinosDoDia(db, usuarioId, data, status) }, C, P).G;
+  const feitos = treinosDoDia(db, usuarioId, data);
+  const gReal = feitos === null
+    ? semana.gPorDia[diaDaSemana(data)]!
+    : gastoDoDia({ tmb: semana.tmb.tmb, orcamento: obterBlocosDoPerfil(db, usuarioId, tipo), treinos: feitos }, C, P).G;
   const ingestao = ingestaoDoDia(db, usuarioId, data, tipo, status);
 
   const confirmada = opcoes.confirmarIngestaoBaixa === true || registrado?.ingestaoBaixaConfirmada === true;

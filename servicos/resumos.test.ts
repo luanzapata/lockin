@@ -67,12 +67,13 @@ describe("resumo semanal (SPEC 6.6)", () => {
   it("treinos planejados vs feitos, extras, calorias previstas vs reais e efeito líquido", () => {
     registrarSeguiOPlano(db, ids.u, SEG, QUI);
     salvarDetalhesDoDia(db, ids.u, TER, { ajustes: [{ tipo: "extra", codigo: "17200", minutos: 30, esforco: 5 }] }, QUI);
-    salvarDetalhesDoDia(db, ids.u, QUA, { ajustes: [{ tipo: "nao_feito", treinoPlanejadoId: ids.treinoId }] }, QUI);
+    salvarDetalhesDoDia(db, ids.u, QUA, { ajustes: [{ tipo: "feito", treinoPlanejadoId: ids.treinoId }] }, QUI);
     const r = resumoSemanal(db, ids.u, QUA, QUI);
     expect(r.segunda).toBe(SEG);
     expect(r.domingo).toBe(DOM);
     expect(r.dias.map((d) => d.data)).toEqual([SEG, TER, QUA]); // quinta (hoje) ainda sem registro
-    expect(r.treinos).toMatchObject({ planejados: 2, feitos: 1, naoFeitos: 1, trocados: 0, extras: 1 });
+    // Decisão 120: planejados = a frequência da semana (3 vezes); feitos = os marcados.
+    expect(r.treinos).toMatchObject({ planejados: 3, feitos: 1, naoFeitos: 2, trocados: 0, extras: 1 });
     expect(r.treinos.efeitoLiquido).toBeCloseTo(r.treinos.kcalReal - r.treinos.kcalPrevista, 6);
     expect(r.aderencia).toMatchObject({ dias: 3, registrados: 3, presumidos: 0, pendentes: 0 });
   });

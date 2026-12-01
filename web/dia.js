@@ -83,7 +83,7 @@ export async function telaPainel(alvo, irPara) {
   alvo.innerHTML = html`
     <header class="cabeca-dia">
       <div>
-        <p class="sobre">${cap(NOME_TIPO[h.tipo])}${h.treinos.length ? " · dia de treino" : ""}</p>
+        <p class="sobre">${cap(NOME_TIPO[h.tipo])}${h.respostaTreino === "treinei" ? " · treinou" : h.respostaTreino === "descanso" ? " · descanso" : ""}</p>
         <h1>${diaSemana(p.hoje)}, ${dataExtenso(p.hoje)}</h1>
       </div>
       <span class="etiqueta ${STATUS[h.status].classe}">${h.status === "presumido" ? "Ainda não registrado" : STATUS[h.status].rotulo}</span>
@@ -104,29 +104,9 @@ export async function telaPainel(alvo, irPara) {
       </section>
 
       <div class="coluna-painel">
-        <section class="cartao" id="macros">${macrosHtml(pr, p.metaCalorica, p.agua)}</section>
+        <section class="cartao" id="macros">${macrosHtml(pr, pr?.metaDoDia ?? p.metaCalorica, p.agua)}</section>
 
-        <section class="cartao cartao-treino" id="treinoHoje">
-          <h2>${icone("haltere")}Treino de hoje</h2>
-          ${h.treinos.length === 0 ? html`<p class="suave">Sem treino hoje · descanso</p>` : ""}
-          <ul class="treinos-hoje">
-            ${h.treinos.map((t) => html`
-              <li class="treino-hoje ${t.feito ? "feito" : t.naoFeito ? "nao-feito" : ""}">
-                <div class="treino-topo">
-                  <strong>${t.titulo ?? t.nome}</strong> <span class="suave">· ${t.minutos} min</span>
-                </div>
-                <div class="acoes esquerda treino-acoes">
-                  <button type="button" class="botao pequeno ${t.feito ? "" : "secundario"}" aria-pressed="${t.feito}" data-treino="${t.id}:${t.feito ? "" : "feito"}">${t.feito ? "Treinei ✓" : "✓ Treinei"}</button>
-                  <button type="button" class="botao pequeno ${t.naoFeito ? "" : "secundario"}" aria-pressed="${t.naoFeito}" data-treino="${t.id}:${t.naoFeito ? "" : "nao_feito"}">Não treinei hoje</button>
-                </div>
-                ${t.exercicios.length ? html`<details><summary>${t.exercicios.length} exercícios</summary>
-                  <ul class="ficha-mini">${t.exercicios.map((x) => html`<li><span>${x.nome}</span><span class="suave">${x.series} × ${x.repeticoes}</span></li>`)}</ul>
-                  <a class="link" href="#/treino">Registrar cargas</a>
-                </details>` : ""}
-              </li>`)}
-          </ul>
-          <a class="link pequeno-link" href="#/dia/${p.hoje}">+ Atividade extra</a>
-        </section>
+        <section class="cartao cartao-treino" id="treinoHoje"></section>
 
         <section class="cartao">
           <div class="topo-cartao"><h2>${icone("calendario")}Semana</h2>${p.deficitSemana ? html`<span class="suave">${textoDeficit(p.deficitSemana.feito)}</span>` : ""}</div>
@@ -161,27 +141,13 @@ export async function telaPainel(alvo, irPara) {
     irPara("/");
   });
 
-  // ----- treino de hoje: treinei, não treinei ou desfazer (decisões 90 e 96) -----
-  alvo.querySelectorAll("[data-treino]").forEach((b) =>
-    b.addEventListener("click", async () => {
-      const [id, estado] = b.dataset.treino.split(":");
-      b.disabled = true;
-      try {
-        await api("dia/treino", { body: { data: p.hoje, treinoPlanejadoId: Number(id), estado: estado || null } });
-      } catch (e) {
-        avisoPainel = `Não foi possível marcar o treino: ${e.message}`;
-      }
-      irPara("/");
-    }),
-  );
-
   // ----- linha do dia (decisão 118: sem "Segui o plano"/"Algo mudou"; marcar as refeições já confirma o dia) -----
   avisoPainel = null;
   // As barras de "Metas de hoje" acompanham o que foi marcado (comida e água) sem recarregar a página.
   let ultimo = p.proteina;
   const ctxLinha = { metaKcal: p.metaCalorica, medidas: p.medidas, recarregar: () => irPara("/"), foraDaMeta: h.cardapioForaDaMeta, planoKcal: h.planoKcal, agua: p.agua };
   const redesenharMetas = () => {
-    alvo.querySelector("#macros").innerHTML = macrosHtml(ultimo, p.metaCalorica, ctxLinha.agua);
+    alvo.querySelector("#macros").innerHTML = macrosHtml(ultimo, ultimo?.metaDoDia ?? p.metaCalorica, ctxLinha.agua);
     ligarGarrafa(alvo.querySelector("#macros"), (agua) => {
       ctxLinha.agua = agua;
       redesenharMetas();
@@ -194,6 +160,12 @@ export async function telaPainel(alvo, irPara) {
   };
   desenharProteina(alvo.querySelector("#proteina"), p.proteina, aoMudar, ctxLinha);
   redesenharMetas();
+
+  // ----- treino de hoje (decisão 120): a resposta já ajusta a meta do dia e as refeições que faltam -----
+  cartaoTreino(alvo.querySelector("#treinoHoje"), { data: p.hoje, resposta: h.respostaTreino, treinos: h.treinos }, (proteina) => {
+    desenharProteina(alvo.querySelector("#proteina"), proteina, aoMudar, ctxLinha);
+    aoMudar(proteina);
+  });
 
   // ----- peso -----
   const fp = alvo.querySelector("#formPeso");
@@ -357,7 +329,8 @@ export async function telaDia(alvo, data, irPara) {
         <button type="button" class="botao secundario pequeno" id="novaExtra">+ refeição extra</button>
 
         <h2>Treino</h2>
-        ${treinos.length === 0 ? html`<p class="suave">Nenhum treino planejado para esse dia.</p>` : ""}
+        <div class="cartao-treino" id="treinoDoDia"></div>
+        ${treinos.length ? html`<p class="suave">Ajuste a duração ou a troca do que você marcou:</p>` : ""}
         ${treinos.map((t, ti) => html`
           <div class="refeicao">
             <div class="refeicao-topo">
@@ -401,6 +374,13 @@ export async function telaDia(alvo, data, irPara) {
     );
     alvo.querySelectorAll("[data-extra-nome]").forEach((i) => i.addEventListener("input", () => (extras[Number(i.dataset.extraNome)].nome = i.value)));
     alvo.querySelectorAll("[data-remover-extra]").forEach((b) => b.addEventListener("click", () => (extras.splice(Number(b.dataset.removerExtra), 1), desenhar())));
+    // Decisão 120: o mesmo "Treinei / Não treinei" do painel, para qualquer dia; a resposta recarrega a tela.
+    const marcadosNoDia = new Set(d.treinosPlanejados.map((t) => t.id));
+    cartaoTreino(
+      alvo.querySelector("#treinoDoDia"),
+      { data: d.data, resposta: d.respostaTreino, treinos: d.todosOsTreinos.map((t) => ({ ...t, feito: marcadosNoDia.has(t.id), exercicios: [] })) },
+      () => irPara(`/dia/${d.data}`),
+    );
     alvo.querySelector("#novaExtra").addEventListener("click", () => (extras.push({ nome: "Refeição extra", itens: [vazio()] }), desenhar()));
     alvo.querySelectorAll("[data-novo-item]").forEach((b) => b.addEventListener("click", () => (listaDe(b.dataset.novoItem).push(vazio()), desenhar())));
     alvo.querySelectorAll("[data-remover-item]").forEach((b) =>
@@ -552,8 +532,9 @@ export async function telaDia(alvo, data, irPara) {
     }
     const ajustes = [];
     for (const t of treinos) {
+      // Decisão 120: só os treinos marcados aparecem aqui; "feito" precisa ir junto (sem ele, o treino sai do dia).
+      if (t.modo === "feito") ajustes.push({ tipo: "feito", treinoPlanejadoId: t.planejado.id, minutos: null });
       if (t.modo === "duracao") ajustes.push({ tipo: "feito", treinoPlanejadoId: t.planejado.id, minutos: t.minutos });
-      if (t.modo === "nao_feito") ajustes.push({ tipo: "nao_feito", treinoPlanejadoId: t.planejado.id });
       if (t.modo === "trocado") {
         if (!t.troca?.codigo) throw new Error(`Escolha a atividade que substituiu "${t.planejado.nome}".`);
         ajustes.push({ tipo: "trocado", treinoPlanejadoId: t.planejado.id, codigo: t.troca.codigo, minutos: t.troca.minutos, esforco: t.troca.esforco });
@@ -676,6 +657,96 @@ function ligarSemanaPassada(cartao, sp, depois) {
       }
     }),
   );
+}
+
+/**
+ * Treino do dia (decisão 120): primeiro "Treinei" ou "Não treinei". "Treinei" abre todos os treinos da pessoa (sem
+ * dia fixo) para ela marcar o que fez. A resposta volta do servidor com a meta do dia e as refeições que faltam já
+ * ajustadas (`aoResponder(proteina)`), sem precisar recarregar nem apertar outro botão.
+ */
+function cartaoTreino(caixa, estado, aoResponder) {
+  const feitos = new Set(estado.treinos.filter((t) => t.feito).map((t) => t.id));
+  let resposta = estado.resposta;
+  let escolhendo = false;
+  const enviar = async (corpo, botao) => {
+    const erro = caixa.querySelector(".aviso.erro");
+    mostrarErro(erro, null);
+    if (botao) botao.disabled = true;
+    try {
+      const r = await api("dia/treino", { body: { data: estado.data, ...corpo } });
+      resposta = r.proteina.restoDoDia.respostaTreino;
+      escolhendo = false;
+      desenhar();
+      aoResponder(r.proteina);
+    } catch (e) {
+      mostrarErro(caixa.querySelector(".aviso.erro"), e);
+      if (botao) botao.disabled = false;
+    }
+  };
+  const detalhes = (t) => (t.exercicios?.length ? html`<details><summary>${t.exercicios.length} exercícios</summary>
+      <ul class="ficha-mini">${t.exercicios.map((x) => html`<li><span>${x.nome}</span><span class="suave">${x.series} × ${x.repeticoes}</span></li>`)}</ul>
+      <a class="link" href="#/treino">Registrar cargas</a>
+    </details>` : "");
+  const desenhar = () => {
+    const marcados = estado.treinos.filter((t) => feitos.has(t.id));
+    const lista = escolhendo || (resposta === "treinei" && marcados.length === 0);
+    caixa.innerHTML = html`
+      <h2>${icone("haltere")}Treino de hoje</h2>
+      ${estado.treinos.length === 0 ? html`<p class="suave">Você ainda não tem treinos. <a class="link" href="#/treino">Montar meu treino</a></p>` : ""}
+      ${estado.treinos.length && !resposta && !lista ? html`
+        <div class="acoes esquerda escolha-treino">
+          <button type="button" class="botao" id="treinei">Treinei</button>
+          <button type="button" class="botao secundario" id="naoTreinei">Não treinei</button>
+        </div>` : ""}
+      ${lista ? html`
+        <p class="suave">Qual treino você fez?</p>
+        <ul class="treinos-hoje">
+          ${estado.treinos.filter((t) => !feitos.has(t.id)).map((t) => html`
+            <li><button type="button" class="escolha escolha-treino-item" data-feito="${t.id}">
+              <strong>${t.titulo ?? t.nome}</strong> <span class="suave">· ${t.minutos} min</span></button></li>`)}
+        </ul>
+        <button type="button" class="link" id="voltarTreino">Voltar</button>` : ""}
+      ${resposta === "treinei" && marcados.length && !escolhendo ? html`
+        <ul class="treinos-hoje">
+          ${marcados.map((t) => html`
+            <li class="treino-hoje feito">
+              <div class="treino-topo"><strong>✓ ${t.titulo ?? t.nome}</strong> <span class="suave">· ${t.minutos} min</span></div>
+              ${detalhes(t)}
+              <button type="button" class="link" data-desmarcar="${t.id}">Não fiz este</button>
+            </li>`)}
+        </ul>
+        <div class="acoes esquerda">
+          ${estado.treinos.some((t) => !feitos.has(t.id)) ? html`<button type="button" class="botao secundario pequeno" id="outroTreino">+ Outro treino</button>` : ""}
+          <button type="button" class="botao secundario pequeno" id="desfazerTreino">Desfazer</button>
+        </div>` : ""}
+      ${resposta === "descanso" ? html`
+        <p class="treino-hoje nao-feito"><strong>Descanso hoje</strong></p>
+        <div class="acoes esquerda"><button type="button" class="botao secundario pequeno" id="desfazerTreino">Desfazer</button></div>` : ""}
+      <p class="aviso erro" role="alert" hidden></p>
+      <a class="link pequeno-link" href="#/dia/${estado.data}">+ Atividade extra</a>`;
+    caixa.querySelector("#treinei")?.addEventListener("click", () => ((escolhendo = true), desenhar()));
+    caixa.querySelector("#outroTreino")?.addEventListener("click", () => ((escolhendo = true), desenhar()));
+    caixa.querySelector("#voltarTreino")?.addEventListener("click", () => ((escolhendo = false), desenhar()));
+    caixa.querySelector("#naoTreinei")?.addEventListener("click", (ev) => {
+      feitos.clear();
+      enviar({ treinoPlanejadoId: null, estado: "descanso" }, ev.currentTarget);
+    });
+    caixa.querySelector("#desfazerTreino")?.addEventListener("click", (ev) => {
+      feitos.clear();
+      enviar({ treinoPlanejadoId: null, estado: null }, ev.currentTarget);
+    });
+    caixa.querySelectorAll("[data-feito]").forEach((b) => b.addEventListener("click", () => {
+      const id = Number(b.dataset.feito);
+      feitos.add(id);
+      enviar({ treinoPlanejadoId: id, estado: "feito" }, b);
+    }));
+    caixa.querySelectorAll("[data-desmarcar]").forEach((b) => b.addEventListener("click", () => {
+      const id = Number(b.dataset.desmarcar);
+      feitos.delete(id);
+      enviar({ treinoPlanejadoId: id, estado: null }, b);
+    }));
+  };
+  desenhar();
 }
 
 /**
@@ -837,17 +908,20 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
                 <button type="button" class="botao secundario pequeno" data-manual="${r.id}">Inserir manualmente</button>
               </div>`
             : html`<span class="chips">${r.opcoes.map((o) => {
-                // Decisão 89: a opção é sempre a do plano; a versão ajustada é só sugestão (abaixo).
-                const prot = o.proteinaG;
+                // Decisão 120: com o ajuste automático, a opção já mostra a versão ajustada (é ela que entra ao marcar).
+                const aj = r.ajuste?.automatico ? r.ajuste.opcoes.find((a) => a.numero === o.numero) : null;
+                const prot = aj ? aj.proteinaG : o.proteinaG;
                 return html`
                 <span class="chip-grupo">
                   <button type="button" class="chip" aria-pressed="${r.marcada === o.numero}" data-comi="${r.id}:${o.numero}">
-                    ${o.nome}${prot !== null ? html` <small>${nf(prot)} g</small>` : ""}
+                    ${o.nome}${prot !== null ? html` <small>${nf(prot)} g</small>` : ""}${aj ? html` <small>${nf(aj.kcal)} kcal</small>` : ""}
                   </button>
                   ${r.marcada === o.numero ? html`<button type="button" class="lapis" data-ajustar="${r.id}" aria-label="Editar o que comi em ${r.nome}" title="Editar">✎</button>` : ""}
                 </span>`;
               })}<button type="button" class="link pequeno" data-fechar-opcoes="${r.id}">Voltar</button></span>
-              ${r.ajuste ? html`<details class="ajuste-dia"><summary>Sugestão: ~${nf(r.ajuste.alvoKcal)} kcal (plano: ${nf(r.ajuste.planoKcal)})</summary>
+              ${r.ajuste?.automatico ? html`<details class="ajuste-dia"><summary>Porções ajustadas para hoje: ~${nf(r.ajuste.alvoKcal)} kcal (plano: ${nf(r.ajuste.planoKcal)})</summary>
+                <ul>${r.ajuste.opcoes.map((a) => html`<li><strong>${r.opcoes.find((o) => o.numero === a.numero)?.nome}</strong>: ${resumoItens(a.itens)}</li>`)}</ul></details>` : ""}
+              ${r.ajuste && !r.ajuste.automatico ? html`<details class="ajuste-dia"><summary>Sugestão: ~${nf(r.ajuste.alvoKcal)} kcal (plano: ${nf(r.ajuste.planoKcal)})</summary>
                 <ul>${r.ajuste.opcoes.map((a) => html`<li><span><strong>${r.opcoes.find((o) => o.numero === a.numero)?.nome}</strong>:
                   ${resumoItens(a.itens)} · ${nf(a.kcal)} kcal</span>
                   <button type="button" class="link" data-usar-ajuste="${r.id}:${a.numero}">Comi esta versão</button></li>`)}</ul></details>` : ""}`}
@@ -993,12 +1067,12 @@ function macrosLinha(x) {
  */
 function avisoRestoDoDia(rd) {
   if (!rd) return "";
-  // Decisão 118: uma linha só. Os detalhes ficam na "Sugestão" de cada refeição e no resumo do dia.
-  const semTreino = Math.round(rd.semTreinoKcal ?? 0);
+  // Decisões 118 e 120: uma linha só. A meta do dia já conta o treino (ou o descanso) e as porções já vêm ajustadas.
+  const t = Math.round(rd.treinoKcal ?? 0);
   const partes = [];
-  if (semTreino > 0) partes.push(`Sem treino hoje: gasto ~${nf(semTreino)} kcal menor.`);
+  if (rd.respostaTreino && t !== 0) partes.push(`Meta de hoje: ${nf(rd.metaDoDia)} kcal (${nf(Math.abs(t))} ${t > 0 ? "acima" : "abaixo"} da média da semana, pelo ${rd.respostaTreino === "treinei" ? "treino de hoje" : "descanso"}).`);
   if (rd.metaAlcancada) partes.push("Meta de calorias de hoje alcançada.");
-  else if (rd.ajustado) partes.push(`Para fechar na meta: ~${nf(rd.restoKcal)} kcal no que falta (opcional).`);
+  else if (rd.ajustado) partes.push("Porções do que falta ajustadas para hoje.");
   return partes.length ? html`<p class="aviso info curto">${partes.join(" ")}</p>` : "";
 }
 

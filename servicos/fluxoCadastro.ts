@@ -8,7 +8,7 @@ import { medidasComProprias } from "./alimentosProprios";
 import {
   CARDAPIO, type Cardapio, CATALOGO, type Catalogo, type ConfigTreino, PARAMETROS, type Parametros, type Sexo, TREINO,
 } from "../engine/config";
-import { type FichaProposta, modeloDeFicha, montarTreino } from "../engine/treino";
+import { diasDaFrequencia, type FichaProposta, modeloDeFicha, montarTreino } from "../engine/treino";
 import { type CardapioProposto, montarCardapio, reescalarOpcao } from "../engine/cardapio";
 import { type Data, diasEntre, idadeEmAnos, validarData } from "../engine/datas";
 import { ErroMotor } from "../engine/erros";
@@ -481,8 +481,9 @@ export function salvarDiasDoCadastro(db: Banco, usuarioId: number, tipos: unknow
 
 export function adicionarTreinoDoCadastro(db: Banco, usuarioId: number, t: Record<string, unknown>, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO): number {
   exigirEtapaLiberada(db, usuarioId, "treinos");
-  const dias = t.diasDaSemana;
-  if (!Array.isArray(dias)) invalido("Escolha os dias da semana do treino.");
+  // Decisão 120: a pessoa diz quantas vezes por semana (os dias ficam por conta dela); `diasDaSemana` ainda é aceito.
+  const dias = t.vezesPorSemana !== undefined ? diasDaFrequencia(t.vezesPorSemana as number)[0] : t.diasDaSemana;
+  if (!Array.isArray(dias)) invalido("Diga quantas vezes por semana você faz esse treino.");
   const aproximado = t.aproximado === true;
   return adicionarTreino(
     db, usuarioId,
@@ -522,7 +523,8 @@ export interface RespostasTreino {
 }
 
 export function lerRespostasTreino(e: Record<string, unknown>): RespostasTreino {
-  const dias = e.diasDisponiveis;
+  // Decisão 120: o montador não pergunta mais os dias livres; sem eles, a semana toda está disponível.
+  const dias = e.diasDisponiveis === undefined ? [0, 1, 2, 3, 4, 5, 6] : e.diasDisponiveis;
   if (!Array.isArray(dias) || dias.some((d) => typeof d !== "number")) invalido("Marque os dias em que você pode treinar.", { campo: "diasDisponiveis" });
   const inteiro = (v: unknown, nome: string) => (typeof v === "number" && Number.isInteger(v) ? v : invalido(`Informe ${nome}.`, { campo: nome }));
   return {
@@ -605,9 +607,11 @@ export function salvarFichaPropria(
 ) {
   exigirEtapaLiberada(db, usuarioId, "treinos");
   if (!Array.isArray(e.treinos) || e.treinos.length === 0) invalido("Monte pelo menos um treino.");
+  // Decisão 120: com `vezesPorSemana`, a ficha inteira tem uma frequência e as sessões se revezam entre os treinos.
+  const rodizio = e.vezesPorSemana !== undefined ? diasDaFrequencia(e.vezesPorSemana as number, e.treinos.length) : null;
   const treinos = (e.treinos as Record<string, unknown>[]).map((t, n) => {
     const nome = textoCurto(t?.nome, `o nome do treino ${n + 1}`, 60);
-    const dias = t.diasDaSemana;
+    const dias = rodizio ? rodizio[n] : t.diasDaSemana;
     if (!Array.isArray(dias) || dias.length === 0) invalido(`Escolha os dias do treino "${nome}".`);
     const minutos = t.minutos;
     if (typeof minutos !== "number" || !Number.isInteger(minutos) || minutos <= 0) invalido(`Informe a duração do treino "${nome}" em minutos.`);
@@ -774,7 +778,7 @@ function metaParaODia(db: Banco, usuarioId: number, hoje: Data, P: Parametros, C
   return meta;
 }
 
-function pisoDoUsuario(db: Banco, usuarioId: number, P: Parametros): number {
+export function pisoDoUsuario(db: Banco, usuarioId: number, P: Parametros): number {
   return exigirCorpo(obterPerfil(db, usuarioId)).sexo === "masculino" ? P.pisoCaloricoMasculino : P.pisoCaloricoFeminino;
 }
 

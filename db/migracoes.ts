@@ -441,4 +441,15 @@ export const MIGRACOES: string[] = [
   ALTER TABLE meta_nova RENAME TO meta;
   CREATE UNIQUE INDEX meta_uma_ativa ON meta(usuario_id) WHERE ativa = 1;
   `,
+  // 15: treino do dia (decisão 120): a pessoa diz se treinou (e qual treino, nos ajustes "feito") ou se descansou.
+  //     Os treinos não ficam mais presos a dias da semana; a tabela treino_planejado_dia guarda só a frequência.
+  `
+  CREATE TABLE dia_treino (
+    usuario_id INTEGER NOT NULL REFERENCES usuario(id) ON DELETE CASCADE,
+    data TEXT NOT NULL,
+    resposta TEXT NOT NULL CHECK (resposta IN ('treinei', 'descanso')),
+    atualizado_em TEXT NOT NULL,
+    PRIMARY KEY (usuario_id, data)
+  );
+  `,
 ];

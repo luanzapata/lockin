@@ -21,15 +21,15 @@ import {
 import { type Banco, transacao } from "../db/conexao";
 import {
   type NovoAjuste, type OQueMudou, limparFechamentoDia, listarAjustesTreino, listarDias, obterDia, registrarAjusteTreino, removerAjusteTreino,
-  salvarStatusDia,
+  obterRespostaTreino, salvarRespostaTreino, salvarStatusDia,
 } from "../db/dias";
 import { historicoDeMetas, obterMetaAtiva } from "../db/metas";
 import { listarPesos, registrarPeso } from "../db/pesos";
-import { fichasDosTreinos, obterBlocosDoPerfil, obterDiasDaSemana, tipoDoDia, treinosDoDiaDaSemana } from "../db/rotina";
+import { fichasDosTreinos, listarTreinosPlanejados, obterBlocosDoPerfil, obterDiasDaSemana, obterTreinoPlanejado, tipoDoDia } from "../db/rotina";
 import { obterPerfil } from "../db/usuarios";
-import { algoMudou, alteracaoDetalhada, deveriaPedirConfirmacao, fecharDia, type ResultadoFechamento, seguiOPlano } from "./diaADia";
+import { algoMudou, alteracaoDetalhada, deveriaPedirConfirmacao, fecharDia, type ResultadoFechamento, seguiOPlano, treinosDoDia } from "./diaADia";
 import { aguaDoDia } from "./agua";
-import { hojeNoFuso } from "./fluxoCadastro";
+import { hojeNoFuso, pisoDoUsuario } from "./fluxoCadastro";
 import { fazMusculacao, planoDaSemana, tendenciaAte } from "./semana";
 import { reescalarOpcao } from "../engine/cardapio";
 import { type AlimentoTaco, porcaoTaco } from "./taco";
@@ -192,7 +192,11 @@ export function salvarDetalhesDoDia(
   const tipo = obterDiasDaSemana(db, usuarioId)[diaDaSemana(d)];
   if (!tipo) throw new ErroMotor("CADASTRO_INCOMPLETO", "Defina o tipo de cada dia da semana.", { item: "rotina" });
   const idsPlano = new Set(obterPlanoAlimentar(db, usuarioId, tipo).map((r) => r.id));
-  const idsTreinos = new Set(treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(d)).map((t) => t.id));
+  // Decisão 120: qualquer treino da pessoa vale em qualquer dia (e os já marcados no dia, mesmo de uma ficha antiga).
+  const idsTreinos = new Set([
+    ...listarTreinosPlanejados(db, usuarioId).map((t) => t.id),
+    ...listarAjustesTreino(db, usuarioId, d).flatMap((a) => (a.tipo === "extra" ? [] : [a.treinoPlanejadoId])),
+  ]);
 
   if (!Array.isArray(e.refeicoes ?? [])) invalido("Refeições inválidas.");
   if (!Array.isArray(e.ajustes ?? [])) invalido("Ajustes de treino inválidos.");
@@ -217,6 +221,10 @@ export function salvarDetalhesDoDia(
     for (const a of listarAjustesTreino(db, usuarioId, d)) removerAjusteTreino(db, usuarioId, a.id);
     for (const r of refeicoes) registrarRefeicao(db, usuarioId, d, r);
     for (const a of ajustes) registrarAjusteTreino(db, usuarioId, d, a);
+    // Decisão 120: a resposta do treino do dia acompanha o que foi detalhado.
+    const treinou = ajustes.some((a) => a.tipo === "feito" || a.tipo === "trocado");
+    if (treinou) salvarRespostaTreino(db, usuarioId, d, "treinei");
+    else if (obterRespostaTreino(db, usuarioId, d) === "treinei") salvarRespostaTreino(db, usuarioId, d, null);
     if (refeicoes.length === 0 && ajustes.length === 0) {
       seguiOPlano(db, usuarioId, d);
     } else {
@@ -254,7 +262,12 @@ export function detalhesDoDia(db: Banco, usuarioId: number, data: unknown, hoje:
     proteina: proteinaDoDia(db, usuarioId, d, hoje, taco, P),
     // Medidas caseiras (decisões 51 e 80) para registrar "2 fatias de pizza" em vez de gramas.
     medidas: medidasComProprias(db, usuarioId, CARDAPIO.medidas),
-    treinosPlanejados: treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(d)).map((t) => ({ ...t, nome: nomeAtividade(t.codigo) })),
+    // Decisão 120: os treinos marcados como feitos no dia (para ajustar a duração ou a troca) e a lista de todos.
+    respostaTreino: obterRespostaTreino(db, usuarioId, d),
+    treinosPlanejados: listarAjustesTreino(db, usuarioId, d)
+      .flatMap((a) => (a.tipo === "feito" || a.tipo === "trocado" ? [obterTreinoPlanejado(db, usuarioId, a.treinoPlanejadoId)!] : []))
+      .map((t) => ({ ...t, nome: nomeAtividade(t.codigo) })),
+    todosOsTreinos: listarTreinosPlanejados(db, usuarioId).map((t) => ({ id: t.id, titulo: t.grupoMuscular, nome: t.aproximado && t.atividadeReal ? t.atividadeReal : nomeAtividade(t.codigo), minutos: t.minutos })),
     refeicoes: listarRefeicoes(db, usuarioId, d),
     ajustes: listarAjustesTreino(db, usuarioId, d).map((a) => ("codigo" in a ? { ...a, nome: nomeAtividade(a.codigo) } : a)),
   };
@@ -338,30 +351,34 @@ export function proteinaDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
   // só para hoje (o cardápio salvo não muda). Fica igual ao plano quando a diferença está dentro da tolerância.
   const semana = planoDaSemana(db, usuarioId, data, P);
   const metaKcal = semana.metaCalorica;
-  // Decisão 90: treino planejado que a pessoa marcou como não feito hoje. O gasto do dia fica menor no que esse
-  // treino gastaria a mais do que ficar sentado; a sugestão do resto do dia desconta isso (opcional).
-  const naoFeitos = new Set(listarAjustesTreino(db, usuarioId, data).filter((a) => a.tipo === "nao_feito").map((a) => a.treinoPlanejadoId));
-  const treinosNaoFeitos = treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(data)).filter((t) => naoFeitos.has(t.id));
-  const semTreinoKcal = treinosNaoFeitos.length
-    ? gastoDoDia({ tmb: semana.tmb.tmb, orcamento: obterBlocosDoPerfil(db, usuarioId, tipo), treinos: treinosNaoFeitos.map((t) => ({ codigo: t.codigo, minutos: t.minutos })) }, CATALOGO, P).kcalTreinoLiquido
-    : 0;
-  const alvoDoDia = metaKcal - semTreinoKcal;
+  // Decisão 120: a meta do dia acompanha o treino. Sem resposta, é a meta da semana (o dia conta a média dos treinos).
+  // Com "treinei" ou "descanso", soma a diferença entre o gasto real do dia e o previsto: treino acima da média sobe a
+  // meta do dia, descanso desce. Na semana, com a frequência planejada, as diferenças se anulam e o déficit não muda.
+  const feitosHoje = treinosDoDia(db, usuarioId, data);
+  const previstoHoje = semana.gPorDia[diaDaSemana(data)]!;
+  const realHoje = feitosHoje === null
+    ? previstoHoje
+    : gastoDoDia({ tmb: semana.tmb.tmb, orcamento: obterBlocosDoPerfil(db, usuarioId, tipo), treinos: feitosHoje }, CATALOGO, P).G;
+  const treinoKcal = realHoje - previstoHoje;
+  const alvoDoDia = Math.max(metaKcal + treinoKcal, pisoDoUsuario(db, usuarioId, P));
+  const semTreinoKcal = treinoKcal < 0 ? -treinoKcal : 0;
   const faltam = refeicoes.filter((r) => !r.substituida && r.marcada === null);
   const comida = refeicoes.length - faltam.length + fora.filter((f) => f.substituiPlanoRefeicaoId === null).length > 0;
   const planoQueFalta = faltam.reduce((s, r) => s + Math.max(...r.opcoes.map((o) => o.kcal)), 0);
   const restoKcal = alvoDoDia - kcalMarcada;
   const restoProteina = Math.max(alvo.gramas - consumidaG, 0);
-  // Decisão 89: o ajuste é só sugestão. Seguindo o plano normal nas refeições que faltam, o dia fecha com
-  // kcalMarcada + planoQueFalta; a diferença para a meta (positiva = acima) aparece para a pessoa decidir.
+  // Decisão 120 (no lugar da 89): as refeições que faltam já vêm ajustadas para a meta do dia, e marcar uma opção
+  // registra a versão ajustada (`marcarComida`). Seguindo o plano antigo, o dia fecharia em kcalMarcada + planoQueFalta.
   let restoDoDia: {
     metaKcal: number; restoKcal: number; ajustado: boolean; metaAlcancada: boolean; planoQueFalta: number; seguindoOPlano: number;
-    semTreinoKcal: number;
+    semTreinoKcal: number; treinoKcal: number; metaDoDia: number; respostaTreino: "treinei" | "descanso" | null;
   } = {
     metaKcal, restoKcal, ajustado: false, metaAlcancada: comida && restoKcal <= 0, planoQueFalta,
     seguindoOPlano: kcalMarcada + planoQueFalta - alvoDoDia, semTreinoKcal,
+    treinoKcal, metaDoDia: alvoDoDia, respostaTreino: obterRespostaTreino(db, usuarioId, data),
   };
-  const ajustes = new Map<number, { alvoKcal: number; planoKcal: number; opcoes: { numero: number; kcal: number; proteinaG: number | null; itens: { tacoId: number | null; alimento: string; quantidade: number; kcal: number }[] }[] }>();
-  if ((comida || semTreinoKcal > 0) && taco && faltam.length > 0 && planoQueFalta > 0 && restoKcal > 0 && Math.abs(restoKcal - planoQueFalta) / planoQueFalta > P.toleranciaPorcaoAbaixo) {
+  const ajustes = new Map<number, { alvoKcal: number; planoKcal: number; automatico: boolean; opcoes: { numero: number; kcal: number; proteinaG: number | null; itens: { tacoId: number | null; alimento: string; quantidade: number; kcal: number }[] }[] }>();
+  if ((comida || Math.abs(treinoKcal) >= 1) && taco && faltam.length > 0 && planoQueFalta > 0 && restoKcal > 0 && Math.abs(restoKcal - planoQueFalta) / planoQueFalta > P.toleranciaPorcaoAbaixo) {
     const kcalMap = new Map(taco.map((a) => [a.id, a.kcal]));
     const macros = new Map(taco.map((a) => [a.id, { proteinaG: a.proteinaG, carboidratoG: a.carboidratoG, lipidiosG: a.lipidiosG }]));
     for (const r of faltam) {
@@ -381,7 +398,10 @@ export function proteinaDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
         const prot = itens.reduce((s, i) => s + (proteinaItem({ tacoId: i.tacoId, quantidade: i.quantidade }) ?? 0), 0);
         return { numero: o.numero, kcal: itens.reduce((s, i) => s + i.kcal, 0), proteinaG: prot, itens };
       });
-      ajustes.set(r.id, { alvoKcal: alvoR, planoKcal: planoR, opcoes: opcoesR });
+      // Decisão 120: o ajuste vale sozinho (marcar a opção registra a versão ajustada) só quando as porções novas ficam
+      // dentro do que não gera aviso de refeição longe do plano (decisão 77). Mudança maior continua só sugestão.
+      const automatico = opcoesR.every((o) => compararComAsOpcoes({ kcal: o.kcal, proteinaG: null }, r.opcoes, P.avisoRefeicaoForaDoPlanoFracao).avisos.length === 0);
+      ajustes.set(r.id, { alvoKcal: alvoR, planoKcal: planoR, opcoes: opcoesR, automatico });
     }
     restoDoDia = { ...restoDoDia, ajustado: true };
   }
@@ -402,7 +422,7 @@ export function proteinaDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
       .map((r) => gorduraCarbo(r.opcoes.find((o) => o.numero === r.marcada)?.itens ?? [])),
     ...fora.map((f) => gorduraCarbo(f.itens)),
   ].reduce((s, x) => ({ gorduraG: s.gorduraG + x.gorduraG, carboidratoG: s.carboidratoG + x.carboidratoG }), { gorduraG: 0, carboidratoG: 0 });
-  const metasGC = metasDeMacros(metaKcal, alvo.gramas, P);
+  const metasGC = metasDeMacros(alvoDoDia, alvo.gramas, P);
   const macros = {
     gordura: { consumidaG: comidoGC.gorduraG, metaG: metasGC.gorduraG },
     carboidrato: { consumidaG: comidoGC.carboidratoG, metaG: metasGC.carboidratoG },
@@ -416,7 +436,7 @@ export function proteinaDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
   });
   return {
     data, metaG: alvo.gramas, gPorKg: alvo.gPorKg, consumidaG, faltaG: Math.max(alvo.gramas - consumidaG, 0), kcalMarcada,
-    refeicoes: refeicoesComAjuste, fora: foraComparada, restoDoDia, macros, metaKcal,
+    refeicoes: refeicoesComAjuste, fora: foraComparada, restoDoDia, macros, metaKcal, metaDoDia: alvoDoDia,
   };
 }
 
@@ -450,6 +470,8 @@ export function ajustarRefeicaoDoDia(
     }));
   const refeicoes = itens === null ? atuais : [...atuais, { nome: refeicao!.nome, substituiPlanoRefeicaoId: refeicao!.id, itens }];
   const ajustes = listarAjustesTreino(db, usuarioId, d).map((a) => ({ ...a }));
+  // "Voltar ao plano" também desmarca a opção (decisão 120: ela pode ter sido marcada junto com a versão ajustada).
+  if (itens === null) marcarOpcaoComida(db, usuarioId, d, refeicao!.id, null);
   const fechamento = salvarDetalhesDoDia(db, usuarioId, d, { refeicoes, ajustes, estimativa: registro?.estimativa ?? false }, hoje, taco, P, C);
   return { fechamento, proteina: proteinaDoDia(db, usuarioId, d, hoje, taco, P) };
 }
@@ -540,33 +562,42 @@ export function marcarTreinoNaoFeito(
 }
 
 /**
- * Decisão 96: o cartão de treino do painel marca "treinei" (feito como planejado), "não treinei hoje" ou desfaz
- * (null, volta ao plano). "Treinei" não muda o gasto, só confirma o treino; "não treinei" segue a decisão 90.
+ * Decisão 120: treino do dia, sem dia fixo. `estado` "feito" marca um treino da pessoa (qualquer um) e a resposta
+ * do dia vira "treinei"; `null` desmarca esse treino. "descanso" (ou "nao_feito", nome antigo) diz que não treinou:
+ * tira os treinos marcados e guarda "descanso". Sem `treinoPlanejadoId` e com `estado` null, apaga a resposta do dia.
+ * Treinar ou descansar não é desvio do plano: o status do dia não muda; o dia é refechado com o gasto real e a
+ * proteína do dia volta com o resto do dia já ajustado.
  */
 export function marcarTreinoDoDia(
   db: Banco, usuarioId: number, data: unknown, treinoPlanejadoId: unknown, estado: unknown, hoje: Data,
   taco: AlimentoTaco[] | null, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO,
 ) {
   const d = exigirDiaValido(db, usuarioId, data, hoje);
-  const treino = treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(d)).find((t) => t.id === treinoPlanejadoId);
-  if (!treino) invalido("Esse treino não está planejado para esse dia.", { treinoPlanejadoId });
-  if (estado !== null && estado !== "feito" && estado !== "nao_feito") invalido("Diga se o treino foi feito ou não.");
-  const registro = obterDia(db, usuarioId, d);
-  const refeicoes = listarRefeicoes(db, usuarioId, d).map((x) => ({
-    nome: x.nome,
-    substituiPlanoRefeicaoId: x.substituiPlanoRefeicaoId,
-    itens: x.itens.map((i) =>
-      i.tacoId && i.quantidade
-        ? { tacoId: i.tacoId, quantidade: i.quantidade, apelido: i.alimento }
-        : { alimento: i.alimento, quantidade: i.quantidade, unidade: i.unidade, kcal: i.kcal, estimativa: i.origem === "estimativa" },
-    ),
-  }));
-  const ajustes = listarAjustesTreino(db, usuarioId, d)
-    .filter((a) => !("treinoPlanejadoId" in a) || a.treinoPlanejadoId !== treino!.id)
-    .map((a) => ({ ...a }));
-  if (estado) ajustes.push({ tipo: estado, treinoPlanejadoId: treino!.id, ...(estado === "feito" ? { minutos: null } : {}) } as unknown as (typeof ajustes)[number]);
-  const fechamento = salvarDetalhesDoDia(db, usuarioId, d, { refeicoes, ajustes, estimativa: registro?.estimativa ?? false }, hoje, taco, P, C);
-  return { fechamento, proteina: proteinaDoDia(db, usuarioId, d, hoje, taco, P) };
+  if (estado !== null && estado !== "feito" && estado !== "descanso" && estado !== "nao_feito") invalido("Diga se treinou ou não.");
+  return transacao(db, () => {
+    const ajustes = listarAjustesTreino(db, usuarioId, d);
+    const tirar = (id: number | null) => {
+      for (const a of ajustes) if (a.tipo !== "extra" && (id === null || a.treinoPlanejadoId === id)) removerAjusteTreino(db, usuarioId, a.id);
+    };
+    if (estado === "descanso" || estado === "nao_feito") {
+      tirar(null);
+      salvarRespostaTreino(db, usuarioId, d, "descanso");
+    } else if (treinoPlanejadoId === null || treinoPlanejadoId === undefined) {
+      if (estado !== null) invalido("Escolha qual treino você fez.");
+      tirar(null);
+      salvarRespostaTreino(db, usuarioId, d, null);
+    } else {
+      const ativo = listarTreinosPlanejados(db, usuarioId).some((t) => t.id === treinoPlanejadoId);
+      const jaMarcado = ajustes.some((a) => a.tipo !== "extra" && a.treinoPlanejadoId === treinoPlanejadoId);
+      if (!ativo && !jaMarcado) invalido("Esse treino não está na sua lista.", { treinoPlanejadoId });
+      tirar(treinoPlanejadoId as number);
+      if (estado === "feito") registrarAjusteTreino(db, usuarioId, d, { tipo: "feito", treinoPlanejadoId: treinoPlanejadoId as number, minutos: null });
+      const treinou = listarAjustesTreino(db, usuarioId, d).some((a) => a.tipo === "feito" || a.tipo === "trocado");
+      salvarRespostaTreino(db, usuarioId, d, treinou ? "treinei" : null);
+    }
+    const fechamento = refechar(db, usuarioId, d, P, C);
+    return { fechamento, proteina: proteinaDoDia(db, usuarioId, d, hoje, taco, P) };
+  });
 }
 
 /**
@@ -585,6 +616,19 @@ export function marcarComida(
   const refeicao = obterPlanoAlimentar(db, usuarioId, tipo).find((r) => r.id === refeicaoId);
   if (!refeicao) invalido("Essa refeição não está no plano desse dia.", { refeicaoId });
   if (opcao !== null && !refeicao!.opcoes.some((o) => o.numero === opcao)) invalido("Opção inválida.", { opcao });
+  // Decisão 120: com as porções do dia ajustadas (treino, descanso ou o que já foi comido), marcar a opção registra
+  // a versão ajustada, como se a pessoa tivesse dito "comi esta versão".
+  const ajuste = opcao === null ? null : proteinaDoDia(db, usuarioId, d, hoje, taco, P).refeicoes.find((r) => r.id === refeicao!.id)?.ajuste;
+  const ajusteAuto = ajuste?.automatico ? ajuste.opcoes.find((o) => o.numero === opcao) : undefined;
+  if (ajusteAuto && d >= (inicioDoAcompanhamento(db, usuarioId) ?? d)) {
+    return transacao(db, () => {
+      marcarOpcaoComida(db, usuarioId, d, refeicao!.id, opcao as number);
+      const itens = ajusteAuto.itens.map((i) =>
+        i.tacoId ? { tacoId: i.tacoId, quantidade: i.quantidade, apelido: i.alimento } : { alimento: i.alimento, quantidade: i.quantidade, unidade: "porção", kcal: i.kcal },
+      );
+      return ajustarRefeicaoDoDia(db, usuarioId, d, refeicao!.id, itens, hoje, taco, P, C).proteina;
+    });
+  }
   return transacao(db, () => {
     marcarOpcaoComida(db, usuarioId, d, refeicao!.id, opcao as number | null);
     const pr = proteinaDoDia(db, usuarioId, d, hoje, taco, P);
@@ -686,11 +730,10 @@ export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros =
       cardapioForaDaMeta:
         Math.abs(obterPlanoAlimentar(db, usuarioId, tipoHoje).reduce((s, r) => s + r.kcal, 0) - semana.metaCalorica) / semana.metaCalorica >
         P.toleranciaPorcaoAbaixo,
-      // Decisão 60: o painel mostra o treino de hoje com a ficha (quando montada pelo app).
-      treinos: treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(hoje)).map((t) => ({
+      // Decisão 120: "Treinei" abre todos os treinos da pessoa (sem dia fixo) para marcar o que fez hoje.
+      respostaTreino: obterRespostaTreino(db, usuarioId, hoje),
+      treinos: listarTreinosPlanejados(db, usuarioId).map((t) => ({
         id: t.id,
-        naoFeito: listarAjustesTreino(db, usuarioId, hoje).some((a) => a.tipo === "nao_feito" && a.treinoPlanejadoId === t.id),
-        // Decisão 96: "treinei" marcado no painel (feito, com ou sem outra duração).
         feito: listarAjustesTreino(db, usuarioId, hoje).some((a) => a.tipo === "feito" && a.treinoPlanejadoId === t.id),
         nome: t.aproximado && t.atividadeReal ? t.atividadeReal : nomeAtividade(t.codigo),
         titulo: t.grupoMuscular,

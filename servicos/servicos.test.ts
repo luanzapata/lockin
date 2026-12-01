@@ -148,9 +148,10 @@ describe("plano da semana (valores de referência no topo do arquivo)", () => {
     expect(p.segunda).toBe(SEGUNDA);
     expect(p.pesoTendencia.kg).toBe(80);
     expect(p.tmb.tmb).toBeCloseTo(1785, 9);
-    expect(p.gPorDia[0]).toBeCloseTo(2402.3125, 6); // segunda com treino
-    expect(p.gPorDia[1]).toBeCloseTo(2216.375, 6); // terça sem treino
-    expect(p.gPorDia[5]).toBeCloseTo(2194.0625, 6); // sábado (folga)
+    // Decisão 120: sem dia fixo, cada dia leva a média do treino (3 × 185,9375 ÷ 7 = 79,6875 kcal).
+    expect(p.gPorDia[0]).toBeCloseTo(2216.375 + 79.6875, 6); // dia útil
+    expect(p.gPorDia[1]).toBeCloseTo(2216.375 + 79.6875, 6); // dia útil: igual, o treino não tem dia
+    expect(p.gPorDia[5]).toBeCloseTo(2194.0625 + 79.6875, 6); // sábado (folga)
     expect(p.gMedio).toBeCloseTo(2289.6875, 6);
     expect(p.deficit.D).toBeCloseTo(275, 9);
     expect(p.metaCalorica).toBeCloseTo(2238.5417, 3);
@@ -167,15 +168,15 @@ describe("dia a dia", () => {
   beforeEach(cadastroCompleto);
 
   it("dia sem interação é presumido e nunca gera saldo positivo", () => {
-    // segunda: G 2.402,3125 + TEF 220 − ingestão 2.200 = 422,3125; menos D 275 = +147,3 → limitado a 0
+    // segunda (decisão 120, média do treino): G 2.296,0625 + TEF 220 − ingestão 2.200 = 316,0625; menos D 275 = +41,1 → limitado a 0
     expect(fecharDia(db, u, SEGUNDA)).toMatchObject({ tipo: "fechado", status: "presumido", saldo: 0, limitadoAZero: true });
   });
   it("'segui o plano' confirma e conta o saldo positivo", () => {
     seguiOPlano(db, u, SEGUNDA);
     const r = fecharDia(db, u, SEGUNDA);
     expect(r).toMatchObject({ tipo: "fechado", status: "confirmado", ingestao: 2200 });
-    if (r.tipo === "fechado") expect(r.saldo).toBeCloseTo(147.3125, 6);
-    expect(obterDia(db, u, SEGUNDA)?.saldo).toBeCloseTo(147.3125, 6);
+    if (r.tipo === "fechado") expect(r.saldo).toBeCloseTo(41.0625, 6);
+    expect(obterDia(db, u, SEGUNDA)?.saldo).toBeCloseTo(41.0625, 6);
   });
   it("alterado: futebol extra e jantar fora no lugar do jantar do plano", () => {
     const terca = "2026-01-06";

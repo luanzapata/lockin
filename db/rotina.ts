@@ -120,6 +120,14 @@ export function listarTreinosPlanejados(db: Banco, usuarioId: number): TreinoPla
   return (db.prepare(`${SQL_TREINOS} ORDER BY t.id`).all(usuarioId) as unknown as LinhaTreino[]).map(paraTreino);
 }
 
+/** Um treino pelo id, mesmo desativado (dias passados podem apontar para uma ficha antiga). */
+export function obterTreinoPlanejado(db: Banco, usuarioId: number, treinoId: number): TreinoPlanejado | null {
+  const sql = `SELECT t.*, (SELECT group_concat(dia_semana) FROM treino_planejado_dia d WHERE d.treino_id = t.id) AS dias
+    FROM treino_planejado t WHERE t.usuario_id = ? AND t.id = ?`;
+  const l = db.prepare(sql).get(usuarioId, treinoId) as LinhaTreino | undefined;
+  return l ? paraTreino(l) : null;
+}
+
 /** Treinos ativos planejados para um dia da semana (0 = segunda), em ordem de cadastro. */
 export function treinosDoDiaDaSemana(db: Banco, usuarioId: number, dia: number): TreinoPlanejado[] {
   return listarTreinosPlanejados(db, usuarioId).filter((t) => t.diasDaSemana.includes(dia));

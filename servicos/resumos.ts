@@ -14,10 +14,10 @@ import type { Banco } from "../db/conexao";
 import { listarAjustesTreino, listarDias, listarEscolhas, obterDia } from "../db/dias";
 import { obterMetaAtiva } from "../db/metas";
 import { listarPesos } from "../db/pesos";
-import { obterBlocosDoPerfil, treinosDoDiaDaSemana } from "../db/rotina";
+import { obterBlocosDoPerfil } from "../db/rotina";
 import { treinosDoDia } from "./diaADia";
 import { exigirDiaValido, fecharDiasPassados, inicioDoAcompanhamento, proteinaDoDia } from "./registroDia";
-import { planoDaSemana, type PlanoSemana } from "./semana";
+import { planoDaSemana, type PlanoSemana, treinosDaSemana } from "./semana";
 import type { AlimentoTaco } from "./taco";
 
 const maior = (a: Data, b: Data) => (a > b ? a : b);
@@ -76,6 +76,13 @@ function kcalTreinos(plano: PlanoSemana, db: Banco, usuarioId: number, data: Dat
   return gastoDoDia({ tmb: plano.tmb.tmb, orcamento: obterBlocosDoPerfil(db, usuarioId, tipo), treinos }, C, P).kcalTreinoLiquido;
 }
 
+/** Decisão 120: calorias médias dos treinos num dia (cada treino entra com vezes por semana ÷ 7). */
+function kcalMedia(
+  plano: PlanoSemana, db: Banco, usuarioId: number, data: Data, treinos: { codigo: string; minutos: number; vezesPorSemana: number }[], P: Parametros, C: Catalogo,
+): number {
+  return treinos.reduce((s, t) => s + (t.vezesPorSemana / 7) * kcalTreinos(plano, db, usuarioId, data, [{ codigo: t.codigo, minutos: t.minutos }], P, C), 0);
+}
+
 const media = (xs: number[]) => (xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : null);
 
 /** Um dia entra na conta da proteína do período só se a pessoa marcou alguma refeição (ou registrou uma fora do plano). */
@@ -91,8 +98,9 @@ export function resumoDiario(db: Banco, usuarioId: number, data: unknown, hoje: 
   const r = obterDia(db, usuarioId, d);
   const status: StatusDia = r?.status ?? "presumido";
   const fechado = Boolean(r?.fechadoEm) && r!.saldo !== null;
-  const planejados = treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(d)).map((t) => ({ codigo: t.codigo, minutos: t.minutos }));
-  const realizados = status === "pendente" ? null : treinosDoDia(db, usuarioId, d, status);
+  // Decisão 120: sem dia fixo, o planejado é a frequência da semana; o previsto do dia é a média (vezes ÷ 7).
+  const planejados = treinosDaSemana(db, usuarioId);
+  const realizados = status === "pendente" ? null : treinosDoDia(db, usuarioId, d);
 
   let numeros = null;
   if (fechado) {
@@ -137,10 +145,11 @@ export function resumoDiario(db: Banco, usuarioId: number, data: unknown, hoje: 
       refeicoes: pr.fora.flatMap((f) => (f.comparacao && f.itens.length > 0 ? [{ nome: f.nome, avisos: f.comparacao.avisos }] : [])),
     }, P.feedbackFolgaFracao),
     treinos: {
-      planejados: planejados.map((t) => ({ nome: nomeAtividade(t.codigo, C), minutos: t.minutos })),
+      planejados: planejados.map((t) => ({ nome: nomeAtividade(t.codigo, C), minutos: t.minutos, vezesPorSemana: t.vezesPorSemana })),
       realizados: realizados?.map((t) => ({ nome: nomeAtividade(t.codigo, C), minutos: t.minutos })) ?? null,
-      kcalPrevista: kcalTreinos(plano, db, usuarioId, d, planejados, P, C),
-      kcalReal: realizados ? kcalTreinos(plano, db, usuarioId, d, realizados, P, C) : null,
+      kcalPrevista: kcalMedia(plano, db, usuarioId, d, planejados, P, C),
+      // Sem resposta (e não pendente), o dia conta a média dos treinos: o real é igual ao previsto.
+      kcalReal: realizados ? kcalTreinos(plano, db, usuarioId, d, realizados, P, C) : status === "pendente" ? null : kcalMedia(plano, db, usuarioId, d, planejados, P, C),
     },
   };
 }
@@ -159,21 +168,23 @@ export function resumoSemanal(db: Banco, usuarioId: number, data: unknown, hoje:
   const dias = diasDoPeriodo(db, usuarioId, segunda, domingo, hoje, P);
 
   // Treinos: só nos dias já contabilizados (fechados); pendentes ficam de fora, como no saldo.
+  // Decisão 120: planejados = a frequência da semana; feitos = os marcados. O previsto de cada dia é a média dos
+  // treinos; o real, o que foi marcado (sem resposta, a média).
+  const semanaDeTreinos = treinosDaSemana(db, usuarioId);
   const t = { planejados: 0, feitos: 0, naoFeitos: 0, trocados: 0, extras: 0, kcalPrevista: 0, kcalReal: 0 };
   for (const d of dias) {
     if (d.saldo === null) continue;
-    const planejados = treinosDoDiaDaSemana(db, usuarioId, diaDaSemana(d.data)).map((x) => ({ codigo: x.codigo, minutos: x.minutos }));
-    const ajustes = d.status === "alterado" ? listarAjustesTreino(db, usuarioId, d.data) : [];
-    const naoFeitos = ajustes.filter((a) => a.tipo === "nao_feito").length;
-    const trocados = ajustes.filter((a) => a.tipo === "trocado").length;
-    t.planejados += planejados.length;
-    t.naoFeitos += naoFeitos;
-    t.trocados += trocados;
-    t.feitos += planejados.length - naoFeitos - trocados;
+    const ajustes = listarAjustesTreino(db, usuarioId, d.data);
+    t.feitos += ajustes.filter((a) => a.tipo === "feito").length;
+    t.trocados += ajustes.filter((a) => a.tipo === "trocado").length;
     t.extras += ajustes.filter((a) => a.tipo === "extra").length;
-    t.kcalPrevista += kcalTreinos(plano, db, usuarioId, d.data, planejados, P, C);
-    t.kcalReal += kcalTreinos(plano, db, usuarioId, d.data, treinosDoDia(db, usuarioId, d.data, d.status), P, C);
+    const mediaDia = kcalMedia(plano, db, usuarioId, d.data, semanaDeTreinos, P, C);
+    const feitos = treinosDoDia(db, usuarioId, d.data);
+    t.kcalPrevista += mediaDia;
+    t.kcalReal += feitos === null ? mediaDia : kcalTreinos(plano, db, usuarioId, d.data, feitos, P, C);
   }
+  t.planejados = Math.round(semanaDeTreinos.reduce((s, x) => s + x.vezesPorSemana, 0));
+  t.naoFeitos = Math.max(t.planejados - t.feitos - t.trocados, 0);
 
   // Proteína: dias já chegados do período com alguma refeição marcada; a meta soma só esses dias.
   const proteinaDias: { data: Data; consumidaG: number; metaG: number }[] = [];

@@ -957,3 +957,11 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .trilha .casa.atual::after { content: "▶"; position: absolute; right: -4px; top: 2px; color: var(--destaque); font-size: 0.75rem; line-height: 1; text-shadow: 1px 1px 0 #04071c; }
 .aviso.curto { padding: 8px 12px; font-size: 0.85rem; }
 .pequeno-texto { font-size: 0.8rem; margin: 8px 0 0; }
+
+/* ---------- Treino de hoje (decisão 120): no celular vem antes da linha do dia ---------- */
+.escolha-treino .botao { min-width: 120px; }
+.escolha-treino-item { width: 100%; text-align: left; }
+@media (max-width: 960px) {
+  .grade-painel .coluna-painel { display: contents; }
+  .grade-painel #treinoHoje { order: -1; }
+}

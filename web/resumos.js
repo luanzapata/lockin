@@ -133,9 +133,9 @@ async function telaDiario(alvo, abas, data) {
 
       <h2>${icone("haltere")}Treino</h2>
       <dl class="numeros compacto">
-        <div><dt>Planejado</dt><dd class="texto">${r.treinos.planejados.length ? r.treinos.planejados.map((t) => `${t.nome} (${t.minutos} min)`).join("; ") : "Nenhum"}</dd>
-          <small>${nf(r.treinos.kcalPrevista)} kcal de treino previstas</small>
-          <p class="checagem-treino">${r.treinos.realizados === null ? "Falta detalhar" : r.emAndamento && r.status === "presumido" ? "Ainda não marcado" : r.treinos.realizados.length ? "✓ Treinou" : "✗ Não treinou"}</p></div>
+        <div><dt>Na semana</dt><dd class="texto">${r.treinos.planejados.length ? r.treinos.planejados.map((t) => `${t.nome} (${t.vezesPorSemana}x)`).join("; ") : "Nenhum"}</dd>
+          <small>${nf(r.treinos.kcalPrevista)} kcal de treino em média por dia</small>
+          <p class="checagem-treino">${r.treinos.realizados === null ? (r.status === "pendente" ? "Falta detalhar" : "Sem resposta (conta a média)") : r.treinos.realizados.length ? `✓ Treinou: ${r.treinos.realizados.map((t) => t.nome).join(", ")}` : "Descanso"}</p></div>
         ${r.treinos.realizados && r.treinos.realizados.length > 1 ? html`<div><dt>Segundo treino</dt><dd class="texto">${r.treinos.realizados.slice(1).map((t) => `${t.nome} (${t.minutos} min)`).join("; ")}</dd>
           <small>${nf(r.treinos.kcalReal)} kcal de treino no dia</small></div>` : ""}
       </dl>

@@ -107,3 +107,18 @@ describe("progressão de carga (decisão 76)", () => {
     db.close();
   });
 });
+
+describe("ficha e treinos por vezes por semana (decisão 120)", () => {
+  it("a ficha inteira tem uma frequência que se reveza entre os treinos; atividade avulsa também", () => {
+    const db = abrirBanco(":memory:");
+    const { u } = cadastroCompleto(db, INICIO);
+    const semDias = { treinos: FICHA.treinos.map(({ diasDaSemana: _d, ...t }) => t), vezesPorSemana: 3 };
+    salvarFichaPropria(db, u, semDias);
+    const ficha = estadoDoCadastro(db, u, INICIO).treinos.filter((t) => t.grupoMuscular?.startsWith("Treino"));
+    expect(ficha.map((t) => t.diasDaSemana.length)).toEqual([2, 1]);
+    adicionarTreinoDoCadastro(db, u, { codigo: "12050", minutos: 30, esforco: 6, vezesPorSemana: 2 });
+    expect(estadoDoCadastro(db, u, INICIO).treinos.find((t) => t.codigo === "12050")!.diasDaSemana).toHaveLength(2);
+    expect(codigo(() => salvarFichaPropria(db, u, { ...semDias, vezesPorSemana: 1 }))).toBe("ENTRADA_INVALIDA");
+    expect(codigo(() => adicionarTreinoDoCadastro(db, u, { codigo: "12050", minutos: 30, esforco: 6, vezesPorSemana: 0 }))).toBe("ENTRADA_INVALIDA");
+  });
+});

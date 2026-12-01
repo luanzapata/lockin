@@ -8,7 +8,7 @@ import { CATALOGO, type Catalogo, PARAMETROS, type Parametros } from "../engine/
 import { type Data, idadeEmAnos, inicioDaSemana } from "../engine/datas";
 import { deficitManutencao, deficitModoData, deficitModoRitmo, type PlanoDeficit } from "../engine/deficit";
 import { ErroMotor } from "../engine/erros";
-import { gastoDoDia } from "../engine/gasto";
+import { gastoMedioDoDia } from "../engine/gasto";
 import { metaDaSemana, verificarPlanoAlimentar } from "../engine/metaCalorica";
 import { type RegistroPeso, pesoTendencia } from "../engine/peso";
 import { avaliarSemaforo, corMaisGrave, type ResultadoSemaforo } from "../engine/semaforo";
@@ -19,7 +19,7 @@ import type { DefinicaoMeta } from "../db/metas";
 import type { Banco } from "../db/conexao";
 import { obterMetaAtiva } from "../db/metas";
 import { listarPesos } from "../db/pesos";
-import { type TipoDia, listarTreinosPlanejados, obterBlocosDoPerfil, obterDiasDaSemana, treinosDoDiaDaSemana } from "../db/rotina";
+import { type TipoDia, listarTreinosPlanejados, obterBlocosDoPerfil, obterDiasDaSemana } from "../db/rotina";
 import { type Perfil, obterPerfil } from "../db/usuarios";
 
 export type ItemFaltante = "corpo" | "triagem" | "peso" | "meta" | "rotina";
@@ -117,10 +117,9 @@ export function gastoDaSemana(
     P,
   );
 
-  const dias = tipos.map((tipo, d) => {
-    const treinos = treinosDoDiaDaSemana(db, usuarioId, d).map((t) => ({ codigo: t.codigo, minutos: t.minutos }));
-    return gastoDoDia({ tmb: tmb.tmb, orcamento: blocos[tipo], treinos }, C, P);
-  });
+  // Decisão 120: sem dia fixo de treino, cada dia leva a média dos treinos da semana (vezes por semana ÷ 7).
+  const treinos = treinosDaSemana(db, usuarioId);
+  const dias = tipos.map((tipo) => gastoMedioDoDia({ tmb: tmb.tmb, orcamento: blocos[tipo], treinos }, C, P));
   const gPorDia = dias.map((x) => x.G);
   const gMedio = gPorDia.reduce((s, g) => s + g, 0) / 7;
   // Decisão 55: de onde vem o gasto, em média por dia. Basal (o corpo em repouso), o que a rotina soma ao
@@ -140,6 +139,11 @@ export function deficitDaMeta(meta: DefinicaoMeta, pesoTendencia: number, hoje: 
   return meta.modo === "data"
     ? deficitModoData({ pesoTendencia, pesoAlvo: meta.pesoAlvoKg, hoje, dataAlvo: meta.dataAlvo }, P)
     : deficitModoRitmo({ pesoTendencia, pesoAlvo: meta.pesoAlvoKg, hoje, ritmo: meta.ritmo }, P);
+}
+
+/** Decisão 120: os treinos ativos com a frequência de cada um (quantas vezes por semana). */
+export function treinosDaSemana(db: Banco, usuarioId: number) {
+  return listarTreinosPlanejados(db, usuarioId).map((t) => ({ id: t.id, codigo: t.codigo, minutos: t.minutos, vezesPorSemana: t.diasDaSemana.length }));
 }
 
 /** Decisão 112: a pessoa tem musculação nos treinos da semana (grupo "Musculação" do catálogo)? */

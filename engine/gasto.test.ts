@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATALOGO as C, PARAMETROS as P } from "./config";
-import { type BlocoRotina, gastoDoDia, selecionarVariante, situacaoOrcamento, treinosRealizados } from "./gasto";
+import { type BlocoRotina, gastoDoDia, gastoMedioDoDia, selecionarVariante, situacaoOrcamento, treinosRealizados } from "./gasto";
 
 // Dia útil de referência (TMB 1.780): soma de MET × horas = 29,8
 const DIA_UTIL: BlocoRotina[] = [
@@ -120,5 +120,18 @@ describe("SPEC 6.3: estados de treino", () => {
       { tipo: "extra", treino: { codigo: "15610", minutos: 90 } },
     ]);
     expect(r).toEqual([{ codigo: "02054", minutos: 60 }, { codigo: "02310", minutos: 50 }, { codigo: "15610", minutos: 90 }]);
+  });
+});
+
+describe("gasto médio do dia, treinos sem dia fixo (decisão 120)", () => {
+  it("cada treino entra com vezes ÷ 7; na semana, soma o mesmo que pôr cada sessão num dia", () => {
+    const corrida = { codigo: "12050", minutos: 30 };
+    const sem = gastoDoDia({ tmb: 1780, orcamento: DIA_UTIL, treinos: [] }, C, P);
+    const com = gastoDoDia({ tmb: 1780, orcamento: DIA_UTIL, treinos: [corrida] }, C, P);
+    const medio = gastoMedioDoDia({ tmb: 1780, orcamento: DIA_UTIL, treinos: [{ ...corrida, vezesPorSemana: 3 }] }, C, P);
+    expect(medio.G).toBeCloseTo(sem.G + (3 / 7) * com.kcalTreinoLiquido, 9);
+    expect(7 * medio.G).toBeCloseTo(3 * com.G + 4 * sem.G, 6);
+    expect(gastoMedioDoDia({ tmb: 1780, orcamento: DIA_UTIL, treinos: [] }, C, P).G).toBeCloseTo(sem.G, 9);
+    expect(() => gastoMedioDoDia({ tmb: 1780, orcamento: DIA_UTIL, treinos: [{ ...corrida, vezesPorSemana: 8 }] }, C, P)).toThrow();
   });
 });

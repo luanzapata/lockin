@@ -463,7 +463,7 @@ const ETAPAS = {
             <h3>Treinos da semana</h3>
             ${estado.treinos.length ? html`<ul class="itens">${estado.treinos.map((t) => html`
               <li><div><strong>${t.grupoMuscular ?? (t.aproximado && t.atividadeReal ? t.atividadeReal : (estado.catalogo.grupos.flatMap((g) => g.atividades).find((a) => a.codigo === t.codigo)?.nome ?? t.codigo))}</strong>
-                <div class="suave">${t.minutos} min · ${t.diasDaSemana.map((d) => DIAS_CURTOS[d]).join(", ")}</div></div></li>`)}</ul>`
+                <div class="suave">${t.minutos} min · ${t.diasDaSemana.length}x por semana</div></div></li>`)}</ul>`
               : html`<p class="suave">Nenhum treino cadastrado.</p>`}
           </div>
         </details>
@@ -1144,10 +1144,11 @@ function treinosManual(cartao, estado, avancar, voltar) {
         </div>
         <div id="variante"></div>
         <fieldset class="campo">
-          <legend>Dias da semana</legend>
+          <legend>Quantas vezes por semana?</legend>
           <div class="opcoes">
-            ${DIAS_CURTOS.map((d, i) => html`<label><input type="checkbox" name="dia" value="${i}"> ${d}</label>`)}
+            ${[1, 2, 3, 4, 5, 6, 7].map((n) => html`<label><input type="radio" name="vezes" value="${n}"> ${n}x</label>`)}
           </div>
+          <small class="suave">Os dias ficam por sua conta: no dia, é só marcar "Treinei" na página Hoje.</small>
         </fieldset>
         <div class="grade">
           <label class="campo">Duração (minutos)
@@ -1178,7 +1179,7 @@ function treinosManual(cartao, estado, avancar, voltar) {
             <div>
               <strong>${porCodigo[t.codigo]?.nome ?? t.codigo}</strong>
               ${t.aproximado ? html`<span class="etiqueta">estimativa menos precisa: ${t.atividadeReal}</span>` : ""}
-              <div class="suave">${t.minutos} min · esforço ${t.esforco} · ${t.diasDaSemana.map((d) => DIAS_CURTOS[d]).join(", ")}${t.grupoMuscular ? ` · ${t.grupoMuscular}` : ""}</div>
+              <div class="suave">${t.minutos} min · esforço ${t.esforco} · ${t.diasDaSemana.length}x por semana${t.grupoMuscular ? ` · ${t.grupoMuscular}` : ""}</div>
             </div>
             <button type="button" class="botao secundario pequeno" data-remover="${t.id}">Remover</button>
           </li>`)}</ul>`
@@ -1242,13 +1243,14 @@ function treinosManual(cartao, estado, avancar, voltar) {
     enviando(cartao, f.querySelector("[type=submit]"), async () => {
       if (!f.grupo.value) throw new Error("Escolha a atividade.");
       if (!codigoEscolhido) throw new Error("Escolha a opção que descreve seu treino.");
-      const dias = [...f.querySelectorAll("[name=dia]:checked")].map((x) => Number(x.value));
+      const vezes = f.querySelector("[name=vezes]:checked");
+      if (!vezes) throw new Error("Diga quantas vezes por semana você faz esse treino.");
       await api("cadastro/treinos", {
         body: {
           codigo: codigoEscolhido,
           esforco: Number(f.esforco.value),
           minutos: numero(f.minutos.value),
-          diasDaSemana: dias,
+          vezesPorSemana: Number(vezes.value),
           grupoMuscular: f.grupoMuscular.value,
           aproximado: f.aproximado.checked,
           atividadeReal: f.atividadeReal.value,
@@ -1313,27 +1315,24 @@ function perguntasTreino(cartao, estado, aoPropor, voltar) {
   cartao.innerHTML = html`
     <button type="button" class="link" id="voltar">← Voltar</button>
     <h1>Vamos montar seu treino</h1>
-    <p class="suave">Seis perguntas rápidas. Depois você recebe a ficha de academia pronta e pode trocar os exercícios.</p>
+    <p class="suave">Cinco perguntas rápidas. Depois você recebe a ficha de academia pronta e pode trocar os exercícios.</p>
     <form id="f" novalidate>
       <fieldset class="campo"><legend>1. O que você mais quer desenvolver?</legend>
         <div class="escolhas">${m.focos.map((x) => html`<label class="escolha ${r.foco === x.codigo ? "marcada" : ""}">
           <input type="radio" name="foco" value="${x.codigo}" ${r.foco === x.codigo ? "checked" : ""}><strong>${x.nome}</strong><span>${x.descricao}</span></label>`)}</div>
       </fieldset>
-      <fieldset class="campo"><legend>2. Em quais dias você pode treinar?</legend>
-        <div class="opcoes">${DIAS_CURTOS.map((d, i) => html`<label><input type="checkbox" name="dia" value="${i}" ${r.diasDisponiveis.includes(i) ? "checked" : ""}> ${d}</label>`)}</div>
-      </fieldset>
-      <fieldset class="campo"><legend>3. Quantos dias por semana você quer treinar?</legend>
+      <fieldset class="campo"><legend>2. Quantas vezes por semana você quer treinar?</legend>
         <div class="opcoes">${quantos.map((n) => html`<label><input type="radio" name="quantos" value="${n}" ${r.diasPorSemana === n ? "checked" : ""}> ${n}</label>`)}</div>
       </fieldset>
-      <label class="campo curto">4. Quanto tempo você tem para cada treino?
+      <label class="campo curto">3. Quanto tempo você tem para cada treino?
         <select name="minutos">
           ${[30, 45, 60, 75, 90, 120].map((n) => html`<option value="${n}" ${r.minutos === n ? "selected" : ""}>${n} minutos</option>`)}
         </select>
       </label>
-      <fieldset class="campo"><legend>5. Há quanto tempo você treina?</legend>
+      <fieldset class="campo"><legend>4. Há quanto tempo você treina?</legend>
         <div class="opcoes coluna">${m.niveis.map((n) => html`<label><input type="radio" name="nivel" value="${n.codigo}" ${r.nivel === n.codigo ? "checked" : ""}> ${n.nome}</label>`)}</div>
       </fieldset>
-      <fieldset class="campo"><legend>6. Tem preferência de divisão do treino?</legend>
+      <fieldset class="campo"><legend>5. Tem preferência de divisão do treino?</legend>
         <div class="opcoes coluna">
           <label><input type="radio" name="divisao" value="auto" ${r.divisao === "auto" ? "checked" : ""}> <span><strong>Deixe o app escolher</strong> <span class="suave">(recomendado)</span></span></label>
           ${m.divisoes.map((d) => html`<label><input type="radio" name="divisao" value="${d.codigo}" ${r.divisao === d.codigo ? "checked" : ""}>
@@ -1355,9 +1354,9 @@ function perguntasTreino(cartao, estado, aoPropor, voltar) {
     enviando(cartao, f.querySelector("[type=submit]"), async () => {
       const marcado = (nome) => f.querySelector(`[name=${nome}]:checked`)?.value;
       if (!marcado("foco")) throw new Error("Escolha o que você mais quer desenvolver.");
-      const diasDisponiveis = [...f.querySelectorAll("[name=dia]:checked")].map((x) => Number(x.value));
-      if (diasDisponiveis.length === 0) throw new Error("Marque os dias em que você pode treinar.");
-      if (!marcado("quantos")) throw new Error("Escolha quantos dias por semana quer treinar.");
+      // Decisão 120: sem dias fixos; a semana toda fica disponível e a pessoa escolhe o treino do dia na página Hoje.
+      const diasDisponiveis = [0, 1, 2, 3, 4, 5, 6];
+      if (!marcado("quantos")) throw new Error("Escolha quantas vezes por semana quer treinar.");
       if (!marcado("nivel")) throw new Error("Escolha há quanto tempo você treina.");
       const respostas = {
         diasDisponiveis, diasPorSemana: Number(marcado("quantos")), minutos: Number(f.minutos.value),
@@ -1386,8 +1385,6 @@ function textoAvisoTreino(a, divisoes) {
   }
   return "";
 }
-
-const diasTexto = (dias) => dias.map((d) => DIAS_CURTOS[d]).join(", ");
 
 /** Ficha no formato do editor (decisão 75), a partir da proposta do montador. */
 function fichaDaProposta(ficha) {
@@ -1445,21 +1442,25 @@ function editorFicha(cartao, estado, ficha, { titulo = "Sua ficha de treino", in
   const grupos = estado.montadorTreino.grupos;
   const nomeGrupo = Object.fromEntries(grupos.map((g) => [g.codigo, g.nome]));
   const LETRAS = "ABCDEFGH";
+  // Decisão 120: uma frequência só para a ficha toda; os treinos se revezam e a pessoa escolhe o do dia na página Hoje.
+  let vezes = Math.max(ficha.reduce((n, t) => n + (t.diasDaSemana?.length ?? 0), 0), ficha.length, 1);
   const desenhar = () => {
+    vezes = Math.min(Math.max(vezes, ficha.length), 7);
     cartao.innerHTML = html`
       ${voltar ? html`<button type="button" class="link" id="voltar">← Voltar</button>` : ""}
       <h1>${titulo}</h1>
-      <p class="suave">${intro ?? 'Troque o que quiser: exercícios, séries, repetições e dias. Para um exercício que não está na lista, escolha "Outro (digitar)".'}</p>
+      <p class="suave">${intro ?? 'Troque o que quiser: exercícios, séries e repetições. Para um exercício que não está na lista, escolha "Outro (digitar)".'}</p>
       ${avisos.map((a) => html`<p class="aviso atencao">${a}</p>`)}
+      <fieldset class="campo"><legend>Quantas vezes por semana você treina?</legend>
+        <div class="opcoes">${[1, 2, 3, 4, 5, 6, 7].map((n) => html`<label><input type="radio" name="vezesFicha" value="${n}" ${n === vezes ? "checked" : ""} ${n < ficha.length ? "disabled" : ""}> ${n}x</label>`)}</div>
+        <small class="suave">Os treinos se revezam; no dia, é só marcar qual você fez na página Hoje.</small>
+      </fieldset>
       ${ficha.map((t, ti) => html`
         <section class="refeicao treino-editor">
           <div class="treino-topo">
             <span class="letra-treino">${t.letra}</span>
             <input type="text" class="nome-treino" maxlength="60" value="${t.nome}" data-t="${ti}" data-c="nome" aria-label="Nome do treino ${t.letra}">
             <label class="minutos-treino"><input type="number" min="5" step="5" inputmode="numeric" value="${t.minutos}" data-t="${ti}" data-c="minutos" aria-label="Duração do treino ${t.letra} em minutos"> min</label>
-          </div>
-          <div class="opcoes dias-treino" role="group" aria-label="Dias do treino ${t.letra}">
-            ${DIAS_CURTOS.map((d, i) => html`<label><input type="checkbox" data-t="${ti}" data-dia="${i}" ${t.diasDaSemana.includes(i) ? "checked" : ""}> ${d}</label>`)}
           </div>
           <table class="tabela ficha editavel">
             <thead><tr><th>Exercício</th><th>Séries</th><th>Repetições</th><th>Descanso</th><th></th></tr></thead>
@@ -1519,13 +1520,7 @@ function editorFicha(cartao, estado, ficha, { titulo = "Sua ficha de treino", in
         else x[inp.dataset.c] = inp.value;
       }),
     );
-    cartao.querySelectorAll("input[data-dia]").forEach((c) =>
-      c.addEventListener("change", () => {
-        const t = ficha[c.dataset.t];
-        const d = Number(c.dataset.dia);
-        t.diasDaSemana = c.checked ? [...new Set([...t.diasDaSemana, d])].sort() : t.diasDaSemana.filter((x) => x !== d);
-      }),
-    );
+    cartao.querySelectorAll("[name=vezesFicha]").forEach((c) => c.addEventListener("change", () => (vezes = Number(c.value))));
     cartao.querySelectorAll("[data-tirar-x]").forEach((b) =>
       b.addEventListener("click", () => {
         const [ti, xi] = b.dataset.tirarX.split(":").map(Number);
@@ -1565,11 +1560,10 @@ function editorFicha(cartao, estado, ficha, { titulo = "Sua ficha de treino", in
         // Linhas deixadas em branco não entram.
         for (const t of ficha) t.exercicios = t.exercicios.filter((x) => String(x.nome ?? "").trim());
         for (const t of ficha) {
-          if (!t.diasDaSemana.length) throw new Error(`Escolha os dias do treino ${t.letra}.`);
           if (!t.exercicios.length) throw new Error(`Adicione exercícios no treino ${t.letra}.`);
         }
         await api("cadastro/treino/ficha", {
-          body: { treinos: ficha.map((t) => ({ ...t, minutos: numero(t.minutos), exercicios: t.exercicios.map((x) => ({ ...x, series: numero(x.series) })) })) },
+          body: { vezesPorSemana: vezes, treinos: ficha.map(({ diasDaSemana: _d, ...t }) => ({ ...t, minutos: numero(t.minutos), exercicios: t.exercicios.map((x) => ({ ...x, series: numero(x.series) })) })) },
         });
         await aoSalvar();
       }),
@@ -1591,9 +1585,10 @@ function fichaSalva(cartao, estado, avancar, ir) {
   const nomeAtividade = (codigo) => estado.catalogo.grupos.flatMap((g) => g.atividades).find((a) => a.codigo === codigo)?.nome ?? codigo;
   cartao.innerHTML = html`
     <h1>Sua ficha de treino</h1>
+    ${montados.length ? html`<p class="suave">${montados.reduce((n, t) => n + t.diasDaSemana.length, 0)}x por semana, revezando os treinos. No dia, marque qual fez na página Hoje.</p>` : ""}
     ${montados.map((t) => html`
       <section class="refeicao">
-        <div class="refeicao-topo"><h2 class="com-icone">${icone("haltere")}${t.grupoMuscular}</h2><span class="suave">${diasTexto(t.diasDaSemana)} · ${t.minutos} min</span></div>
+        <div class="refeicao-topo"><h2 class="com-icone">${icone("haltere")}${t.grupoMuscular}</h2><span class="suave">${t.minutos} min</span></div>
         <table class="tabela ficha">
           <thead><tr><th>Exercício</th><th>Séries</th><th>Repetições</th><th>Descanso</th></tr></thead>
           <tbody>${estado.fichas[t.id].map((x) => html`<tr><td>${x.nome}</td><td>${x.series}</td><td>${x.repeticoes}</td><td>${x.descanso}</td></tr>`)}</tbody>
@@ -1606,7 +1601,7 @@ function fichaSalva(cartao, estado, avancar, ir) {
       <p class="suave">Corrida, bicicleta, jiu-jitsu, futebol, natação… Tudo o que você faz além da musculação entra no
         gasto e muda as calorias da sua dieta.</p>
       ${outros.length ? html`<ul class="itens">${outros.map((t) => html`<li><div><strong>${t.aproximado && t.atividadeReal ? t.atividadeReal : nomeAtividade(t.codigo)}</strong>
-        <div class="suave">${t.minutos} min · ${diasTexto(t.diasDaSemana)}</div></div></li>`)}</ul>` : html`<p class="suave">Nenhuma por enquanto.</p>`}
+        <div class="suave">${t.minutos} min · ${t.diasDaSemana.length}x por semana</div></div></li>`)}</ul>` : html`<p class="suave">Nenhuma por enquanto.</p>`}
       <button class="botao secundario" id="outra" type="button">${outros.length ? "Adicionar ou remover atividades" : "+ Adicionar cardio, luta ou esporte"}</button>
     </section>
     ${erroBox}

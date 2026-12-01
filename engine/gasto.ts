@@ -113,6 +113,26 @@ export function gastoDoDia(
   };
 }
 
+/**
+ * Decisão 120: os treinos não têm dia fixo, só quantas vezes por semana. O gasto previsto de um dia (sem treino
+ * marcado) é a rotina mais a média dos treinos: cada treino entra com `vezes ÷ 7` do que ele soma acima de ficar
+ * sentado. Na soma da semana, dá o mesmo que pôr cada sessão num dia.
+ */
+export function gastoMedioDoDia(
+  entrada: { tmb: number; orcamento: BlocoRotina[]; treinos: (Treino & { vezesPorSemana: number })[] },
+  catalogo: Catalogo,
+  P: Parametros,
+): ResultadoGasto {
+  const base = gastoDoDia({ tmb: entrada.tmb, orcamento: entrada.orcamento, treinos: [] }, catalogo, P);
+  let liquido = 0;
+  for (const t of entrada.treinos) {
+    if (!(t.vezesPorSemana >= 0 && t.vezesPorSemana <= 7)) throw new ErroMotor("ENTRADA_INVALIDA", "Vezes por semana deve ser de 0 a 7.", { vezes: t.vezesPorSemana });
+    const um = gastoDoDia({ tmb: entrada.tmb, orcamento: entrada.orcamento, treinos: [{ codigo: t.codigo, minutos: t.minutos }] }, catalogo, P);
+    liquido += (t.vezesPorSemana / 7) * um.kcalTreinoLiquido;
+  }
+  return { G: base.G + liquido, metHoras: base.metHoras + liquido / (entrada.tmb / 24), kcalTreinoLiquido: liquido };
+}
+
 // ---------- Esforço e variantes (SPEC 3.4) ----------
 
 export function faixaDeEsforco(esforco: number, P: Parametros): Intensidade {

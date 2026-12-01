@@ -168,3 +168,25 @@ export function listarEscolhas(db: Banco, usuarioId: number, de: string, ate: st
 export function datasDeDeslizes(db: Banco, usuarioId: number): string[] {
   return (db.prepare("SELECT data FROM escolha WHERE usuario_id = ? AND tipo = 'deslize' ORDER BY data").all(usuarioId) as { data: string }[]).map((l) => l.data);
 }
+
+// ---------- Treino do dia (decisão 120) ----------
+
+export type RespostaTreino = "treinei" | "descanso";
+
+export function obterRespostaTreino(db: Banco, usuarioId: number, data: string): RespostaTreino | null {
+  const l = db.prepare("SELECT resposta FROM dia_treino WHERE usuario_id = ? AND data = ?").get(usuarioId, data) as { resposta: RespostaTreino } | undefined;
+  return l?.resposta ?? null;
+}
+
+/** Grava "treinei" ou "descanso" para o dia; `null` apaga a resposta. */
+export function salvarRespostaTreino(db: Banco, usuarioId: number, data: string, resposta: RespostaTreino | null): void {
+  validarData(data);
+  if (resposta === null) {
+    db.prepare("DELETE FROM dia_treino WHERE usuario_id = ? AND data = ?").run(usuarioId, data);
+    return;
+  }
+  db.prepare(
+    `INSERT INTO dia_treino (usuario_id, data, resposta, atualizado_em) VALUES (?, ?, ?, ?)
+     ON CONFLICT (usuario_id, data) DO UPDATE SET resposta = excluded.resposta, atualizado_em = excluded.atualizado_em`,
+  ).run(usuarioId, data, resposta, agoraIso());
+}
