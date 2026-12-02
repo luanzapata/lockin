@@ -107,5 +107,7 @@ describe("SPEC 0.6: configuração", () => {
       expect.objectContaining({ codigo: "CATALOGO_INVALIDO" }),
     );
     expect(C.cardio.tipos.length).toBeGreaterThan(5);
+    // Escada (pedido de 01/12/2026): máquina e escada comum, códigos do Compendium 2024.
+    expect(C.cardio.tipos.find((t) => t.nome.startsWith("Escada"))?.opcoes.map((o) => o.codigo)).toEqual(["02065", "17133", "17131", "17134"]);
   });
 });

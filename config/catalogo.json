@@ -171,6 +171,28 @@
         ]
       },
       {
+        "nome": "Escada (máquina ou escada comum)",
+        "pergunta": "Como foi?",
+        "opcoes": [
+          {
+            "codigo": "02065",
+            "rotulo": "Máquina de escada (simulador)"
+          },
+          {
+            "codigo": "17133",
+            "rotulo": "Escada comum, devagar"
+          },
+          {
+            "codigo": "17131",
+            "rotulo": "Escada comum, ritmo normal"
+          },
+          {
+            "codigo": "17134",
+            "rotulo": "Escada comum, rápido"
+          }
+        ]
+      },
+      {
         "nome": "Natação",
         "pergunta": "Qual o ritmo?",
         "opcoes": [
@@ -276,6 +298,10 @@
     { "grupo": "Caminhada", "codigo": "17190", "nome": "Caminhada 4,5 a 5,5 km/h", "met": 3.8 },
     { "grupo": "Caminhada", "codigo": "17200", "nome": "Caminhada 5,6 a 6,3 km/h (exercício)", "met": 4.8 },
     { "grupo": "Caminhada", "codigo": "17220", "nome": "Caminhada 6,4 a 7,1 km/h (muito rápida)", "met": 5.5 },
+    { "grupo": "Escada", "codigo": "02065", "nome": "Simulador de escada (máquina), geral", "met": 9.3 },
+    { "grupo": "Escada", "codigo": "17133", "nome": "Subir escada, ritmo lento", "met": 4.5 },
+    { "grupo": "Escada", "codigo": "17131", "nome": "Subir escada, geral", "met": 6.8 },
+    { "grupo": "Escada", "codigo": "17134", "nome": "Subir escada, ritmo rápido, um degrau por vez", "met": 9.3 },
     { "grupo": "Trilha", "codigo": "17082", "nome": "Trilha em ritmo normal, sem carga", "met": 5.3 },
     { "grupo": "Passear com o cachorro", "codigo": "17165", "nome": "Passear com o cachorro", "met": 3.0 },
     { "grupo": "Bicicleta", "codigo": "01015", "nome": "Bicicleta, ritmo fácil", "met": 4.3 },
