@@ -133,6 +133,9 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
   `marcarTreinoDoDia`, migração 15 `dia_treino`) muda a meta do dia e já ajusta as refeições que faltam (`metaDoDia`).
 - **Água** (decisão 102): meta da EFSA, garrafa da pessoa, lembretes entre as refeições e barra em "Metas de hoje"
   (`engine/agua.ts`, `servicos/agua.ts`, migração 12, rotas `/api/agua`).
+- **Cardio no Treino de hoje** (decisão 122): um só "+ Outro treino" (treinos da ficha, Cardio e "Outra atividade"); o Cardio pergunta
+  tipo, velocidade/intensidade e minutos (`cardio` em `config/catalogo.json`, rotas `/api/dia/cardio`). Ganhar massa: a meta do dia sobe o
+  gasto do cardio; emagrecer/definir: não muda, salvo se o déficit passar do limite do vermelho (`metaDoDiaComCardio`, `gastoRealDoDia`).
 - **Busca enxuta** (decisão 121): só os itens da TACO em `naBusca` de `config/nomes-taco.json` aparecem na busca, com nomes simples
   ("Arroz branco, cozido", "Uva roxa"); os outros ficam na base marcados `foraDaBusca` (cardápio e dias registrados seguem iguais).
 - **Identidade** (decisão 48): nome "lockin" minúsculo desenhado em SVG no cabeçalho (`web/marca.svg`), logo de

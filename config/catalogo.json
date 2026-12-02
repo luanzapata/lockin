@@ -38,6 +38,208 @@
       { "codigo": "17152", "nome": "A pé" }
     ]
   },
+  "cardio": {
+    "origem": "Decisão 122: o cardio do painel ('+ Outro treino' → Cardio). Cada tipo aponta para atividades do Compendium 2024 já listadas acima; 'rotulo' é só o texto da escolha (velocidade ou intensidade).",
+    "tipos": [
+      {
+        "nome": "Caminhada (rua ou esteira)",
+        "pergunta": "Qual a velocidade?",
+        "opcoes": [
+          {
+            "codigo": "17190",
+            "rotulo": "Normal (4,5 a 5,5 km/h)"
+          },
+          {
+            "codigo": "17200",
+            "rotulo": "Rápida (5,6 a 6,3 km/h)"
+          },
+          {
+            "codigo": "17220",
+            "rotulo": "Muito rápida (6,4 a 7,1 km/h)"
+          }
+        ]
+      },
+      {
+        "nome": "Corrida (rua ou esteira)",
+        "pergunta": "Qual a velocidade?",
+        "opcoes": [
+          {
+            "codigo": "12028",
+            "rotulo": "Trote (6,4 a 6,8 km/h)"
+          },
+          {
+            "codigo": "12030",
+            "rotulo": "8 km/h"
+          },
+          {
+            "codigo": "12050",
+            "rotulo": "10 km/h"
+          },
+          {
+            "codigo": "12070",
+            "rotulo": "11 km/h"
+          },
+          {
+            "codigo": "12090",
+            "rotulo": "13 km/h"
+          },
+          {
+            "codigo": "12110",
+            "rotulo": "14,5 km/h"
+          },
+          {
+            "codigo": "12120",
+            "rotulo": "16 km/h"
+          }
+        ]
+      },
+      {
+        "nome": "Bicicleta (rua)",
+        "pergunta": "Qual a intensidade?",
+        "opcoes": [
+          {
+            "codigo": "01015",
+            "rotulo": "Leve"
+          },
+          {
+            "codigo": "01016",
+            "rotulo": "Moderada"
+          },
+          {
+            "codigo": "01017",
+            "rotulo": "Forte"
+          }
+        ]
+      },
+      {
+        "nome": "Bicicleta ergométrica",
+        "pergunta": "Qual a intensidade?",
+        "opcoes": [
+          {
+            "codigo": "01214",
+            "rotulo": "Leve (50 W)"
+          },
+          {
+            "codigo": "01218",
+            "rotulo": "Moderada (70 a 80 W)"
+          },
+          {
+            "codigo": "01224",
+            "rotulo": "Forte (101 a 125 W)"
+          },
+          {
+            "codigo": "01228",
+            "rotulo": "Muito forte (126 a 150 W)"
+          }
+        ]
+      },
+      {
+        "nome": "Spinning",
+        "opcoes": [
+          {
+            "codigo": "01270",
+            "rotulo": "Aula de spinning"
+          }
+        ]
+      },
+      {
+        "nome": "Elíptico (transport)",
+        "pergunta": "Qual a intensidade?",
+        "opcoes": [
+          {
+            "codigo": "02048",
+            "rotulo": "Moderada"
+          },
+          {
+            "codigo": "02049",
+            "rotulo": "Forte"
+          }
+        ]
+      },
+      {
+        "nome": "Remo ergômetro",
+        "pergunta": "Qual a intensidade?",
+        "opcoes": [
+          {
+            "codigo": "02071",
+            "rotulo": "Moderada"
+          },
+          {
+            "codigo": "02072",
+            "rotulo": "Forte"
+          }
+        ]
+      },
+      {
+        "nome": "Natação",
+        "pergunta": "Qual o ritmo?",
+        "opcoes": [
+          {
+            "codigo": "18310",
+            "rotulo": "Lazer, sem contar voltas"
+          },
+          {
+            "codigo": "18240",
+            "rotulo": "Crawl lento"
+          },
+          {
+            "codigo": "18290",
+            "rotulo": "Crawl médio"
+          },
+          {
+            "codigo": "18230",
+            "rotulo": "Crawl rápido"
+          }
+        ]
+      },
+      {
+        "nome": "Pular corda",
+        "pergunta": "Qual o ritmo?",
+        "opcoes": [
+          {
+            "codigo": "15552",
+            "rotulo": "Lento"
+          },
+          {
+            "codigo": "15551",
+            "rotulo": "Moderado"
+          }
+        ]
+      },
+      {
+        "nome": "HIIT",
+        "pergunta": "Qual a intensidade?",
+        "opcoes": [
+          {
+            "codigo": "02210",
+            "rotulo": "Moderada"
+          },
+          {
+            "codigo": "02214",
+            "rotulo": "Forte"
+          }
+        ]
+      },
+      {
+        "nome": "Aula de dança ou zumba",
+        "opcoes": [
+          {
+            "codigo": "02310",
+            "rotulo": "Aula de zumba ou dança"
+          }
+        ]
+      },
+      {
+        "nome": "Trilha",
+        "opcoes": [
+          {
+            "codigo": "17082",
+            "rotulo": "Trilha em ritmo normal"
+          }
+        ]
+      }
+    ]
+  },
   "atividades": [
     { "grupo": "Musculação", "codigo": "02054", "nome": "Musculação, vários exercícios, 8 a 15 repetições", "met": 3.5, "padrao": true, "explicacao": "Musculação comum (vários exercícios, 8 a 15 repetições)" },
     { "grupo": "Musculação", "codigo": "02052", "nome": "Musculação, agachamento/terra, esforço lento ou explosivo", "met": 5.0, "explicacao": "Treino focado em agachamento e levantamento terra, bem pesado ou explosivo" },

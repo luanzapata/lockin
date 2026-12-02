@@ -162,7 +162,9 @@ export async function telaPainel(alvo, irPara) {
   redesenharMetas();
 
   // ----- treino de hoje (decisão 120): a resposta já ajusta a meta do dia e as refeições que faltam -----
-  cartaoTreino(alvo.querySelector("#treinoHoje"), { data: p.hoje, resposta: h.respostaTreino, treinos: h.treinos }, (proteina) => {
+  cartaoTreino(alvo.querySelector("#treinoHoje"), {
+    data: p.hoje, resposta: h.respostaTreino, treinos: h.treinos, cardios: h.cardios, tiposCardio: h.tiposCardio, cardio: p.proteina?.restoDoDia?.cardio,
+  }, (proteina) => {
     desenharProteina(alvo.querySelector("#proteina"), proteina, aoMudar, ctxLinha);
     aoMudar(proteina);
   });
@@ -663,19 +665,37 @@ function ligarSemanaPassada(cartao, sp, depois) {
  * Treino do dia (decisão 120): primeiro "Treinei" ou "Não treinei". "Treinei" abre todos os treinos da pessoa (sem
  * dia fixo) para ela marcar o que fez. A resposta volta do servidor com a meta do dia e as refeições que faltam já
  * ajustadas (`aoResponder(proteina)`), sem precisar recarregar nem apertar outro botão.
+ * Decisão 122: um só botão "+ Outro treino" (no lugar de "+ Outro treino" e "+ Atividade extra"): abre os treinos que
+ * faltam e o Cardio (tipo, velocidade ou intensidade, minutos). O cardio soma no gasto do dia; a meta só muda para
+ * quem quer ganhar massa, ou se o déficit passaria do limite seguro.
  */
+function cardioTexto(c) {
+  if (!c || c.kcal < 1) return "";
+  const kcal = nf(c.kcal);
+  if (c.motivo === "ganho") return `O cardio gastou cerca de ${kcal} kcal. A meta de hoje subiu ${nf(c.aMaisNaMeta)} kcal para você continuar ganhando massa.`;
+  if (c.motivo === "limite_seguro") return `O cardio gastou cerca de ${kcal} kcal. Para o déficit de hoje não passar do limite seguro, a meta subiu ${nf(c.aMaisNaMeta)} kcal.`;
+  return `O cardio gastou cerca de ${kcal} kcal. O cardápio de hoje não muda: esse gasto só aumenta o déficit do dia.`;
+}
+
 function cartaoTreino(caixa, estado, aoResponder) {
   const feitos = new Set(estado.treinos.filter((t) => t.feito).map((t) => t.id));
   let resposta = estado.resposta;
-  let escolhendo = false;
-  const enviar = async (corpo, botao) => {
+  let cardios = estado.cardios ?? [];
+  let cardioInfo = estado.cardio ?? null;
+  // "inicio" | "lista" (qual treino) | "cardio" (formulário do cardio)
+  let modo = "inicio";
+  const novoCardio = { tipo: null, codigo: null, minutos: null };
+  const tipos = estado.tiposCardio ?? [];
+  const enviar = async (rota, corpo, botao) => {
     const erro = caixa.querySelector(".aviso.erro");
     mostrarErro(erro, null);
     if (botao) botao.disabled = true;
     try {
-      const r = await api("dia/treino", { body: { data: estado.data, ...corpo } });
+      const r = await api(rota, { body: { data: estado.data, ...corpo } });
       resposta = r.proteina.restoDoDia.respostaTreino;
-      escolhendo = false;
+      cardioInfo = r.proteina.restoDoDia.cardio;
+      if (r.cardios) cardios = r.cardios;
+      modo = "inicio";
       desenhar();
       aoResponder(r.proteina);
     } catch (e) {
@@ -687,63 +707,120 @@ function cartaoTreino(caixa, estado, aoResponder) {
       <ul class="ficha-mini">${t.exercicios.map((x) => html`<li><span>${x.nome}</span><span class="suave">${x.series} × ${x.repeticoes}</span></li>`)}</ul>
       <a class="link" href="#/treino">Registrar cargas</a>
     </details>` : "");
+  const formCardio = () => {
+    const tipo = tipos[novoCardio.tipo] ?? null;
+    return html`
+      <div class="cardio-form">
+        <p class="suave">Qual cardio você fez?</p>
+        <div class="opcoes-cardio">
+          ${tipos.map((t, i) => html`<button type="button" class="escolha ${novoCardio.tipo === i ? "marcada" : ""}" aria-pressed="${novoCardio.tipo === i}" data-tipo-cardio="${i}">${t.nome}</button>`)}
+        </div>
+        ${tipo && tipo.opcoes.length > 1 ? html`
+          <p class="suave">${tipo.pergunta}</p>
+          <div class="opcoes-cardio">
+            ${tipo.opcoes.map((o) => html`<button type="button" class="escolha ${novoCardio.codigo === o.codigo ? "marcada" : ""}" aria-pressed="${novoCardio.codigo === o.codigo}" data-opcao-cardio="${o.codigo}">${o.rotulo}</button>`)}
+          </div>` : ""}
+        ${tipo ? html`
+          <label class="campo">Quanto tempo? (minutos)
+            <input type="number" inputmode="numeric" min="1" step="1" id="minutosCardio" value="${novoCardio.minutos ?? ""}">
+          </label>
+          <div class="acoes esquerda">
+            <button type="button" class="botao" id="salvarCardio">Salvar cardio</button>
+            <button type="button" class="link" id="voltarTreino">Cancelar</button>
+          </div>` : html`<button type="button" class="link" id="voltarTreino">Voltar</button>`}
+      </div>`;
+  };
   const desenhar = () => {
     const marcados = estado.treinos.filter((t) => feitos.has(t.id));
-    const lista = escolhendo || (resposta === "treinei" && marcados.length === 0);
+    const faltam = estado.treinos.filter((t) => !feitos.has(t.id));
+    const lista = modo === "lista" || (modo === "inicio" && resposta === "treinei" && marcados.length === 0 && cardios.length === 0);
+    const algo = resposta !== null || cardios.length > 0;
     caixa.innerHTML = html`
       <h2>${icone("haltere")}Treino de hoje</h2>
       ${estado.treinos.length === 0 ? html`<p class="suave">Você ainda não tem treinos. <a class="link" href="#/treino">Montar meu treino</a></p>` : ""}
-      ${estado.treinos.length && !resposta && !lista ? html`
+      ${modo === "inicio" && !algo && estado.treinos.length ? html`
         <div class="acoes esquerda escolha-treino">
           <button type="button" class="botao" id="treinei">Treinei</button>
           <button type="button" class="botao secundario" id="naoTreinei">Não treinei</button>
         </div>` : ""}
+      ${modo === "inicio" && !algo && !estado.treinos.length ? html`
+        <div class="acoes esquerda"><button type="button" class="botao secundario pequeno" id="outroTreino">+ Cardio ou outra atividade</button></div>` : ""}
       ${lista ? html`
         <p class="suave">Qual treino você fez?</p>
         <ul class="treinos-hoje">
-          ${estado.treinos.filter((t) => !feitos.has(t.id)).map((t) => html`
+          ${(resposta === "descanso" ? [] : faltam).map((t) => html`
             <li><button type="button" class="escolha escolha-treino-item" data-feito="${t.id}">
               <strong>${t.titulo ?? t.nome}</strong> <span class="suave">· ${t.minutos} min</span></button></li>`)}
+          <li><button type="button" class="escolha escolha-treino-item" id="abrirCardio">
+            <strong>Cardio</strong> <span class="suave">· caminhada, corrida, bicicleta, natação...</span></button></li>
+          <li><a class="link pequeno-link" href="#/dia/${estado.data}">Outra atividade (futebol, luta, vôlei...)</a></li>
         </ul>
         <button type="button" class="link" id="voltarTreino">Voltar</button>` : ""}
-      ${resposta === "treinei" && marcados.length && !escolhendo ? html`
-        <ul class="treinos-hoje">
-          ${marcados.map((t) => html`
-            <li class="treino-hoje feito">
-              <div class="treino-topo"><strong>✓ ${t.titulo ?? t.nome}</strong> <span class="suave">· ${t.minutos} min</span></div>
-              ${detalhes(t)}
-              <button type="button" class="link" data-desmarcar="${t.id}">Não fiz este</button>
-            </li>`)}
-        </ul>
-        <div class="acoes esquerda">
-          ${estado.treinos.some((t) => !feitos.has(t.id)) ? html`<button type="button" class="botao secundario pequeno" id="outroTreino">+ Outro treino</button>` : ""}
-          <button type="button" class="botao secundario pequeno" id="desfazerTreino">Desfazer</button>
-        </div>` : ""}
-      ${resposta === "descanso" ? html`
-        <p class="treino-hoje nao-feito"><strong>Descanso hoje</strong></p>
-        <div class="acoes esquerda"><button type="button" class="botao secundario pequeno" id="desfazerTreino">Desfazer</button></div>` : ""}
-      <p class="aviso erro" role="alert" hidden></p>
-      <a class="link pequeno-link" href="#/dia/${estado.data}">+ Atividade extra</a>`;
-    caixa.querySelector("#treinei")?.addEventListener("click", () => ((escolhendo = true), desenhar()));
-    caixa.querySelector("#outroTreino")?.addEventListener("click", () => ((escolhendo = true), desenhar()));
-    caixa.querySelector("#voltarTreino")?.addEventListener("click", () => ((escolhendo = false), desenhar()));
+      ${modo === "cardio" ? formCardio() : ""}
+      ${modo === "inicio" && !lista ? html`
+        ${resposta === "descanso" ? html`<p class="treino-hoje nao-feito"><strong>Descanso hoje</strong></p>` : ""}
+        ${marcados.length || cardios.length ? html`
+          <ul class="treinos-hoje">
+            ${marcados.map((t) => html`
+              <li class="treino-hoje feito">
+                <div class="treino-topo"><strong>✓ ${t.titulo ?? t.nome}</strong> <span class="suave">· ${t.minutos} min</span></div>
+                ${detalhes(t)}
+                <button type="button" class="link" data-desmarcar="${t.id}">Não fiz este</button>
+              </li>`)}
+            ${cardios.map((c) => html`
+              <li class="treino-hoje feito">
+                <div class="treino-topo"><strong>✓ ${c.nome}</strong> <span class="suave">· ${c.minutos} min</span></div>
+                <button type="button" class="link" data-remover-cardio="${c.id}">Remover</button>
+              </li>`)}
+          </ul>` : ""}
+        ${cardioTexto(cardioInfo) ? html`<p class="suave">${cardioTexto(cardioInfo)}</p>` : ""}
+        ${algo ? html`
+          <div class="acoes esquerda">
+            <button type="button" class="botao secundario pequeno" id="outroTreino">+ Outro treino</button>
+            ${resposta !== null ? html`<button type="button" class="botao secundario pequeno" id="desfazerTreino">Desfazer</button>` : ""}
+          </div>` : ""}` : ""}
+      <p class="aviso erro" role="alert" hidden></p>`;
+    caixa.querySelector("#treinei")?.addEventListener("click", () => ((modo = "lista"), desenhar()));
+    caixa.querySelector("#outroTreino")?.addEventListener("click", () => ((modo = "lista"), desenhar()));
+    caixa.querySelector("#voltarTreino")?.addEventListener("click", () => ((modo = "inicio"), desenhar()));
+    caixa.querySelector("#abrirCardio")?.addEventListener("click", () => {
+      Object.assign(novoCardio, { tipo: null, codigo: null, minutos: null });
+      modo = "cardio";
+      desenhar();
+    });
+    caixa.querySelectorAll("[data-tipo-cardio]").forEach((b) => b.addEventListener("click", () => {
+      novoCardio.tipo = Number(b.dataset.tipoCardio);
+      const t = tipos[novoCardio.tipo];
+      novoCardio.codigo = t.opcoes.length === 1 ? t.opcoes[0].codigo : null;
+      desenhar();
+    }));
+    caixa.querySelectorAll("[data-opcao-cardio]").forEach((b) => b.addEventListener("click", () => ((novoCardio.codigo = b.dataset.opcaoCardio), desenhar())));
+    caixa.querySelector("#minutosCardio")?.addEventListener("input", (ev) => (novoCardio.minutos = numero(ev.currentTarget.value)));
+    caixa.querySelector("#salvarCardio")?.addEventListener("click", (ev) => {
+      const t = tipos[novoCardio.tipo];
+      if (!novoCardio.codigo) return mostrarErro(caixa.querySelector(".aviso.erro"), new Error(`${t.pergunta} Escolha uma opção.`));
+      if (!novoCardio.minutos) return mostrarErro(caixa.querySelector(".aviso.erro"), new Error("Informe quantos minutos durou."));
+      enviar("dia/cardio", { codigo: novoCardio.codigo, minutos: Math.round(novoCardio.minutos) }, ev.currentTarget);
+    });
+    caixa.querySelectorAll("[data-remover-cardio]").forEach((b) =>
+      b.addEventListener("click", () => enviar("dia/cardio/remover", { id: Number(b.dataset.removerCardio) }, b)));
     caixa.querySelector("#naoTreinei")?.addEventListener("click", (ev) => {
       feitos.clear();
-      enviar({ treinoPlanejadoId: null, estado: "descanso" }, ev.currentTarget);
+      enviar("dia/treino", { treinoPlanejadoId: null, estado: "descanso" }, ev.currentTarget);
     });
     caixa.querySelector("#desfazerTreino")?.addEventListener("click", (ev) => {
       feitos.clear();
-      enviar({ treinoPlanejadoId: null, estado: null }, ev.currentTarget);
+      enviar("dia/treino", { treinoPlanejadoId: null, estado: null }, ev.currentTarget);
     });
     caixa.querySelectorAll("[data-feito]").forEach((b) => b.addEventListener("click", () => {
       const id = Number(b.dataset.feito);
       feitos.add(id);
-      enviar({ treinoPlanejadoId: id, estado: "feito" }, b);
+      enviar("dia/treino", { treinoPlanejadoId: id, estado: "feito" }, b);
     }));
     caixa.querySelectorAll("[data-desmarcar]").forEach((b) => b.addEventListener("click", () => {
       const id = Number(b.dataset.desmarcar);
       feitos.delete(id);
-      enviar({ treinoPlanejadoId: id, estado: null }, b);
+      enviar("dia/treino", { treinoPlanejadoId: id, estado: null }, b);
     }));
   };
   desenhar();

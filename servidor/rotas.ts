@@ -140,6 +140,9 @@ export const ROTAS: Record<string, Rota> = {
     "estado" in c
       ? dia.marcarTreinoDoDia(o.db, o.usuarioId, c.data, c.treinoPlanejadoId, c.estado, hoje, alimentos(o))
       : dia.marcarTreinoNaoFeito(o.db, o.usuarioId, c.data, c.treinoPlanejadoId, c.naoFeito, hoje, alimentos(o)),
+  // Decisão 122: cardio do dia
+  "POST /api/dia/cardio": (o, c, hoje) => dia.registrarCardio(o.db, o.usuarioId, c.data, c.codigo, c.minutos, hoje, alimentos(o)),
+  "POST /api/dia/cardio/remover": (o, c, hoje) => dia.removerCardio(o.db, o.usuarioId, c.data, c.id, hoje, alimentos(o)),
   "POST /api/dia/comi": (o, c, hoje) => dia.marcarComida(o.db, o.usuarioId, c.data, c.refeicaoId, c.opcao ?? null, hoje, alimentos(o)),
   // Água (decisão 102): o tamanho da garrafa e as garrafas bebidas no dia.
   "GET /api/agua": (o, _c, hoje) => agua.aguaDoDia(o.db, o.usuarioId, hoje),

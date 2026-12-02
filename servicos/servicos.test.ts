@@ -186,13 +186,14 @@ describe("dia a dia", () => {
     registrarRefeicao(db, u, terca, { nome: "Pizza", substituiPlanoRefeicaoId: jantar.id, itens: [{ alimento: "Pizza", kcal: 1200, origem: "estimativa" }] });
     registrarAjusteTreino(db, u, terca, { tipo: "extra", codigo: "15610", minutos: 60, esforco: 6 });
     alteracaoDetalhada(db, u, terca, "ambos", true);
-    // G = 74,375 × (29,8 − 1 + 7) = 2.662,625; ingestão = 2.200 − 700 + 1.200 = 2.700
-    // gasto total = 2.932,625; déficit = 232,625; saldo = −42,375
+    // Futebol: 74,375 × (29,8 − 1 + 7) = 2.662,625 sem treino nenhum. Decisão 122: sem "Treinei"/"Não treinei", o dia
+    // fica com a média dos treinos da semana (+79,6875) e o futebol soma a ela: G = 2.742,3125.
+    // ingestão = 2.200 − 700 + 1.200 = 2.700; déficit = 312,3125; saldo = −42,375 + 79,6875 = 37,3125
     const r = fecharDia(db, u, terca);
     expect(r).toMatchObject({ tipo: "fechado", status: "alterado", ingestao: 2700 });
     if (r.tipo === "fechado") {
-      expect(r.gastoReal).toBeCloseTo(2662.625, 6);
-      expect(r.saldo).toBeCloseTo(-42.375, 6);
+      expect(r.gastoReal).toBeCloseTo(2742.3125, 6);
+      expect(r.saldo).toBeCloseTo(37.3125, 6);
     }
   });
   it("treino não feito: as horas voltam a descanso/TV", () => {

@@ -965,3 +965,8 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
   .grade-painel .coluna-painel { display: contents; }
   .grade-painel #treinoHoje { order: -1; }
 }
+
+/* Decisão 122: cardio na janela "Treino de hoje" */
+.opcoes-cardio { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.opcoes-cardio .escolha { width: auto; padding: 6px 10px; font-size: 0.9rem; }
+.opcoes-cardio .escolha.marcada { border-color: var(--verde); color: var(--verde); }

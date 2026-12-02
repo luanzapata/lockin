@@ -188,6 +188,15 @@ export interface Catalogo {
   rotina: ItemRotina[];
   atividades: Atividade[];
   perguntasRotina: PerguntasRotina;
+  /** Decisão 122: tipos de cardio do painel, cada um com as opções (atividades acima) e um rótulo simples. */
+  cardio: { origem: string; tipos: TipoCardio[] };
+}
+
+export interface TipoCardio {
+  nome: string;
+  /** Pergunta da escolha ("Qual a velocidade?"); sem ela, o tipo tem uma opção só. */
+  pergunta?: string;
+  opcoes: { codigo: string; rotulo: string }[];
 }
 
 const INTENSIDADES: readonly string[] = ["leve", "moderada", "vigorosa"];
@@ -216,6 +225,13 @@ export function carregarCatalogo(arquivo: Catalogo = catalogoJson as Catalogo): 
   for (const a of arquivo.atividades) {
     if (a.intensidade !== undefined && !INTENSIDADES.includes(a.intensidade)) {
       erro(`atividades: intensidade inválida em "${a.codigo}".`);
+    }
+  }
+  if (!arquivo.cardio?.tipos?.length) erro("Catálogo sem os tipos de cardio.");
+  for (const t of arquivo.cardio.tipos) {
+    if (!t.opcoes.length || (t.opcoes.length > 1 && !t.pergunta)) erro(`cardio: "${t.nome}" sem opções ou sem pergunta.`);
+    for (const o of t.opcoes) {
+      if (!arquivo.atividades.some((a) => a.codigo === o.codigo)) erro(`cardio: código fora das atividades "${o.codigo}".`);
     }
   }
   return arquivo;

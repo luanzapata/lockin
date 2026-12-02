@@ -6,7 +6,8 @@ import { abrirBanco, type Banco } from "../db/conexao";
 import { usuarioPrincipal } from "../db/usuarios";
 import { cadastroCompleto } from "./apoioTestes";
 import { adicionarTreinoDoCadastro, ajudaParaOpcao, ajustarCardapioAMeta, balancoDoPlano, concluirEtapa, estadoDoCadastro, guardarRascunhoMeta, mudarMeta, perfilDoUsuario, responderTriagem, salvarCorpo, salvarDiasDoCadastro, salvarPlanoDoDia, salvarRotinaDoCadastro } from "./fluxoCadastro";
-import { adicionarRefeicaoAoCardapio, ajustarRefeicaoDoDia, detalhesDoDia, marcarTreinoDoDia, marcarTreinoNaoFeito, previaRefeicaoDoDia, marcarComida, painel, proteinaDoDia, registrarPesoDoDia, registrarSeguiOPlano, salvarDetalhesDoDia } from "./registroDia";
+import { adicionarRefeicaoAoCardapio, ajustarRefeicaoDoDia, detalhesDoDia, marcarTreinoDoDia, marcarTreinoNaoFeito, previaRefeicaoDoDia, marcarComida, painel, proteinaDoDia, registrarCardio, registrarPesoDoDia, registrarSeguiOPlano, removerCardio, salvarDetalhesDoDia } from "./registroDia";
+import { definirMeta } from "./cadastro";
 import { resumoDiario, resumoSemanal } from "./resumos";
 import type { AlimentoTaco } from "./taco";
 
@@ -447,6 +448,50 @@ describe("resto do dia se ajusta ao que foi comido (decisão 74)", () => {
     expect(detalhesDoDia(db, u, INICIO, INICIO).ajustes).toEqual([]);
     expect(codigo(() => marcarTreinoDoDia(db, u, INICIO, 99999, "feito", INICIO, TACO))).toBe("ENTRADA_INVALIDA");
     expect(codigo(() => marcarTreinoDoDia(db, u, INICIO, treinoId, "talvez", INICIO, TACO))).toBe("ENTRADA_INVALIDA");
+  });
+
+  it("decisão 122: emagrecendo, um cardio normal soma no gasto do dia sem mudar a meta nem o cardápio", () => {
+    const { db, u } = preparar();
+    const antes = proteinaDoDia(db, u, INICIO, INICIO, TACO);
+    const r = registrarCardio(db, u, INICIO, "17190", 30, INICIO, TACO);
+    expect(r.proteina.restoDoDia.cardio.kcal).toBeGreaterThan(0);
+    expect(r.proteina.restoDoDia.cardio.motivo).toBe("nao_muda");
+    expect(r.proteina.metaDoDia).toBeCloseTo(antes.metaDoDia, 6);
+    // Sem "Treinei"/"Não treinei", o dia continua com a média dos treinos: o cardio não apaga essa parte.
+    expect(r.proteina.restoDoDia.treinoKcal).toBeCloseTo(0, 6);
+    // O gasto do dia (déficit) cresce com o cardio, e o status do dia não muda.
+    const cardio = painel(db, u, INICIO).hojeDia.cardios;
+    expect(cardio).toEqual([{ id: expect.any(Number), nome: "Caminhada · Normal (4,5 a 5,5 km/h)", minutos: 30 }]);
+    expect(detalhesDoDia(db, u, INICIO, INICIO).status).toBe("presumido");
+    const sem = removerCardio(db, u, INICIO, cardio[0]!.id, INICIO, TACO).proteina;
+    expect(sem.restoDoDia.cardio.kcal).toBe(0);
+    expect(painel(db, u, INICIO).hojeDia.cardios).toEqual([]);
+  });
+
+  it("decisão 122: cardio enorme sobe a meta só até o limite seguro do déficit", () => {
+    const { db, u } = preparar();
+    const antes = proteinaDoDia(db, u, INICIO, INICIO, TACO);
+    const r = registrarCardio(db, u, INICIO, "12120", 150, INICIO, TACO).proteina;
+    expect(r.restoDoDia.cardio.motivo).toBe("limite_seguro");
+    expect(r.metaDoDia).toBeGreaterThan(antes.metaDoDia);
+    expect(r.metaDoDia).toBeLessThan(antes.metaDoDia + r.restoDoDia.cardio.kcal);
+    expect(r.restoDoDia.ajustado).toBe(true);
+  });
+
+  it("decisão 122: ganhando massa, o cardio entra inteiro na meta do dia", () => {
+    const { db, u } = preparar();
+    definirMeta(db, u, { objetivo: "ganhar", pesoAlvoKg: 93, modo: "ritmo", ritmo: { unidade: "percentual", valor: 0.25 } }, INICIO);
+    const antes = proteinaDoDia(db, u, INICIO, INICIO, TACO);
+    const r = registrarCardio(db, u, INICIO, "01016", 40, INICIO, TACO).proteina;
+    expect(r.restoDoDia.cardio.motivo).toBe("ganho");
+    expect(r.metaDoDia).toBeCloseTo(antes.metaDoDia + r.restoDoDia.cardio.kcal, 6);
+  });
+
+  it("decisão 122: só aceita cardio da lista e minutos inteiros", () => {
+    const { db, u } = preparar();
+    expect(codigo(() => registrarCardio(db, u, INICIO, "15610", 30, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
+    expect(codigo(() => registrarCardio(db, u, INICIO, "17190", 0, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
+    expect(codigo(() => removerCardio(db, u, INICIO, 99999, INICIO, TACO))).toBe("ENTRADA_INVALIDA");
   });
 
   it("decisão 120: qualquer treino vale em qualquer dia; descansar tira os treinos marcados", () => {

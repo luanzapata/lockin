@@ -97,8 +97,15 @@ describe("SPEC 0.6: configuração", () => {
   });
   it("catálogo com código repetido é recusado", () => {
     const item = { codigo: "07030", nome: "a", met: 1 };
-    expect(() => carregarCatalogo({ fonte: "f", versaoFonte: "v", rotina: [item, item], atividades: [], perguntasRotina: { sono: "07030", tarefas: "07030", trabalhos: [], deslocamentos: [] } })).toThrow(
+    expect(() => carregarCatalogo({ fonte: "f", versaoFonte: "v", rotina: [item, item], atividades: [], perguntasRotina: { sono: "07030", tarefas: "07030", trabalhos: [], deslocamentos: [] }, cardio: { origem: "", tipos: [] } })).toThrow(
       expect.objectContaining({ codigo: "CATALOGO_INVALIDO" }),
     );
+  });
+  it("decisão 122: cardio com código fora das atividades é recusado", () => {
+    const C = carregarCatalogo();
+    expect(() => carregarCatalogo({ ...C, cardio: { origem: "", tipos: [{ nome: "x", opcoes: [{ codigo: "99999", rotulo: "x" }] }] } })).toThrow(
+      expect.objectContaining({ codigo: "CATALOGO_INVALIDO" }),
+    );
+    expect(C.cardio.tipos.length).toBeGreaterThan(5);
   });
 });

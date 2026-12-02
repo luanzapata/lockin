@@ -13,6 +13,7 @@ import { ErroMotor } from "../engine/erros";
 import { buscarAtividade, faixaDeEsforco, gastoDoDia } from "../engine/gasto";
 import { projecaoChegada, ritmoReal } from "../engine/peso";
 import { metasDeMacros, progressoDaMeta, proteinaDiaria } from "../engine/objetivo";
+import { metaDoDiaComCardio } from "../engine/metaCalorica";
 import { compararComAsOpcoes, macrosDaPorcao, refeicaoBoaParaOCardapio } from "../engine/alimentos";
 import {
   type ItemAlimento, type ItemRealizado, type RefeicaoParaSalvar, listarRefeicoes, marcarOpcaoComida, obterPlanoAlimentar, opcoesComidas,
@@ -27,7 +28,7 @@ import { historicoDeMetas, obterMetaAtiva } from "../db/metas";
 import { listarPesos, registrarPeso } from "../db/pesos";
 import { fichasDosTreinos, listarTreinosPlanejados, obterBlocosDoPerfil, obterDiasDaSemana, obterTreinoPlanejado, tipoDoDia } from "../db/rotina";
 import { obterPerfil } from "../db/usuarios";
-import { algoMudou, alteracaoDetalhada, deveriaPedirConfirmacao, fecharDia, type ResultadoFechamento, seguiOPlano, treinosDoDia } from "./diaADia";
+import { algoMudou, alteracaoDetalhada, deveriaPedirConfirmacao, fecharDia, gastoRealDoDia, type ResultadoFechamento, seguiOPlano } from "./diaADia";
 import { aguaDoDia } from "./agua";
 import { hojeNoFuso, pisoDoUsuario } from "./fluxoCadastro";
 import { fazMusculacao, planoDaSemana, tendenciaAte } from "./semana";
@@ -354,13 +355,17 @@ export function proteinaDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
   // Decisão 120: a meta do dia acompanha o treino. Sem resposta, é a meta da semana (o dia conta a média dos treinos).
   // Com "treinei" ou "descanso", soma a diferença entre o gasto real do dia e o previsto: treino acima da média sobe a
   // meta do dia, descanso desce. Na semana, com a frequência planejada, as diferenças se anulam e o déficit não muda.
-  const feitosHoje = treinosDoDia(db, usuarioId, data);
+  // Decisão 122: o cardio (atividade extra) fica à parte. Ganhar massa: entra inteiro na meta do dia. Emagrecer ou
+  // definir: o cardápio não muda e o gasto só aumenta o déficit do dia, a não ser que passe do limite seguro.
   const previstoHoje = semana.gPorDia[diaDaSemana(data)]!;
-  const realHoje = feitosHoje === null
-    ? previstoHoje
-    : gastoDoDia({ tmb: semana.tmb.tmb, orcamento: obterBlocosDoPerfil(db, usuarioId, tipo), treinos: feitosHoje }, CATALOGO, P).G;
-  const treinoKcal = realHoje - previstoHoje;
-  const alvoDoDia = Math.max(metaKcal + treinoKcal, pisoDoUsuario(db, usuarioId, P));
+  const gasto = gastoRealDoDia(db, usuarioId, data, previstoHoje, semana.tmb.tmb, tipo, CATALOGO, P);
+  const treinoKcal = gasto.base - previstoHoje;
+  const piso = pisoDoUsuario(db, usuarioId, P);
+  const comCardio = metaDoDiaComCardio(
+    { metaSemCardio: Math.max(metaKcal + treinoKcal, piso), cardioKcal: gasto.cardio, gDoDia: gasto.total, ganhar: meta.objetivo === "ganhar" }, P,
+  );
+  const alvoDoDia = Math.max(comCardio.meta, piso);
+  const cardio = { kcal: gasto.cardio, motivo: comCardio.motivo, aMaisNaMeta: alvoDoDia - Math.max(metaKcal + treinoKcal, piso) };
   const semTreinoKcal = treinoKcal < 0 ? -treinoKcal : 0;
   const faltam = refeicoes.filter((r) => !r.substituida && r.marcada === null);
   const comida = refeicoes.length - faltam.length + fora.filter((f) => f.substituiPlanoRefeicaoId === null).length > 0;
@@ -372,13 +377,14 @@ export function proteinaDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
   let restoDoDia: {
     metaKcal: number; restoKcal: number; ajustado: boolean; metaAlcancada: boolean; planoQueFalta: number; seguindoOPlano: number;
     semTreinoKcal: number; treinoKcal: number; metaDoDia: number; respostaTreino: "treinei" | "descanso" | null;
+    cardio: typeof cardio;
   } = {
     metaKcal, restoKcal, ajustado: false, metaAlcancada: comida && restoKcal <= 0, planoQueFalta,
     seguindoOPlano: kcalMarcada + planoQueFalta - alvoDoDia, semTreinoKcal,
-    treinoKcal, metaDoDia: alvoDoDia, respostaTreino: obterRespostaTreino(db, usuarioId, data),
+    treinoKcal, metaDoDia: alvoDoDia, respostaTreino: obterRespostaTreino(db, usuarioId, data), cardio,
   };
   const ajustes = new Map<number, { alvoKcal: number; planoKcal: number; automatico: boolean; opcoes: { numero: number; kcal: number; proteinaG: number | null; itens: { tacoId: number | null; alimento: string; quantidade: number; kcal: number }[] }[] }>();
-  if ((comida || Math.abs(treinoKcal) >= 1) && taco && faltam.length > 0 && planoQueFalta > 0 && restoKcal > 0 && Math.abs(restoKcal - planoQueFalta) / planoQueFalta > P.toleranciaPorcaoAbaixo) {
+  if ((comida || Math.abs(alvoDoDia - metaKcal) >= 1) && taco && faltam.length > 0 && planoQueFalta > 0 && restoKcal > 0 && Math.abs(restoKcal - planoQueFalta) / planoQueFalta > P.toleranciaPorcaoAbaixo) {
     const kcalMap = new Map(taco.map((a) => [a.id, a.kcal]));
     const macros = new Map(taco.map((a) => [a.id, { proteinaG: a.proteinaG, carboidratoG: a.carboidratoG, lipidiosG: a.lipidiosG }]));
     for (const r of faltam) {
@@ -601,6 +607,52 @@ export function marcarTreinoDoDia(
 }
 
 /**
+ * Decisão 122: cardio feito no dia ("+ Outro treino" → Cardio). Entra como atividade extra: soma no gasto do dia e no
+ * déficit. A meta do dia só muda para quem quer ganhar massa (ou se o déficit passaria do limite seguro). Como treinar
+ * ou descansar, não é desvio do plano: o status do dia não muda. Devolve a proteína do dia já com a meta nova.
+ */
+export function registrarCardio(
+  db: Banco, usuarioId: number, data: unknown, codigo: unknown, minutos: unknown, hoje: Data,
+  taco: AlimentoTaco[] | null, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO,
+) {
+  const d = exigirDiaValido(db, usuarioId, data, hoje);
+  if (typeof codigo !== "string" || !C.cardio.tipos.some((t) => t.opcoes.some((o) => o.codigo === codigo))) invalido("Escolha o tipo de cardio.", { codigo });
+  if (typeof minutos !== "number" || !Number.isInteger(minutos) || minutos <= 0) invalido("Informe quantos minutos durou.", { minutos });
+  return transacao(db, () => {
+    registrarAjusteTreino(db, usuarioId, d, { tipo: "extra", codigo: codigo as string, minutos: minutos as number, esforco: null });
+    // Valida o gasto do dia: cardio que não cabe na rotina desfaz tudo.
+    const fechamento = refechar(db, usuarioId, d, P, C);
+    return { fechamento, proteina: proteinaDoDia(db, usuarioId, d, hoje, taco, P), cardios: cardiosDoDia(db, usuarioId, d, C) };
+  });
+}
+
+/** Decisão 122: tira um cardio (atividade extra) do dia. */
+export function removerCardio(
+  db: Banco, usuarioId: number, data: unknown, id: unknown, hoje: Data,
+  taco: AlimentoTaco[] | null, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO,
+) {
+  const d = exigirDiaValido(db, usuarioId, data, hoje);
+  if (!listarAjustesTreino(db, usuarioId, d).some((a) => a.id === id && a.tipo === "extra")) invalido("Esse cardio não está nesse dia.", { id });
+  return transacao(db, () => {
+    removerAjusteTreino(db, usuarioId, id as number);
+    const fechamento = refechar(db, usuarioId, d, P, C);
+    return { fechamento, proteina: proteinaDoDia(db, usuarioId, d, hoje, taco, P), cardios: cardiosDoDia(db, usuarioId, d, C) };
+  });
+}
+
+/** Decisão 122: atividades extras do dia, para a janela "Treino de hoje". */
+function cardiosDoDia(db: Banco, usuarioId: number, data: Data, C: Catalogo) {
+  const rotulo = (codigo: string) => {
+    for (const t of C.cardio.tipos) {
+      const o = t.opcoes.find((x) => x.codigo === codigo);
+      if (o) return t.opcoes.length > 1 ? `${t.nome.replace(/ \(.*\)$/, "")} · ${o.rotulo}` : t.nome;
+    }
+    return C.atividades.find((a) => a.codigo === codigo)?.nome ?? codigo;
+  };
+  return listarAjustesTreino(db, usuarioId, data).flatMap((a) => (a.tipo === "extra" ? [{ id: a.id, nome: rotulo(a.codigo), minutos: a.minutos }] : []));
+}
+
+/**
  * "Comi esta opção" (ou desmarca, com `opcao` null).
  * Decisão 118 (o painel não tem mais "Segui o plano"): num dia sem alterações, marcar todas as refeições do plano
  * confirma o dia, como o antigo "Segui o plano". Desmarcar uma delas volta o dia a presumido. Dias com alteração
@@ -732,6 +784,9 @@ export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros =
         P.toleranciaPorcaoAbaixo,
       // Decisão 120: "Treinei" abre todos os treinos da pessoa (sem dia fixo) para marcar o que fez hoje.
       respostaTreino: obterRespostaTreino(db, usuarioId, hoje),
+      // Decisão 122: cardio do dia e os tipos para escolher.
+      cardios: cardiosDoDia(db, usuarioId, hoje, C),
+      tiposCardio: C.cardio.tipos,
       treinos: listarTreinosPlanejados(db, usuarioId).map((t) => ({
         id: t.id,
         feito: listarAjustesTreino(db, usuarioId, hoje).some((a) => a.tipo === "feito" && a.treinoPlanejadoId === t.id),

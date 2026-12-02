@@ -55,21 +55,49 @@ export function situacaoDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
  * (com a duração ajustada, se houver), "trocado" a atividade da troca e "não feito" (registros antigos) não soma.
  */
 export function treinosDoDia(db: Banco, usuarioId: number, data: Data): Treino[] | null {
+  const g = treinosSeparados(db, usuarioId, data);
+  if (g.ficha === null && g.extras.length === 0) return null;
+  return [...g.extras, ...(g.ficha ?? [])];
+}
+
+/**
+ * Decisão 122: os treinos do dia em duas partes. `ficha`: os treinos da pessoa (feito, trocado); `null` quando ela
+ * não disse "Treinei" nem "Não treinei" e não marcou nenhum (vale a média da semana). `extras`: cardio e outras
+ * atividades a mais, que contam no gasto do dia sem apagar a média dos treinos.
+ */
+export function treinosSeparados(db: Banco, usuarioId: number, data: Data): { ficha: Treino[] | null; extras: Treino[] } {
   const resposta = obterRespostaTreino(db, usuarioId, data);
   const ajustes = listarAjustesTreino(db, usuarioId, data);
-  if (resposta === null && ajustes.length === 0) return null;
-  const treinos: Treino[] = [];
+  const extras: Treino[] = [];
+  const ficha: Treino[] = [];
   for (const a of ajustes) {
-    if (a.tipo === "extra") treinos.push({ codigo: a.codigo, minutos: a.minutos });
+    if (a.tipo === "extra") extras.push({ codigo: a.codigo, minutos: a.minutos });
     if (resposta === "descanso") continue;
-    if (a.tipo === "trocado") treinos.push({ codigo: a.codigo, minutos: a.minutos });
+    if (a.tipo === "trocado") ficha.push({ codigo: a.codigo, minutos: a.minutos });
     if (a.tipo === "feito") {
       const t = obterTreinoPlanejado(db, usuarioId, a.treinoPlanejadoId);
       if (!t) throw new ErroMotor("ENTRADA_INVALIDA", "Esse treino não existe.", { treinoPlanejadoId: a.treinoPlanejadoId, data });
-      treinos.push({ codigo: t.codigo, minutos: a.minutos ?? t.minutos });
+      ficha.push({ codigo: t.codigo, minutos: a.minutos ?? t.minutos });
     }
   }
-  return treinos;
+  const semFicha = resposta === null && ajustes.every((a) => a.tipo === "extra");
+  return { ficha: semFicha ? null : ficha, extras };
+}
+
+/**
+ * Decisão 122: gasto do dia (G, sem TEF). `base`: com os treinos da ficha (ou a média prevista, sem resposta);
+ * `cardio`: quanto as atividades extras somam a isso. Antes, um extra num dia sem resposta tirava a média dos treinos.
+ */
+export function gastoRealDoDia(
+  db: Banco, usuarioId: number, data: Data, previsto: number, tmb: number, tipo: "util" | "folga", C: Catalogo, P: Parametros,
+): { base: number; cardio: number; total: number; previsto: number } {
+  const { ficha, extras } = treinosSeparados(db, usuarioId, data);
+  const orcamento = obterBlocosDoPerfil(db, usuarioId, tipo);
+  const g = (treinos: Treino[]) => gastoDoDia({ tmb, orcamento, treinos }, C, P).G;
+  const base = ficha === null ? previsto : g(ficha);
+  // Sem resposta, o cardio soma o que ele gasta além de ficar parado no mesmo tempo (diferença com o dia sem treino).
+  const cardio = extras.length === 0 ? 0 : g([...(ficha ?? []), ...extras]) - g(ficha ?? []);
+  return { base, cardio, total: base + cardio, previsto };
 }
 
 function ingestaoDoDia(db: Banco, usuarioId: number, data: Data, tipo: "util" | "folga", status: StatusDia): number {
@@ -111,10 +139,7 @@ export function fecharDia(
 
   const semana = planoDaSemana(db, usuarioId, data, P, C);
   const tipo = semana.tipos[diaDaSemana(data)]!;
-  const feitos = treinosDoDia(db, usuarioId, data);
-  const gReal = feitos === null
-    ? semana.gPorDia[diaDaSemana(data)]!
-    : gastoDoDia({ tmb: semana.tmb.tmb, orcamento: obterBlocosDoPerfil(db, usuarioId, tipo), treinos: feitos }, C, P).G;
+  const gReal = gastoRealDoDia(db, usuarioId, data, semana.gPorDia[diaDaSemana(data)]!, semana.tmb.tmb, tipo, C, P).total;
   const ingestao = ingestaoDoDia(db, usuarioId, data, tipo, status);
 
   const confirmada = opcoes.confirmarIngestaoBaixa === true || registrado?.ingestaoBaixaConfirmada === true;
