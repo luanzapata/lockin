@@ -350,6 +350,27 @@
     },
     {
       "codigo": 8301901
+    },
+    {
+      "codigo": 6503401,
+      "preparacao": 2,
+      "nome": "Macarrão cozido (sem molho)",
+      "basico": true
+    },
+    {
+      "codigo": 6503401,
+      "preparacao": 11,
+      "nome": "Macarrão na manteiga"
+    },
+    {
+      "codigo": 6503401,
+      "preparacao": 10,
+      "nome": "Macarrão alho e óleo"
+    },
+    {
+      "codigo": 6801101,
+      "preparacao": 6,
+      "nome": "Banana à milanesa"
     }
   ],
   "misturas": [
