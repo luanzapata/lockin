@@ -37,6 +37,21 @@ describe("alimentos da TBCA (decisão 117)", () => {
     expect(medidas[String(tilapia.id)]).toMatchObject({ singular: "filé médio", gramas: 120 });
   });
 
+  it("requeijão light e cream cheese aparecem na busca, com colher de sopa cheia de 30 g (decisão 124)", () => {
+    const base = juntarBases(TACO, null)!.alimentos;
+    expect(buscarAlimentos(base, "requeijao light").map((a) => a.nome)).toContain("Requeijão light");
+    const cream = buscarAlimentos(base, "cream cheese").map((a) => a.nome);
+    expect(cream).toEqual(expect.arrayContaining(["Cream cheese (tradicional)", "Cream cheese light"]));
+    const db = abrirBanco(":memory:");
+    const medidas = medidasComProprias(db, usuarioPrincipal(db), {});
+    for (const c of ["BRC0040N", "BRC0009G", "BRC0035N"]) {
+      const i = TBCA.itens.find((x) => x.codigo === c)!;
+      expect(medidas[String(i.id)]).toMatchObject({ singular: "colher de sopa cheia", gramas: 30 });
+    }
+    // 1 colher (30 g) de requeijão light = 30 × 182 / 100
+    expect(porcaoTaco(alimentosDaTbca(), 980000025, 30).kcal).toBe(55);
+  });
+
   it("recusa arquivo sem fonte, sem código ou com id fora da faixa", () => {
     const um = TBCA.itens[0]!;
     const com = (itens: ArquivoTbca["itens"], fonte = "x"): ArquivoTbca => ({ fonte, criterio: "x", itens });

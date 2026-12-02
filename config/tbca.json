@@ -1,6 +1,6 @@
 {
-  "fonte": "Tabela Brasileira de Composição de Alimentos (TBCA). Universidade de São Paulo (USP), Food Research Center (FoRC). Versão 7.2. São Paulo, 2023. Disponível em https://www.tbca.net.br/base-dados/composicao_alimentos.php (consultada em 29/11/2026; valores por 100 g, primeira coluna da tabela). Medidas caseiras: IBGE, Tabela de Medidas Referidas da POF 2008-2009.",
-  "criterio": "Decisão 117: da TBCA entram só alimentos que a TACO e o IBGE não têm (tilápia, peixes regionais e pratos japoneses). O código de cada item é o da TBCA, para conferir no site.",
+  "fonte": "Tabela Brasileira de Composição de Alimentos (TBCA). Universidade de São Paulo (USP), Food Research Center (FoRC). Versão 7.2. São Paulo, 2023. Disponível em https://www.tbca.net.br/base-dados/composicao_alimentos.php (consultada em 29/11/2026 e 02/12/2026; valores por 100 g, primeira coluna da tabela). Medidas caseiras: IBGE, Tabela de Medidas Referidas da POF 2008-2009, ou a da própria ficha da TBCA quando o IBGE não tem (cada item diz qual).",
+  "criterio": "Decisão 117: da TBCA entram só alimentos que a TACO e o IBGE não têm (tilápia, peixes regionais e pratos japoneses; decisão 124: requeijão light e cream cheese tradicional e light). O código de cada item é o da TBCA, para conferir no site.",
   "itens": [
     {
       "id": 980000001,
@@ -430,6 +430,66 @@
       "apelidos": [
         "peixe",
         "empanado"
+      ]
+    },
+    {
+      "id": 980000025,
+      "codigo": "BRC0040N",
+      "nome": "Requeijão light",
+      "kcal": 182,
+      "proteinaG": 13.0,
+      "lipidiosG": 13.7,
+      "carboidratoG": 1.6,
+      "fibraG": 0,
+      "medida": {
+        "singular": "colher de sopa cheia",
+        "plural": "colheres de sopa cheias",
+        "gramas": 30,
+        "ref": "IBGE, Tabela de Medidas Referidas (POF 2008-2009): Requeijão - colher de sopa cheia, 30 g"
+      },
+      "apelidos": [
+        "requeijao",
+        "light"
+      ]
+    },
+    {
+      "id": 980000026,
+      "codigo": "BRC0009G",
+      "nome": "Cream cheese (tradicional)",
+      "kcal": 235,
+      "proteinaG": 6.0,
+      "lipidiosG": 22.5,
+      "carboidratoG": 2.24,
+      "fibraG": 0,
+      "medida": {
+        "singular": "colher de sopa cheia",
+        "plural": "colheres de sopa cheias",
+        "gramas": 30,
+        "ref": "TBCA (USP), medida caseira da própria ficha BRC0009G: colher de sopa cheia, 30 g"
+      },
+      "apelidos": [
+        "queijo cremoso",
+        "philadelphia"
+      ]
+    },
+    {
+      "id": 980000027,
+      "codigo": "BRC0035N",
+      "nome": "Cream cheese light",
+      "kcal": 195,
+      "proteinaG": 8.5,
+      "lipidiosG": 16.0,
+      "carboidratoG": 4.37,
+      "fibraG": 0,
+      "medida": {
+        "singular": "colher de sopa cheia",
+        "plural": "colheres de sopa cheias",
+        "gramas": 30,
+        "ref": "TBCA (USP), medida caseira da própria ficha BRC0035N: colher de sopa cheia, 30 g"
+      },
+      "apelidos": [
+        "queijo cremoso",
+        "light"
       ]
     }
   ]
