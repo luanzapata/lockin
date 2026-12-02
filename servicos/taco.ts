@@ -36,6 +36,8 @@ export interface AlimentoTaco {
   marca?: boolean;
   /** Outras palavras que também acham o alimento na busca ("redbull", "energetico"). */
   apelidos?: string[];
+  /** Item da TACO fora da lista do dia a dia (decisão 121): some da busca, mas segue no cardápio e nas contas. */
+  foraDaBusca?: boolean;
   /** Falso quando a pessoa apagou o alimento dela: some da busca, mas segue nas contas dos dias registrados. */
   ativo?: boolean;
 }
@@ -97,15 +99,22 @@ export function carregarBaseTaco(caminho: string = CAMINHO_TACO): BaseTaco | nul
   return { ...base, alimentos: comNomesClaros(base.alimentos) };
 }
 
-/** Decisão 86: troca só o nome mostrado de alguns itens da TACO (config/nomes-taco.json); valores e número ficam. */
+/**
+ * Decisões 86 e 121: só os itens da TACO em `naBusca` (config/nomes-taco.json), os do dia a dia, aparecem na busca,
+ * com um nome simples. Os outros ficam na base (cardápio, dias já registrados), marcados `foraDaBusca`.
+ * Valores e número do alimento não mudam.
+ */
 export function comNomesClaros(
-  alimentos: AlimentoTaco[], nomes: Record<string, string> = NOMES_TACO.nomes, basicos: string[] = NOMES_TACO.basicos,
+  alimentos: AlimentoTaco[], naBusca: Record<string, string> = NOMES_TACO.naBusca, basicos: string[] = NOMES_TACO.basicos,
 ): AlimentoTaco[] {
-  return alimentos.map((a) => ({
-    ...a,
-    ...(nomes[String(a.id)] ? { nome: nomes[String(a.id)]! } : {}),
-    ...(basicos.includes(String(a.id)) ? { basico: true } : {}),
-  }));
+  return alimentos.map((a) => {
+    const nome = naBusca[String(a.id)];
+    return {
+      ...a,
+      ...(nome ? { nome } : { foraDaBusca: true }),
+      ...(basicos.includes(String(a.id)) ? { basico: true } : {}),
+    };
+  });
 }
 
 /** Minúsculas e sem acentos, para buscar "acucar" e achar "Açúcar". */
@@ -145,7 +154,7 @@ export function buscarAlimentos(alimentos: AlimentoTaco[], termo: string, limite
   if (palavras.length === 0) return [];
   const opcoes = palavras.map((p) => ALTERNATIVAS.get(p) ?? [p]);
   const achados = alimentos
-    .filter((a) => a.ativo !== false)
+    .filter((a) => a.ativo !== false && !a.foraDaBusca)
     .map((a) => ({ a, n: normalizar(a.nome), busca: normalizar([a.nome, ...(a.apelidos ?? [])].join(" ")) }))
     .filter(({ busca }) => opcoes.every((alt) => alt.some((p) => busca.includes(p))));
   const comeca = (n: string) => (opcoes[0]!.some((p) => n.startsWith(p)) ? 0 : 1);

@@ -133,6 +133,8 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
   `marcarTreinoDoDia`, migração 15 `dia_treino`) muda a meta do dia e já ajusta as refeições que faltam (`metaDoDia`).
 - **Água** (decisão 102): meta da EFSA, garrafa da pessoa, lembretes entre as refeições e barra em "Metas de hoje"
   (`engine/agua.ts`, `servicos/agua.ts`, migração 12, rotas `/api/agua`).
+- **Busca enxuta** (decisão 121): só os itens da TACO em `naBusca` de `config/nomes-taco.json` aparecem na busca, com nomes simples
+  ("Arroz branco, cozido", "Uva roxa"); os outros ficam na base marcados `foraDaBusca` (cardápio e dias registrados seguem iguais).
 - **Identidade** (decisão 48): nome "lockin" minúsculo desenhado em SVG no cabeçalho (`web/marca.svg`), logo de
   fechadura-pessoa (`web/icone.svg`), destaque vermelho em `web/estilo.css`.
 
@@ -160,7 +162,7 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 | `config/parametros.json` | Todos os parâmetros numéricos, com fonte e status |
 | `config/catalogo.json` | Rotina (§3.3) e atividades (Apêndice A), Compendium 2024 |
 | `config/pof-selecao.json` | Itens do IBGE que entram (só o que falta na TACO) e nomes mais claros (decisão 84) |
-| `config/nomes-taco.json` | Nomes mais claros na busca para itens da TACO e os básicos que aparecem primeiro (decisão 86) |
+| `config/nomes-taco.json` | Os 270 itens da TACO que aparecem na busca, com nome simples, e os básicos que vêm primeiro (decisões 86 e 121) |
 | `config/tbca.json` | Tilápia, peixes regionais e comida japonesa da TBCA (USP), com o código de cada item (decisão 117) |
 | `config/marcas.json` | Produtos de marca com o rótulo e a página consultada (decisão 110) |
 | `config/cardapio.json` | Cardápio base do montador de dieta: refeições com alimentos da TACO e restrições (decisão 45) |

@@ -5,6 +5,7 @@ import { misturaPor100g } from "../engine/alimentos";
 import { CAMINHO_POF, CATEGORIA_POF, carregarBasePof, comMisturas, converterPof, idPof, juntarBases, SELECAO_POF, selecionarPof } from "./pof";
 import { alimentosDeMarca } from "./marcas";
 import { alimentosDaTbca } from "./tbca";
+import NOMES_TACO from "../config/nomes-taco.json";
 import { type AlimentoTaco, type BaseTaco, buscarAlimentos, CAMINHO_TACO, carregarBaseTaco, comNomesClaros, normalizar, porcaoTaco } from "./taco";
 
 // Linhas como saem do PDF oficial com `pdftotext -raw` (Tabela 1 do IBGE, POF 2008-2009).
@@ -97,9 +98,25 @@ describe("bebidas: nomes claros, leite líquido e medidas em ml (decisão 86)", 
     ({ id, nome, categoria: "t", kcal: 10, proteinaG: 1, lipidiosG: 0, carboidratoG: 1, fibraG: null, ...extra });
 
   it("troca só o nome mostrado da TACO e marca os básicos", () => {
-    const [cafe, outro] = comNomesClaros([item(471, "Café, infusão 10%"), item(1, "Arroz, integral, cozido")]);
+    const [cafe, arroz] = comNomesClaros([item(471, "Café, infusão 10%"), item(3, "Arroz, tipo 1, cozido")]);
     expect(cafe).toMatchObject({ id: 471, nome: "Café coado (sem açúcar)", kcal: 10, basico: true });
-    expect(outro).toEqual(item(1, "Arroz, integral, cozido"));
+    expect(arroz).toEqual(item(3, "Arroz branco, cozido", { basico: true }));
+  });
+
+  it("decisão 121: o que não é do dia a dia sai da busca, mas segue na base", () => {
+    const base = comNomesClaros([item(3, "Arroz, tipo 1, cozido"), item(5, "Arroz, tipo 2, cozido"), item(257, "Uva, Rubi, crua")]);
+    expect(base).toHaveLength(3);
+    expect(base[1]).toMatchObject({ id: 5, nome: "Arroz, tipo 2, cozido", foraDaBusca: true });
+    expect(buscarAlimentos(base, "arroz").map((a) => a.nome)).toEqual(["Arroz branco, cozido"]);
+    expect(buscarAlimentos(base, "uva").map((a) => a.nome)).toEqual(["Uva roxa"]);
+    expect(porcaoTaco(base, 5, 100).kcal).toBe(10);
+  });
+
+  it("decisão 121: todo alimento do cardápio base aparece na busca", () => {
+    const ids = [...JSON.stringify(CARDAPIO.refeicoes).matchAll(/"tacoId":(\d+)/g)].map((m) => m[1]!);
+    expect(ids.length).toBeGreaterThan(20);
+    const naBusca = Object.keys(NOMES_TACO.naBusca);
+    expect(ids.filter((id) => Number(id) < 1000 && !naBusca.includes(id))).toEqual([]);
   });
 
   it("na busca, os básicos vêm primeiro, depois a TACO e por fim os pratos do IBGE", () => {
