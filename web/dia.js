@@ -1,7 +1,7 @@
 // Dia a dia (SPEC 6): painel, check-in, "algo mudou", detalhar o dia e registrar peso.
 // A tela só mostra e envia: o servidor (motor) calcula gasto, ingestão, saldo e projeção.
 import { kcalDaPorcao, ligarBuscaTaco, tacoInstalada } from "./alimentos.js";
-import { aoParar, api, cap, dataBr, DIAS_SEMANA, html, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO } from "./ui.js";
+import { aoParar, api, AVISO_CARDAPIO_LONGE, cap, dataBr, DIAS_SEMANA, html, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO } from "./ui.js";
 import { icone } from "./pixel.js";
 
 const STATUS = {
@@ -1021,7 +1021,7 @@ function desenharProteina(caixa, pr, aoMudar = () => {}, ctx = {}) {
     botao.textContent = "Ajustando…";
     try {
       const r = await api("dieta/ajustar-a-meta", { body: {} });
-      avisoPainel = `Cardápio ajustado: ${r.planos.map((x) => `${nf(x.antes)} → ${nf(x.depois)} kcal`).join("; ")}, para a meta de ${nf(r.metaKcal)} kcal. As porções mudaram; os alimentos e as opções continuam.`;
+      avisoPainel = `Cardápio ajustado: ${r.planos.map((x) => `${nf(x.antes)} → ${nf(x.depois)} kcal`).join("; ")}, para a meta de ${nf(r.metaKcal)} kcal. As porções mudaram; os alimentos e as opções continuam.${r.aindaLonge ? ` ${AVISO_CARDAPIO_LONGE}` : ""}`;
       recarregar();
     } catch (e) {
       mostrarErro(erro(), e);

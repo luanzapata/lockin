@@ -326,6 +326,8 @@ export interface DestinoObjetivo {
   imcAlvo: number;
   faixaSaudavel: { minKg: number; maxKg: number };
   proteina: { gramas: number; gPorKg: number; pesoBaseKg: number; musculacao: boolean };
+  /** Decisão 126: quantas vezes por semana a pessoa faz musculação, pelos treinos cadastrados (0 = nenhuma). */
+  musculacaoPorSemana: number;
   cinturaCm: number | null;
   /** Decisão 92: % de gordura do começo e a meta do nível escolhido (só em definir o corpo com nível). */
   gordura: (GorduraDaMeta & { ritmo: ReturnType<typeof ritmoDeGordura> }) | null;
@@ -334,6 +336,31 @@ export interface DestinoObjetivo {
 }
 
 export type PreviaObjetivo = PreviaMeta & { destino: DestinoObjetivo };
+
+/** Decisão 126: sessões de musculação por semana, somando os treinos ativos do grupo "Musculação". */
+function musculacaoPorSemana(db: Banco, usuarioId: number, C: Catalogo = CATALOGO): number {
+  const musculacao = new Set(C.atividades.filter((a) => a.grupo === "Musculação").map((a) => a.codigo));
+  return listarTreinosPlanejados(db, usuarioId).filter((t) => musculacao.has(t.codigo)).reduce((n, t) => n + t.diasDaSemana.length, 0);
+}
+
+/**
+ * Decisão 126: a meta ativa avaliada como o painel a avalia, pela semana (peso tendência de segunda-feira e déficit
+ * contado da segunda). Assim o Perfil, a Dieta e o painel mostram a mesma cor e as mesmas calorias, e a cor não
+ * muda de um dia para o outro no meio da semana. Os dias que faltam são contados de hoje.
+ */
+export function previaDaSemana(db: Banco, usuarioId: number, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO): PreviaMeta {
+  const meta = obterMetaAtiva(db, usuarioId);
+  if (!meta) throw new ErroMotor("CADASTRO_INCOMPLETO", "Conclua o cadastro primeiro.", { item: "meta" });
+  const s = planoDaSemana(db, usuarioId, hoje, P, C);
+  const deficit = { ...s.deficit, diasRestantes: s.deficit.metaAtingida ? 0 : Math.max(diasEntre(hoje, s.deficit.dataAlvo), 0) };
+  const pt = tendenciaAte(listarPesos(db, usuarioId, hoje), hoje, P) ?? s.pesoTendencia;
+  return {
+    deficit, cor: s.semaforo.cor, motivos: s.semaforo.motivos, semaforoCompleto: true, metaCalorica: s.metaCalorica,
+    sugestao: s.semaforo.cor === "vermelho" && meta.objetivo !== "ganhar" && meta.modo !== "manter"
+      ? sugerirDatas({ pesoTendencia: pt.kg, pesoAlvo: meta.pesoAlvoKg, hoje, G: s.gMedio, sexo: s.corpo.sexo }, P)
+      : null,
+  };
+}
 
 function destinoDaMeta(db: Banco, usuarioId: number, def: DefinicaoMeta, hoje: Data, P: Parametros): DestinoObjetivo {
   const corpo = exigirCorpo(obterPerfil(db, usuarioId));
@@ -347,6 +374,7 @@ function destinoDaMeta(db: Banco, usuarioId: number, def: DefinicaoMeta, hoje: D
     imcAlvo: imc(def.pesoAlvoKg, corpo.alturaCm),
     faixaSaudavel: faixaPesoSaudavel(corpo.alturaCm, P),
     proteina: proteinaDiaria({ objetivo: def.objetivo, pesoAtualKg, pesoAlvoKg: def.pesoAlvoKg, musculacao: fazMusculacao(db, usuarioId) }, P),
+    musculacaoPorSemana: musculacaoPorSemana(db, usuarioId),
     cinturaCm: cinturas.at(-1)?.cm ?? null,
     gordura: "gordura" in def
       ? { ...def.gordura, ritmo: ritmoDeGordura({ inicialPct: def.gordura.inicialPct, alvoPct: def.gordura.alvoPct, hoje, dataAlvo: def.dataAlvo }) }
@@ -368,6 +396,9 @@ function guardarCinturaDaMeta(db: Banco, usuarioId: number, def: unknown, hoje: 
 }
 
 export function obterRascunhoMeta(db: Banco, usuarioId: number): DefinicaoMeta | null {
+  // Decisão 126: o rascunho só vale durante o cadastro. Depois dele, a meta é sempre a ativa (um rascunho que tenha
+  // sobrado não muda a Dieta nem o cardápio às escondidas).
+  if (etapaAtual(db, usuarioId) === "concluido") return null;
   const l = db.prepare("SELECT definicao_json FROM rascunho_meta WHERE usuario_id = ?").get(usuarioId) as { definicao_json: string } | undefined;
   return l ? comObjetivo(JSON.parse(l.definicao_json)) : null;
 }
@@ -391,6 +422,9 @@ export function sugerirObjetivoDoCadastro(db: Banco, usuarioId: number, e: Recor
  */
 export function guardarRascunhoMeta(db: Banco, usuarioId: number, def: unknown, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO): PreviaObjetivo {
   exigirEtapaLiberada(db, usuarioId, "meta");
+  if (etapaAtual(db, usuarioId) === "concluido") {
+    throw new ErroMotor("ENTRADA_INVALIDA", "O cadastro já foi concluído: mude a meta em Perfil, \"Mudar o objetivo ou a meta\".", { item: "meta" });
+  }
   const definicao = lerDefinicaoMeta(db, usuarioId, def, hoje, P);
   const previa = previaMeta(db, usuarioId, definicao, hoje, P, C);
   guardarCinturaDaMeta(db, usuarioId, def, hoje);
@@ -711,7 +745,8 @@ export function balancoDoPlano(db: Banco, usuarioId: number, hoje: Data, P: Para
   const definicao = obterRascunhoMeta(db, usuarioId) ?? obterMetaAtiva(db, usuarioId);
   if (!definicao) throw new ErroMotor("CADASTRO_INCOMPLETO", "Defina sua meta.", { item: "meta" });
   const gasto = gastoDaSemana(db, usuarioId, hoje, P, C, hoje);
-  const previaBruta = previaDaMeta(db, usuarioId, definicao, hoje, P, C);
+  // Decisão 126: depois do cadastro, o semáforo e as calorias são os da semana, os mesmos do painel e do Perfil.
+  const previaBruta = obterRascunhoMeta(db, usuarioId) ? previaDaMeta(db, usuarioId, definicao, hoje, P, C) : previaDaSemana(db, usuarioId, hoje, P, C);
   // Decisão 70: a meta de calorias mostrada e usada no cardápio é a mesma do painel.
   const previa = previaBruta.metaCalorica !== null ? { ...previaBruta, metaCalorica: metaParaODia(db, usuarioId, hoje, P, C) } : previaBruta;
   const destino = destinoDaMeta(db, usuarioId, definicao, hoje, P);
@@ -832,7 +867,9 @@ export function ajustarCardapioAMeta(
     }
   });
   if (resultado.length === 0) throw new ErroMotor("CADASTRO_INCOMPLETO", "Não há cardápio para ajustar.", { item: "alimentacao" });
-  return { metaKcal, planos: resultado };
+  // Decisão 126: itens digitados à mão não mudam sozinhos; a tela avisa quando o cardápio continua longe da meta.
+  const aindaLonge = resultado.some((r) => Math.abs(r.depois - metaKcal) / metaKcal > P.toleranciaPorcaoAbaixo);
+  return { metaKcal, planos: resultado, aindaLonge };
 }
 
 /**
@@ -1078,9 +1115,15 @@ export function perfilDoUsuario(db: Banco, usuarioId: number, hoje: Data, P: Par
   const meta = obterMetaAtiva(db, usuarioId);
   if (!meta) throw new ErroMotor("CADASTRO_INCOMPLETO", "Conclua o cadastro primeiro.", { item: "meta" });
   const gasto = gastoDaSemana(db, usuarioId, hoje, P, C, hoje);
-  const previa = previaDaMeta(db, usuarioId, meta, hoje, P, C);
+  // Decisão 126: o Perfil mostra o mesmo semáforo e as mesmas calorias do painel e da Dieta (a meta da semana).
+  const previa = previaDaSemana(db, usuarioId, hoje, P, C);
   return {
     hoje,
+    // Decisão 66: o cardápio salvo se afastou da meta (o Perfil oferece ajustar logo depois de mudar a meta).
+    cardapioForaDaMeta: previa.metaCalorica !== null && tiposUsados(db, usuarioId).some((tipo) => {
+      const total = obterPlanoAlimentar(db, usuarioId, tipo).reduce((s, r) => s + r.kcal, 0);
+      return total > 0 && Math.abs(total - previa.metaCalorica!) / previa.metaCalorica! > P.toleranciaPorcaoAbaixo;
+    }),
     corpo: {
       sexo: corpo.sexo, idade: idadeEmAnos(corpo.nascimento, hoje), nascimento: corpo.nascimento, alturaCm: corpo.alturaCm,
       gordura: corpo.gordura,
@@ -1190,7 +1233,12 @@ export function mudarRotina(db: Banco, usuarioId: number, e: Record<string, unkn
 export function mudarMeta(db: Banco, usuarioId: number, def: unknown, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO) {
   if (!obterMetaAtiva(db, usuarioId)) throw new ErroMotor("CADASTRO_INCOMPLETO", "Conclua o cadastro primeiro.", { item: "meta" });
   const definicao = lerDefinicaoMeta(db, usuarioId, def, hoje, P);
-  const r = definirMeta(db, usuarioId, definicao, hoje, P, C);
+  const r = transacao(db, () => {
+    const salvo = definirMeta(db, usuarioId, definicao, hoje, P, C);
+    // Decisão 126: um rascunho do cadastro que tenha sobrado sai junto.
+    db.prepare("DELETE FROM rascunho_meta WHERE usuario_id = ?").run(usuarioId);
+    return salvo;
+  });
   guardarCinturaDaMeta(db, usuarioId, def, hoje);
   return { ...r, destino: destinoDaMeta(db, usuarioId, definicao, hoje, P) };
 }

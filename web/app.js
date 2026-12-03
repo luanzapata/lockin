@@ -77,6 +77,11 @@ async function mostrar() {
 }
 
 window.addEventListener("hashchange", mostrar);
+// Tocar no menu na página em que já se está recarrega a página com os números de agora (decisão 126).
+document.querySelector(".menu")?.addEventListener("click", (ev) => {
+  const a = ev.target.closest("a[href]");
+  if (a && a.getAttribute("href") === (location.hash || "#/")) mostrar();
+});
 mostrar();
 
 // App instalável e aberto sem internet (decisão 105). Só onde o navegador permite (https ou o próprio PC).

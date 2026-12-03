@@ -970,3 +970,10 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .opcoes-cardio { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .opcoes-cardio .escolha { width: auto; padding: 6px 10px; font-size: 0.9rem; }
 .opcoes-cardio .escolha.marcada { border-color: var(--verde); color: var(--verde); }
+
+/* Perfil (decisão 126): resumo da meta, marca do esperado na barra e detalhes recolhidos */
+.barra-com-marca { position: relative; }
+.marca-esperado { position: absolute; top: -4px; bottom: -4px; width: 3px; background: var(--texto); transform: translateX(-50%); pointer-events: auto; }
+.resumo-meta { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.detalhes-meta { margin: 8px 0; }
+.detalhes-meta > summary { cursor: pointer; color: var(--texto-suave); }

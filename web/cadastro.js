@@ -1,7 +1,7 @@
 // Cadastro em etapas (SPEC 3): corpo → triagem → meta → rotina → treinos → alimentação → preferências → revisão.
 // Cada etapa salva no servidor, que valida tudo com o motor. A tela só mostra e envia.
 import {
-  api, aoParar, cap, dataBr, DIAS_CURTOS, DIAS_SEMANA, html, MOTIVOS_SEMAFORO, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO, SEMAFORO_GANHO,
+  api, aoParar, AVISO_CARDAPIO_LONGE, cap, dataBr, DIAS_CURTOS, DIAS_SEMANA, html, MOTIVOS_SEMAFORO, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO, SEMAFORO_GANHO,
 } from "./ui.js";
 import { kcalDaPorcao, ligarBuscaTaco, porcaoDaTaco, tacoInstalada } from "./alimentos.js";
 import { icone } from "./pixel.js";
@@ -1989,6 +1989,19 @@ function ajudaObjetivo(cartao, estado, ir) {
   });
 }
 
+/**
+ * Linha do treino no destino (decisão 126): fala do treino que a pessoa cadastrou (vezes por semana), não de um
+ * número padrão. O gasto desses treinos já entra nas calorias por dia.
+ */
+export function treinoDoDestino(d) {
+  const n = d.musculacaoPorSemana ?? 0;
+  const papel = d.objetivo === "recomposicao" ? "é ela que troca gordura por músculo"
+    : d.objetivo === "ganhar" ? "é ela que transforma as calorias a mais em músculo"
+    : "ela ajuda a manter os músculos enquanto a gordura vai embora";
+  if (n > 0) return `musculação ${n} ${n === 1 ? "vez" : "vezes"} por semana, como você cadastrou: ${papel}. O gasto desses treinos já está nas calorias por dia.`;
+  return `você ainda não tem musculação nos treinos. Ela faz parte do plano (${papel}); cadastre na página Treino e as calorias se ajustam.`;
+}
+
 /** Cartão "onde você quer chegar": hoje, destino, proteína e o que muda no plano. */
 export function destinoHtml(p) {
   const d = p.destino;
@@ -2018,11 +2031,7 @@ export function destinoHtml(p) {
         ${semanas !== null && !ganhar ? html`<li><strong>Chegada:</strong> ${dataBr(p.deficit.dataAlvo)} (cerca de ${nf(semanas)} semanas)</li>` : ""}
         <li><strong>Proteína por dia:</strong> cerca de ${nf(d.proteina.gramas)} g (${nf(d.proteina.gPorKg, 1)} g por kg${d.proteina.musculacao ? ", mais alta porque você faz musculação" : ""})</li>
         <li><strong>Calorias por dia:</strong> ${p.metaCalorica !== null ? `${nf(p.metaCalorica)} kcal` : "aparecem depois que você preencher a rotina"}</li>
-        <li><strong>Treino:</strong> ${d.objetivo === "recomposicao"
-          ? "musculação 2 a 3 vezes por semana faz parte do plano: é ela que troca gordura por músculo."
-          : ganhar
-            ? "musculação é o que transforma as calorias a mais em músculo. Sem ela, o peso a mais vira gordura."
-            : "musculação ajuda a manter os músculos enquanto a gordura vai embora."}</li>
+        <li><strong>Treino:</strong> ${treinoDoDestino(d)}</li>
         ${ganhar ? html`<li><strong>Como acompanhar:</strong> o peso deve subir devagar. Meça a cintura no Perfil a cada duas semanas:
           se ela subir depressa, o ganho está vindo mais em gordura.</li>` : ""}
         ${d.objetivo === "recomposicao" ? html`<li><strong>Como acompanhar:</strong> ${g
@@ -2295,8 +2304,18 @@ export function ritmoHtml(p) {
  * Quadro do gasto e da meta na alimentação (decisões 54 e 55): de onde vem o gasto, quanto comer para o
  * objetivo e a data, o semáforo completo e a meta de proteína. Com semáforo vermelho, oferece as datas seguras.
  */
+/** A mesma meta com outra data (decisão 126): definir o corpo leva o nível; emagrecer, o peso-alvo. */
+function metaComData(meta, dataAlvo) {
+  if (meta.gordura) return { objetivo: "recomposicao", nivel: meta.gordura.nivel, dataAlvo };
+  return { objetivo: meta.objetivo, pesoAlvoKg: meta.pesoAlvoKg, modo: "data", dataAlvo };
+}
+
+let avisoBalanco = null;
+
 function desenharBalanco(quadro, b, recarregar, podeAjustarMeta = true) {
   const p = b.previa;
+  const aviso = avisoBalanco;
+  avisoBalanco = null;
   const manter = b.meta.modo === "manter";
   const c = b.composicao;
   quadro.innerHTML = html`
@@ -2313,8 +2332,9 @@ function desenharBalanco(quadro, b, recarregar, podeAjustarMeta = true) {
       <div class="sugestoes">
         ${p.sugestao.primeiraSegura ? html`<button type="button" class="botao secundario pequeno" data-usar="${p.sugestao.primeiraSegura}">Mudar a data para ${dataBr(p.sugestao.primeiraSegura)}</button>` : ""}
         ${p.sugestao.primeiraVerde && p.sugestao.primeiraVerde !== p.sugestao.primeiraSegura ? html`<button type="button" class="botao secundario pequeno" data-usar="${p.sugestao.primeiraVerde}">Mudar para ${dataBr(p.sugestao.primeiraVerde)} (verde)</button>` : ""}
-        ${podeAjustarMeta ? html`<a class="botao secundario pequeno" href="#/cadastro/meta">Ajustar a meta</a>` : ""}
+        ${podeAjustarMeta ? html`<a class="botao secundario pequeno" href="#/cadastro/meta">Ajustar a meta</a>` : html`<a class="botao secundario pequeno" href="#/perfil">Mudar a meta no Perfil</a>`}
       </div>` : ""}
+    ${aviso ? html`<p class="aviso atencao" role="status">${aviso}</p>` : ""}
     ${b.cardapio.some((x) => x.foraDaMeta) ? html`
       <div class="aviso atencao aviso-acao">
         <span>Seu cardápio salvo tem ${b.cardapio.map((x) => `${nf(x.total)} kcal`).join(" / ")}, longe da meta de ${nf(p.metaCalorica)} kcal.
@@ -2329,7 +2349,9 @@ function desenharBalanco(quadro, b, recarregar, podeAjustarMeta = true) {
     botao.disabled = true;
     botao.textContent = "Ajustando…";
     try {
-      await api("dieta/ajustar-a-meta", { body: {} });
+      const r = await api("dieta/ajustar-a-meta", { body: {} });
+      // Decisão 126: se parte do cardápio não pôde mudar sozinha, a tela diz por que o aviso continua.
+      avisoBalanco = r.aindaLonge ? AVISO_CARDAPIO_LONGE : null;
       recarregar();
     } catch (e) {
       mostrarErro(quadro.querySelector("#erroBalanco"), e);
@@ -2341,7 +2363,7 @@ function desenharBalanco(quadro, b, recarregar, podeAjustarMeta = true) {
     botao.addEventListener("click", async () => {
       botao.disabled = true;
       try {
-        await api("cadastro/meta", { body: { ...b.meta, modo: "data", dataAlvo: botao.dataset.usar } });
+        await api(podeAjustarMeta ? "cadastro/meta" : "perfil/meta", { body: metaComData(b.meta, botao.dataset.usar) });
         recarregar();
       } catch (e) {
         mostrarErro(quadro.querySelector("#erroBalanco"), e);

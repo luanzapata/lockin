@@ -1,14 +1,15 @@
 // Perfil (decisões 68 e 69): os dados da pessoa, a meta atual e a opção de mudar a meta.
 // A tela só mostra e envia: o servidor (motor) avalia a meta nova com o semáforo completo.
 import {
-  blocoDefinicao, camposGanho, destinoHtml, marcarEscolhas, mensagemMeta, NIVEIS, OBJETIVOS, objetivoDe, previaHtml, reduzirFoto,
+  blocoDefinicao, camposGanho, destinoHtml, marcarEscolhas, mensagemMeta, NIVEIS, OBJETIVOS, objetivoDe, previaHtml, reduzirFoto, treinoDoDestino,
 } from "./cadastro.js";
-import { aoParar, api, dataBr, html, mostrarErro, nf, numero, SEMAFORO, SEMAFORO_GANHO } from "./ui.js";
+import { aoParar, api, AVISO_CARDAPIO_LONGE, dataBr, html, mostrarErro, MOTIVOS_SEMAFORO, nf, numero, SEMAFORO, SEMAFORO_GANHO } from "./ui.js";
 import { icone } from "./pixel.js";
 
 const METODOS = { estimativa_visual: "estimativa visual", dexa: "DEXA", bioimpedancia_clinica: "bioimpedância clínica", dobras_profissional: "dobras cutâneas (profissional)" };
 
-export async function telaPerfil(alvo) {
+/** `metaSalva`: logo depois de salvar uma meta nova, a tela já mostra a meta nova e oferece ajustar o cardápio. */
+export async function telaPerfil(alvo, { metaSalva = false } = {}) {
   const p = await api("perfil");
   const m = p.meta;
   const manter = m.modo === "manter";
@@ -17,6 +18,9 @@ export async function telaPerfil(alvo) {
   // No celular (decisão 106) não há servidor nem pasta de dados: aparece o backup por arquivo.
   const celular = Boolean(globalThis.lockinPronto);
   const s = (ganhar ? SEMAFORO_GANHO : SEMAFORO)[p.previa.cor];
+  const motivos = p.previa.motivos.filter((x) => MOTIVOS_SEMAFORO[x]).map((x) => MOTIVOS_SEMAFORO[x]);
+  const d = p.previa.deficit;
+  const semanas = !manter && !d.metaAtingida && d.diasRestantes > 0 ? Math.ceil(d.diasRestantes / 7) : null;
   alvo.innerHTML = html`
     <header class="cabeca-dia">
       <div><p class="sobre">Perfil</p><h1>Seus dados e a sua meta</h1></div>
@@ -29,11 +33,23 @@ export async function telaPerfil(alvo) {
           <span class="suave">· ${m.gordura ? `${NIVEIS[m.gordura.nivel].titulo}, ${nf(m.gordura.alvoPct)}% de gordura ${manter ? "mantendo o peso, por volta de" : "até"} ${dataBr(m.dataAlvo)}`
             : manter ? `peso de referência ${nf(m.pesoAlvoKg, 1)} kg`
             : `${nf(m.pesoAlvoKg, 1)} kg até ${dataBr(p.previa.deficit.dataAlvo)}`}</span></p>
+        ${metaSalva ? avisoMetaSalva(p) : ""}
         <div class="semaforo ${p.previa.cor}">
           <div class="semaforo-topo"><span class="luz" aria-hidden="true"></span><strong>${s.titulo}</strong>: ${s.texto}</div>
+          ${motivos.length && p.previa.cor !== "verde" ? html`<p>Porque ${motivos.join("; ")}.</p>` : ""}
         </div>
-        ${p.progresso ? barraProgresso(p.progresso) : ""}
-        ${destinoHtml({ ...p.previa, destino: p.destino })}
+        ${p.progresso ? barraProgresso(p.progresso, p.hoje) : ""}
+        <dl class="numeros compacto resumo-meta">
+          <div><dt>Calorias por dia</dt><dd>${p.previa.metaCalorica !== null ? html`${nf(p.previa.metaCalorica)} <span class="unidade">kcal</span>` : "—"}</dd>
+            <small>a mesma da Dieta e do painel</small></div>
+          <div><dt>Proteína por dia</dt><dd>${nf(p.destino.proteina.gramas)} <span class="unidade">g</span></dd><small>${nf(p.destino.proteina.gPorKg, 1)} g por kg</small></div>
+          ${semanas ? html`<div><dt>Chegada</dt><dd>${dataBr(d.dataAlvo).slice(0, 5)}</dd><small>cerca de ${nf(semanas)} semana${semanas === 1 ? "" : "s"}</small></div>` : ""}
+        </dl>
+        <p class="suave"><strong>Treino:</strong> ${treinoDoDestino(p.destino)}</p>
+        <details class="detalhes-meta">
+          <summary>Ver todos os detalhes da meta</summary>
+          ${destinoHtml({ ...p.previa, destino: p.destino })}
+        </details>
         <div class="acoes esquerda"><button class="botao" id="mudarMeta" type="button">Mudar o objetivo ou a meta</button></div>
         <p class="suave dica-meta">Troca o objetivo (emagrecer, definir o corpo ou ganhar massa), o peso ou a data. Seus dados, dias e pesos continuam.</p>
         <div id="editorMeta"></div>
@@ -118,7 +134,8 @@ export async function telaPerfil(alvo) {
       </details>
     </section>`;
 
-  alvo.querySelector("#mudarMeta").addEventListener("click", () => editorMeta(alvo.querySelector("#editorMeta"), p, () => telaPerfil(alvo)));
+  alvo.querySelector("#mudarMeta").addEventListener("click", () => editorMeta(alvo.querySelector("#editorMeta"), p, () => telaPerfil(alvo, { metaSalva: true })));
+  ligarAvisoMetaSalva(alvo);
 
   // Cintura (decisão 82): uma medida por dia.
   alvo.querySelector("#fCintura").addEventListener("submit", async (ev) => {
@@ -154,6 +171,41 @@ export async function telaPerfil(alvo) {
     } catch (e) {
       mostrarErro(erro, e);
       botao.disabled = false;
+    }
+  });
+}
+
+/** Logo depois de salvar a meta (decisão 126): confirma e, se o cardápio ficou longe da meta nova, oferece ajustar. */
+function avisoMetaSalva(p) {
+  if (!p.cardapioForaDaMeta) {
+    return html`<div class="aviso info" role="status" id="avisoMeta"><strong>Meta salva.</strong> A Dieta e o painel já usam a meta nova.</div>`;
+  }
+  return html`
+    <div class="aviso info aviso-acao" role="status" id="avisoMeta">
+      <span><strong>Meta salva.</strong> Seu cardápio ficou longe da meta nova de ${nf(p.previa.metaCalorica)} kcal. Ajustar mantém os mesmos
+        alimentos e muda só as porções.</span>
+      <button type="button" class="botao pequeno" id="ajustarCardapio">Ajustar o cardápio</button>
+      <button type="button" class="botao secundario pequeno" id="depois">Agora não</button>
+    </div>`;
+}
+
+function ligarAvisoMetaSalva(alvo) {
+  const caixa = alvo.querySelector("#avisoMeta");
+  if (!caixa) return;
+  caixa.querySelector("#depois")?.addEventListener("click", () => caixa.remove());
+  caixa.querySelector("#ajustarCardapio")?.addEventListener("click", async (ev) => {
+    const botao = ev.currentTarget;
+    botao.disabled = true;
+    botao.textContent = "Ajustando…";
+    try {
+      const r = await api("dieta/ajustar-a-meta", { body: {} });
+      caixa.className = r.aindaLonge ? "aviso atencao" : "aviso info";
+      caixa.innerHTML = r.aindaLonge
+        ? html`<strong>Cardápio ajustado em parte.</strong> ${AVISO_CARDAPIO_LONGE}`
+        : html`<strong>Cardápio ajustado.</strong> A Dieta já mostra as porções novas.`;
+    } catch (e) {
+      caixa.className = "aviso erro";
+      caixa.textContent = e.message;
     }
   });
 }
@@ -362,20 +414,8 @@ function editorMeta(caixa, p, recarregar) {
       if (!def) return mostrarErro(erro, new Error(objetivo === "emagrecer" ? "Preencha o peso-alvo e a data ou o ritmo." : objetivo === "ganhar" ? "Preencha o peso de chegada e o ritmo." : "Escolha a data para chegar."));
       try {
         await api("perfil/meta", { body: def });
-        caixa.innerHTML = html`
-          <div class="aviso info aviso-acao">
-            <span><strong>Meta salva.</strong> A meta de calorias mudou; quer ajustar o cardápio a ela?</span>
-            <button type="button" class="botao pequeno" id="ajustarCardapio">Ajustar o cardápio</button>
-            <button type="button" class="botao secundario pequeno" id="depois">Agora não</button>
-          </div>`;
-        caixa.querySelector("#ajustarCardapio").addEventListener("click", async () => {
-          try {
-            await api("dieta/ajustar-a-meta", { body: {} });
-          } finally {
-            recarregar();
-          }
-        });
-        caixa.querySelector("#depois").addEventListener("click", recarregar);
+        await recarregar();
+        window.scrollTo({ top: 0 });
       } catch (e) {
         mostrarErro(erro, new Error(mensagemMeta(e)));
         if (e.codigo === "META_INSEGURA") atualizar();
@@ -389,15 +429,15 @@ function editorMeta(caixa, p, recarregar) {
 
 // ---------- Barra de progresso (decisão 92) ----------
 
-/** Texto de onde veio o % de gordura de hoje. */
+/** Quando a barra anda: depende de onde vem o % de gordura de hoje. */
 function fonteDoProgresso(pr) {
-  if (pr.fonte.tipo === "cintura") return `Hoje: estimativa pela cintura de ${dataBr(pr.fonte.data)}.`;
-  if (pr.fonte.tipo === "peso") return "Hoje: pelo peso tendência, supondo os músculos iguais.";
-  return "Meça a cintura no Perfil a cada uma ou duas semanas para a barra andar.";
+  if (pr.fonte.tipo === "cintura") return `Anda a cada cintura nova (a última, em ${dataBr(pr.fonte.data)}).`;
+  if (pr.fonte.tipo === "peso") return "Anda quando o peso tendência (média de 7 dias) cai.";
+  return "Anda quando você registra a cintura, abaixo, a cada 1 ou 2 semanas.";
 }
 
 /** Barra do começo até a meta: % de gordura (definir o corpo com nível) ou peso (emagrecer). */
-function barraProgresso(pr) {
+function barraProgresso(pr, hoje) {
   if (!pr) {
     return html`<p class="suave">Sem barra de chegada: o objetivo é manter o peso. Para ter uma, escolha um nível de definição em
       <strong>Mudar o objetivo ou a meta</strong>.</p>`;
@@ -408,22 +448,29 @@ function barraProgresso(pr) {
   const agora = g ? pr.atualPct : pr.atualKg;
   const fim = g ? pr.alvoPct : pr.alvoKg;
   const pct = Math.round(pr.fracao * 100);
-  const semanas = pr.dataAlvo && pr.diasRestantes ? Math.ceil(pr.diasRestantes / 7) : null;
+  // Onde a barra estaria hoje pelo prazo (só com data): ajuda a ver se está no ritmo.
+  const esperado = pr.fracaoTempo !== undefined && pr.dataAlvo ? Math.round(pr.fracaoTempo * 100) : null;
+  const dias = Math.max(Math.round((Date.parse(hoje) - Date.parse(pr.inicio)) / 864e5), 0);
   return html`
     <div class="progresso-meta">
       <div class="progresso-topo">
         <span>${g ? "Gordura" : "Peso"} hoje <strong>${nf(agora, 1)}${un}</strong></span>
         <span class="progresso-pct">${nf(pct)}%</span>
       </div>
-      <div class="barra grossa" role="img" aria-label="${nf(pct)}% do caminho até a meta">
-        <span style="width:${(pr.fracao * 100).toFixed(1)}%"></span>
+      <div class="barra-com-marca">
+        <div class="barra grossa" role="img" aria-label="${nf(pct)}% do caminho até a meta">
+          <span style="width:${(pr.fracao * 100).toFixed(1)}%"></span>
+        </div>
+        ${esperado !== null ? html`<i class="marca-esperado" style="left:${esperado}%" title="Esperado hoje pelo prazo: ${nf(esperado)}%"></i>` : ""}
       </div>
       <div class="progresso-pontas">
         <span><small class="suave">Começo</small><strong>${nf(ini, 1)}${un}</strong><small class="suave">${dataBr(pr.inicio)}</small></span>
         <span class="fim"><small class="suave">${icone("bandeira", 12)} Meta</small><strong>${nf(fim, g ? 0 : 1)}${un}</strong>
           ${pr.dataAlvo ? html`<small class="suave">${dataBr(pr.dataAlvo)}</small>` : ""}</span>
       </div>
-      <p class="suave dica">${g ? fonteDoProgresso(pr) : "Pelo peso tendência, a média dos últimos dias."}${semanas ? ` Faltam cerca de ${nf(semanas)} semanas.` : ""}</p>
+      <p class="suave dica">${g ? fonteDoProgresso(pr) : "Anda quando o peso tendência (média de 7 dias) muda."}
+        ${esperado !== null ? ` A marca branca é onde você estaria hoje pelo prazo.` : ""}
+        ${pr.fracao === 0 && dias < 14 ? ` Conta desde ${dataBr(pr.inicio)}, quando esta meta começou: nas primeiras 1 a 2 semanas é normal ficar em 0%.` : ""}</p>
     </div>`;
 }
 

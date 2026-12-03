@@ -79,6 +79,9 @@ export const SEMAFORO_GANHO = {
   vermelho: { titulo: "Vermelho", texto: "Peso de chegada alto demais para a sua altura." },
 };
 
+/** Decisão 126: depois de "Ajustar o cardápio", quando parte dele foi digitada à mão e não pôde mudar sozinha. */
+export const AVISO_CARDAPIO_LONGE = "Parte do cardápio foi digitada à mão e não muda sozinha: ajuste essas porções na página Dieta.";
+
 /** Mostra uma mensagem de erro (ou limpa, se `erro` for vazio) dentro de `alvo`. */
 export function mostrarErro(alvo, erro) {
   if (!alvo) return;
