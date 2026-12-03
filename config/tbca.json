@@ -1,6 +1,6 @@
 {
   "fonte": "Tabela Brasileira de Composição de Alimentos (TBCA). Universidade de São Paulo (USP), Food Research Center (FoRC). Versão 7.2. São Paulo, 2023. Disponível em https://www.tbca.net.br/base-dados/composicao_alimentos.php (consultada em 29/11/2026, 02/12/2026 e 03/12/2026; valores por 100 g, primeira coluna da tabela). Medidas caseiras: IBGE, Tabela de Medidas Referidas da POF 2008-2009, ou a da própria ficha da TBCA quando o IBGE não tem (cada item diz qual).",
-  "criterio": "Decisão 117: da TBCA entram só alimentos que a TACO e o IBGE não têm (tilápia, peixes regionais e pratos japoneses; decisão 124: requeijão light e cream cheese tradicional e light; decisão 125: grão-de-bico pronto; decisão 127: linguiça calabresa). O código de cada item é o da TBCA, para conferir no site.",
+  "criterio": "Decisão 117: da TBCA entram só alimentos que a TACO e o IBGE não têm (tilápia, peixes regionais e pratos japoneses; decisão 124: requeijão light e cream cheese tradicional e light; decisão 125: grão-de-bico pronto; decisão 127: linguiça calabresa; decisão 128: geleias de fruta). O código de cada item é o da TBCA, para conferir no site.",
   "itens": [
     {
       "id": 980000001,
@@ -566,6 +566,176 @@
         "calabresa",
         "linguica",
         "churrasco"
+      ]
+    },
+    {
+      "id": 980000032,
+      "codigo": "BRC0016K",
+      "nome": "Geleia de fruta (média dos sabores)",
+      "kcal": 265,
+      "proteinaG": 0.35,
+      "lipidiosG": 0.3,
+      "carboidratoG": 66.5,
+      "fibraG": 2.54,
+      "medida": {
+        "singular": "colher de sopa rasa",
+        "plural": "colheres de sopa rasas",
+        "gramas": 22,
+        "ref": "TBCA (USP), medida caseira da própria ficha BRC0016K: colher de sopa rasa, 22 g"
+      },
+      "apelidos": [
+        "geleia",
+        "geléia",
+        "doce"
+      ]
+    },
+    {
+      "id": 980000033,
+      "codigo": "BRC0021K",
+      "nome": "Geleia de morango",
+      "kcal": 249,
+      "proteinaG": 0.32,
+      "lipidiosG": 0.29,
+      "carboidratoG": 63.0,
+      "fibraG": 3.23,
+      "medida": {
+        "singular": "colher de sopa rasa",
+        "plural": "colheres de sopa rasas",
+        "gramas": 22,
+        "ref": "TBCA (USP), medida caseira da própria ficha BRC0021K: colher de sopa rasa, 22 g"
+      },
+      "apelidos": [
+        "geleia",
+        "geléia",
+        "doce"
+      ]
+    },
+    {
+      "id": 980000034,
+      "codigo": "BRC0022K",
+      "nome": "Geleia de uva",
+      "kcal": 253,
+      "proteinaG": 0.3,
+      "lipidiosG": 0.23,
+      "carboidratoG": 64.2,
+      "fibraG": 3.37,
+      "medida": {
+        "singular": "colher de sopa rasa",
+        "plural": "colheres de sopa rasas",
+        "gramas": 22,
+        "ref": "TBCA (USP), medida caseira da própria ficha BRC0022K: colher de sopa rasa, 22 g"
+      },
+      "apelidos": [
+        "geleia",
+        "geléia",
+        "doce"
+      ]
+    },
+    {
+      "id": 980000035,
+      "codigo": "BRC0019K",
+      "nome": "Geleia de goiaba",
+      "kcal": 258,
+      "proteinaG": 0.31,
+      "lipidiosG": 0.27,
+      "carboidratoG": 65.7,
+      "fibraG": 4.21,
+      "medida": {
+        "singular": "colher de sopa rasa",
+        "plural": "colheres de sopa rasas",
+        "gramas": 22,
+        "ref": "TBCA (USP), medida caseira da própria ficha BRC0019K: colher de sopa rasa, 22 g"
+      },
+      "apelidos": [
+        "geleia",
+        "geléia",
+        "doce"
+      ]
+    },
+    {
+      "id": 980000036,
+      "codigo": "BRC0020K",
+      "nome": "Geleia de laranja",
+      "kcal": 272,
+      "proteinaG": 0.39,
+      "lipidiosG": 0.32,
+      "carboidratoG": 67.3,
+      "fibraG": 0.99,
+      "medida": {
+        "singular": "colher de sopa rasa",
+        "plural": "colheres de sopa rasas",
+        "gramas": 22,
+        "ref": "TBCA (USP), medida caseira da própria ficha BRC0020K: colher de sopa rasa, 22 g"
+      },
+      "apelidos": [
+        "geleia",
+        "geléia",
+        "doce"
+      ]
+    },
+    {
+      "id": 980000037,
+      "codigo": "BRC0017K",
+      "nome": "Geleia de abacaxi",
+      "kcal": 275,
+      "proteinaG": 0.26,
+      "lipidiosG": 0.25,
+      "carboidratoG": 68.5,
+      "fibraG": 1.08,
+      "medida": {
+        "singular": "colher de sopa rasa",
+        "plural": "colheres de sopa rasas",
+        "gramas": 22,
+        "ref": "TBCA (USP), medida caseira da própria ficha BRC0017K: colher de sopa rasa, 22 g"
+      },
+      "apelidos": [
+        "geleia",
+        "geléia",
+        "doce"
+      ]
+    },
+    {
+      "id": 980000038,
+      "codigo": "BRC0018K",
+      "nome": "Geleia de framboesa",
+      "kcal": 283,
+      "proteinaG": 0.5,
+      "lipidiosG": 0.45,
+      "carboidratoG": 70.3,
+      "fibraG": 2.37,
+      "medida": {
+        "singular": "colher de sopa rasa",
+        "plural": "colheres de sopa rasas",
+        "gramas": 22,
+        "ref": "TBCA (USP), medida caseira da própria ficha BRC0018K: colher de sopa rasa, 22 g"
+      },
+      "apelidos": [
+        "geleia",
+        "geléia",
+        "doce"
+      ]
+    },
+    {
+      "id": 980000039,
+      "codigo": "BRC0058N",
+      "nome": "Geleia sem açúcar (diet, média dos sabores)",
+      "kcal": 116,
+      "proteinaG": 0.55,
+      "lipidiosG": 0.0,
+      "carboidratoG": 29.6,
+      "fibraG": 2.2,
+      "medida": {
+        "singular": "colher de sopa rasa",
+        "plural": "colheres de sopa rasas",
+        "gramas": 22,
+        "ref": "TBCA (USP), medida caseira da própria ficha BRC0058N: colher de sopa rasa, 22 g"
+      },
+      "apelidos": [
+        "geleia",
+        "geléia",
+        "doce",
+        "diet",
+        "zero"
       ]
     }
   ]

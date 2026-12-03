@@ -71,6 +71,15 @@ describe("alimentos da TBCA (decisão 117)", () => {
     expect(porcaoTaco(alimentosDaTbca(), 980000029, 80).kcal).toBe(260);
   });
 
+  it("geleias de fruta e a sem açúcar na busca, em colher de sopa rasa (decisão 128)", () => {
+    const base = juntarBases(TACO, null)!.alimentos;
+    const nomes = buscarAlimentos(base, "geleia").map((a) => a.nome);
+    for (const n of ["Geleia de morango", "Geleia de uva", "Geleia sem açúcar (diet, média dos sabores)"]) expect(nomes).toContain(n);
+    const morango = TBCA.itens.find((i) => i.codigo === "BRC0021K")!;
+    // 1 colher de sopa rasa (22 g) × 249 kcal/100 g
+    expect(porcaoTaco(alimentosDaTbca(), morango.id, 22).kcal).toBe(55);
+  });
+
   it("recusa arquivo sem fonte, sem código ou com id fora da faixa", () => {
     const um = TBCA.itens[0]!;
     const com = (itens: ArquivoTbca["itens"], fonte = "x"): ArquivoTbca => ({ fonte, criterio: "x", itens });
