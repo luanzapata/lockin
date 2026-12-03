@@ -1,11 +1,11 @@
 {
   "fonte": "Tabela Brasileira de Composição de Alimentos (TBCA). Universidade de São Paulo (USP), Food Research Center (FoRC). Versão 7.2. São Paulo, 2023. Disponível em https://www.tbca.net.br/base-dados/composicao_alimentos.php (consultada em 29/11/2026 e 02/12/2026; valores por 100 g, primeira coluna da tabela). Medidas caseiras: IBGE, Tabela de Medidas Referidas da POF 2008-2009, ou a da própria ficha da TBCA quando o IBGE não tem (cada item diz qual).",
-  "criterio": "Decisão 117: da TBCA entram só alimentos que a TACO e o IBGE não têm (tilápia, peixes regionais e pratos japoneses; decisão 124: requeijão light e cream cheese tradicional e light). O código de cada item é o da TBCA, para conferir no site.",
+  "criterio": "Decisão 117: da TBCA entram só alimentos que a TACO e o IBGE não têm (tilápia, peixes regionais e pratos japoneses; decisão 124: requeijão light e cream cheese tradicional e light; decisão 125: grão-de-bico pronto). O código de cada item é o da TBCA, para conferir no site.",
   "itens": [
     {
       "id": 980000001,
       "codigo": "BRC0031E",
-      "nome": "Tilápia, filé cru",
+      "nome": "Tilápia, filé cru (antes de cozinhar)",
       "kcal": 93,
       "proteinaG": 18.1,
       "lipidiosG": 2.3,
@@ -255,7 +255,7 @@
     {
       "id": 980000015,
       "codigo": "BRC0478E",
-      "nome": "Tambaqui cru",
+      "nome": "Tambaqui cru (antes de cozinhar)",
       "kcal": 140,
       "proteinaG": 19.9,
       "lipidiosG": 6.67,
@@ -306,7 +306,7 @@
     {
       "id": 980000018,
       "codigo": "BRC0474E",
-      "nome": "Pirarucu cru",
+      "nome": "Pirarucu cru (antes de cozinhar)",
       "kcal": 107,
       "proteinaG": 20.6,
       "lipidiosG": 2.74,
@@ -490,6 +490,26 @@
       "apelidos": [
         "queijo cremoso",
         "light"
+      ]
+    },
+    {
+      "id": 980000028,
+      "codigo": "BRC0031T",
+      "nome": "Grão-de-bico, cozido (em lata, escorrido)",
+      "kcal": 115,
+      "proteinaG": 6.2,
+      "lipidiosG": 1.7,
+      "carboidratoG": 21.5,
+      "fibraG": 5.5,
+      "medida": {
+        "singular": "colher de sopa cheia",
+        "plural": "colheres de sopa cheias",
+        "gramas": 33,
+        "ref": "TBCA (USP), medida caseira da própria ficha BRC0031T: colher de sopa cheia, 33 g"
+      },
+      "apelidos": [
+        "grao de bico",
+        "pronto"
       ]
     }
   ]

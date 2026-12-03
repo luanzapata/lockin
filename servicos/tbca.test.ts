@@ -52,6 +52,17 @@ describe("alimentos da TBCA (decisão 117)", () => {
     expect(porcaoTaco(alimentosDaTbca(), 980000025, 30).kcal).toBe(55);
   });
 
+  it("grão-de-bico pronto na busca e peixes crus avisam que são antes de cozinhar (decisão 125)", () => {
+    const base = juntarBases(TACO, null)!.alimentos;
+    expect(buscarAlimentos(base, "grao de bico").map((a) => a.nome)).toContain("Grão-de-bico, cozido (em lata, escorrido)");
+    for (const i of TBCA.itens.filter((x) => /\bcru\b/i.test(x.nome) && !/pepino/i.test(x.nome))) {
+      expect(i.nome).toContain("(antes de cozinhar)");
+    }
+    // o pronto tem bem menos calorias que o cru (água do cozimento)
+    const pronto = TBCA.itens.find((x) => x.codigo === "BRC0031T")!;
+    expect(pronto.kcal).toBeLessThan(355 / 2);
+  });
+
   it("recusa arquivo sem fonte, sem código ou com id fora da faixa", () => {
     const um = TBCA.itens[0]!;
     const com = (itens: ArquivoTbca["itens"], fonte = "x"): ArquivoTbca => ({ fonte, criterio: "x", itens });
