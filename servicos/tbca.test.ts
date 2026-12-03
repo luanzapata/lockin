@@ -63,6 +63,14 @@ describe("alimentos da TBCA (decisão 117)", () => {
     expect(pronto.kcal).toBeLessThan(355 / 2);
   });
 
+  it("linguiça calabresa frita, acebolada e assada na busca (decisão 127)", () => {
+    const base = juntarBases(TACO, null)!.alimentos;
+    const nomes = buscarAlimentos(base, "calabresa").map((a) => a.nome);
+    for (const n of ["Linguiça calabresa, frita", "Linguiça calabresa acebolada (refogada)", "Linguiça calabresa, assada ou grelhada (sem óleo)"]) expect(nomes).toContain(n);
+    // 2 pedaços médios de calabresa frita = 80 g × 325 kcal/100 g
+    expect(porcaoTaco(alimentosDaTbca(), 980000029, 80).kcal).toBe(260);
+  });
+
   it("recusa arquivo sem fonte, sem código ou com id fora da faixa", () => {
     const um = TBCA.itens[0]!;
     const com = (itens: ArquivoTbca["itens"], fonte = "x"): ArquivoTbca => ({ fonte, criterio: "x", itens });
