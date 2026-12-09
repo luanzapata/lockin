@@ -52,19 +52,25 @@ export type Projecao =
   | { tipo: "sem_subida" }
   | { tipo: "dados_insuficientes" };
 
-/** Data estimada em que o peso tendência alcança o alvo mantendo o ritmo real atual (para cima, ao ganhar massa). */
+/**
+ * Data estimada em que o peso tendência alcança o alvo mantendo o ritmo real atual (para cima, ao ganhar massa).
+ * Decisão 130: um ritmo quase zero (até sobra de arredondamento) que passaria de `projecaoMaximaDias` é peso parado.
+ */
 export function projecaoChegada(
   e: { pesoTendencia: number | null; pesoAlvo: number; ritmo: RitmoReal | null; hoje: Data; ganhar?: boolean },
+  P: Parametros,
 ): Projecao {
   if (e.pesoTendencia === null || e.ritmo === null) return { tipo: "dados_insuficientes" };
   if (e.ganhar) {
     if (e.pesoTendencia >= e.pesoAlvo) return { tipo: "atingida", data: e.hoje };
     if (e.ritmo.kgPorSemana <= 0) return { tipo: "sem_subida" };
     const dias = Math.ceil(((e.pesoAlvo - e.pesoTendencia) / e.ritmo.kgPorSemana) * 7);
+    if (dias > P.projecaoMaximaDias) return { tipo: "sem_subida" };
     return { tipo: "data", data: somarDias(e.hoje, dias), dias };
   }
   if (e.pesoTendencia <= e.pesoAlvo) return { tipo: "atingida", data: e.hoje };
   if (e.ritmo.kgPorSemana >= 0) return { tipo: "sem_queda" };
   const dias = Math.ceil(((e.pesoTendencia - e.pesoAlvo) / -e.ritmo.kgPorSemana) * 7);
+  if (dias > P.projecaoMaximaDias) return { tipo: "sem_queda" };
   return { tipo: "data", data: somarDias(e.hoje, dias), dias };
 }

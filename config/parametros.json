@@ -1,5 +1,5 @@
 {
-  "versao": "2026-11-29.3",
+  "versao": "2026-12-08.1",
   "parametros": {
     "tef": { "valor": 0.10, "unidade": "fração da ingestão", "fonte": "SPEC v0.4 §4.3; decisão fechada 2", "status": "provisório (referência geral; revisão profissional opcional)" },
     "kcalPorKgGordura": { "valor": 7700, "unidade": "kcal/kg", "fonte": "SPEC v0.4 §4.3 e §5", "status": "provisório (referência geral; revisão profissional opcional)" },
@@ -12,6 +12,7 @@
     "idadeMinima": { "valor": 18, "unidade": "anos", "fonte": "SPEC v0.4 §3.6", "status": "definido" },
     "janelaMediaMovelDias": { "valor": 7, "unidade": "dias", "fonte": "SPEC v0.4 §4.7", "status": "provisório" },
     "janelaRitmoRealDias": { "valor": 14, "unidade": "dias", "fonte": "SPEC v0.5 §4.7; padrão recomendado, decisão de 23/11/2026", "status": "provisório" },
+    "projecaoMaximaDias": { "valor": 3650, "unidade": "dias", "fonte": "Padrão do app (SPEC decisão 130): projeção de chegada além de 10 anos equivale a peso parado; mesmo alcance da busca de datas sugeridas", "status": "definido" },
     "intensidadeLeveMaximo": { "valor": 3, "unidade": "esforço 1 a 10", "fonte": "SPEC v0.4 §3.4", "status": "definido" },
     "intensidadeModeradaMaximo": { "valor": 6, "unidade": "esforço 1 a 10", "fonte": "SPEC v0.4 §3.4", "status": "definido" },
     "categoriaSubstituidaPorTreino": { "valor": "07020", "unidade": "código Compendium", "fonte": "SPEC v0.4 §4.2; decisão fechada 8", "status": "definido" },

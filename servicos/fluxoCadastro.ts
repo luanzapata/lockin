@@ -10,7 +10,7 @@ import {
 } from "../engine/config";
 import { diasDaFrequencia, type FichaProposta, modeloDeFicha, montarTreino } from "../engine/treino";
 import { type CardapioProposto, montarCardapio, reescalarOpcao } from "../engine/cardapio";
-import { type Data, diasEntre, idadeEmAnos, validarData } from "../engine/datas";
+import { type Data, dataNoFuso, diasEntre, idadeEmAnos, validarData } from "../engine/datas";
 import { ErroMotor } from "../engine/erros";
 import { type BlocoRotina, MINUTOS_DO_DIA, selecionarVariante } from "../engine/gasto";
 import { verificarPlanoAlimentar } from "../engine/metaCalorica";
@@ -42,13 +42,13 @@ import {
 } from "../db/usuarios";
 import { adicionarTreino, definirMeta, previaDaMeta, type PreviaMeta, salvarRotina, salvarTiposDaSemana } from "./cadastro";
 import { type AlimentoTaco, porcaoTaco } from "./taco";
-import { exigirCorpo, exigirTriagemLiberada, fazMusculacao, gastoDaSemana, tendenciaAte, planoDaSemana } from "./semana";
+import { exigirCorpo, exigirTriagemLiberada, fazMusculacao, gastoDaSemana, type LimiteSeguro, tendenciaAte, planoDaSemana } from "./semana";
 
 // ---------- Datas e validação de entrada ----------
 
 /** Data de hoje no fuso do usuário (SPEC 3.7: o fuso define quando o dia fecha). */
 export function hojeNoFuso(fuso: string, agora: Date = new Date()): Data {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: fuso, year: "numeric", month: "2-digit", day: "2-digit" }).format(agora);
+  return dataNoFuso(fuso, agora);
 }
 
 function invalido(mensagem: string, detalhes: Record<string, unknown> = {}): never {
@@ -348,14 +348,16 @@ function musculacaoPorSemana(db: Banco, usuarioId: number, C: Catalogo = CATALOG
  * contado da segunda). Assim o Perfil, a Dieta e o painel mostram a mesma cor e as mesmas calorias, e a cor não
  * muda de um dia para o outro no meio da semana. Os dias que faltam são contados de hoje.
  */
-export function previaDaSemana(db: Banco, usuarioId: number, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO): PreviaMeta {
+export function previaDaSemana(
+  db: Banco, usuarioId: number, hoje: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO,
+): PreviaMeta & { limite: LimiteSeguro | null } {
   const meta = obterMetaAtiva(db, usuarioId);
   if (!meta) throw new ErroMotor("CADASTRO_INCOMPLETO", "Conclua o cadastro primeiro.", { item: "meta" });
   const s = planoDaSemana(db, usuarioId, hoje, P, C);
   const deficit = { ...s.deficit, diasRestantes: s.deficit.metaAtingida ? 0 : Math.max(diasEntre(hoje, s.deficit.dataAlvo), 0) };
   const pt = tendenciaAte(listarPesos(db, usuarioId, hoje), hoje, P) ?? s.pesoTendencia;
   return {
-    deficit, cor: s.semaforo.cor, motivos: s.semaforo.motivos, semaforoCompleto: true, metaCalorica: s.metaCalorica,
+    deficit, cor: s.semaforo.cor, motivos: s.semaforo.motivos, semaforoCompleto: true, metaCalorica: s.metaCalorica, limite: s.limite,
     sugestao: s.semaforo.cor === "vermelho" && meta.objetivo !== "ganhar" && meta.modo !== "manter"
       ? sugerirDatas({ pesoTendencia: pt.kg, pesoAlvo: meta.pesoAlvoKg, hoje, G: s.gMedio, sexo: s.corpo.sexo }, P)
       : null,

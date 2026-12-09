@@ -27,20 +27,20 @@ describe("SPEC 4.7: ritmo real (14 dias) e projeção", () => {
     expect(ritmoReal(queda, hoje, P)?.kgPorSemana).toBeCloseTo(-0.7, 9);
   });
   it("projeção: de 87,4 até 85,55 a 0,7 kg/semana = 18,5 → 19 dias", () => {
-    const r = projecaoChegada({ pesoTendencia: 87.4, pesoAlvo: 85.55, ritmo: ritmoReal(queda, hoje, P), hoje });
+    const r = projecaoChegada({ pesoTendencia: 87.4, pesoAlvo: 85.55, ritmo: ritmoReal(queda, hoje, P), hoje }, P);
     expect(r).toEqual({ tipo: "data", data: somarDias(hoje, 19), dias: 19 });
   });
   it("dados insuficientes quando não há 14 dias de histórico", () => {
     const curto = queda.slice(-5);
     expect(ritmoReal(curto, hoje, P)).toBeNull();
-    expect(projecaoChegada({ pesoTendencia: 87.4, pesoAlvo: 80, ritmo: null, hoje }).tipo).toBe("dados_insuficientes");
+    expect(projecaoChegada({ pesoTendencia: 87.4, pesoAlvo: 80, ritmo: null, hoje }, P).tipo).toBe("dados_insuficientes");
   });
   it("peso estável → sem queda, sem data", () => {
     const estavel = queda.map((r) => ({ ...r, kg: 85 }));
-    expect(projecaoChegada({ pesoTendencia: 85, pesoAlvo: 80, ritmo: ritmoReal(estavel, hoje, P), hoje }).tipo).toBe("sem_queda");
+    expect(projecaoChegada({ pesoTendencia: 85, pesoAlvo: 80, ritmo: ritmoReal(estavel, hoje, P), hoje }, P).tipo).toBe("sem_queda");
   });
   it("borda: meta já atingida", () => {
-    expect(projecaoChegada({ pesoTendencia: 79.9, pesoAlvo: 80, ritmo: { kgPorSemana: -0.5, percentualPorSemana: -0.6 }, hoje }))
+    expect(projecaoChegada({ pesoTendencia: 79.9, pesoAlvo: 80, ritmo: { kgPorSemana: -0.5, percentualPorSemana: -0.6 }, hoje }, P))
       .toEqual({ tipo: "atingida", data: hoje });
   });
 });

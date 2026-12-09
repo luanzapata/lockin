@@ -68,6 +68,7 @@ export const MOTIVOS_SEMAFORO = {
   ritmo_acima_do_limite: "o ritmo de perda passa do limite seguro por semana",
   abaixo_do_piso: "a meta de calorias fica abaixo do mínimo seguro por dia",
   deficit_acima_do_limite: "o déficit passa de 25% do seu gasto total",
+  data_passou: "a data da meta já passou e o peso ainda não chegou",
   alvo_sobrepeso: "o peso de chegada fica na faixa de sobrepeso da OMS (IMC 25 ou mais)",
   alvo_obesidade: "o peso de chegada passa para a obesidade pela OMS (IMC 30 ou mais)",
 };
@@ -81,6 +82,20 @@ export const SEMAFORO_GANHO = {
 
 /** Decisão 126: depois de "Ajustar o cardápio", quando parte dele foi digitada à mão e não pôde mudar sozinha. */
 export const AVISO_CARDAPIO_LONGE = "Parte do cardápio foi digitada à mão e não muda sozinha: ajuste essas porções na página Dieta.";
+
+/**
+ * Decisão 130: a meta pede mais do que é seguro, ou a data dela passou. As calorias ficam no limite seguro e a pessoa
+ * escolhe uma data nova.
+ */
+export function textoLimite(l, metaKcal) {
+  const falta = `Faltam ${nf(l.kgQueFaltam, 1)} kg.`;
+  const motivo = l.motivo === "data_passou"
+    ? `A data da sua meta (${dataBr(l.dataEscolhida)}) já chegou. ${falta}`
+    : l.dataEscolhida
+      ? `Chegar até ${dataBr(l.dataEscolhida)} pediria comer menos do que é seguro. ${falta}`
+      : `O ritmo escolhido pede comer menos do que é seguro. ${falta}`;
+  return `${motivo} O app manteve ${nf(metaKcal)} kcal por dia, dentro do limite seguro${l.dataPossivel ? `; assim, a chegada fica por volta de ${dataBr(l.dataPossivel)}` : ""}.`;
+}
 
 /** Mostra uma mensagem de erro (ou limpa, se `erro` for vazio) dentro de `alvo`. */
 export function mostrarErro(alvo, erro) {

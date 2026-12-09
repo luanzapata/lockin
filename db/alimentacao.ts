@@ -42,14 +42,14 @@ export interface RefeicaoParaSalvar {
  * Substitui todo o plano de um tipo de dia. Retorna os ids das refeições, na ordem dada.
  * Decisão 59: as refeições que já existem são atualizadas no lugar, pela posição (a 1ª continua sendo a 1ª),
  * para não quebrar o que aponta para elas (refeições registradas que substituem uma do plano e a opção comida).
- * Só as refeições que sobram são apagadas.
+ * As refeições que sobram são desligadas, não apagadas (decisão 130): os dias passados ainda apontam para elas.
  */
 export function salvarPlanoAlimentar(db: Banco, usuarioId: number, tipo: TipoDia, refeicoes: RefeicaoParaSalvar[]): number[] {
   return transacao(db, () => {
     const existentes = (
-      db.prepare("SELECT id FROM plano_refeicao WHERE usuario_id = ? AND tipo_dia = ? ORDER BY ordem, id").all(usuarioId, tipo) as { id: number }[]
+      db.prepare("SELECT id FROM plano_refeicao WHERE usuario_id = ? AND tipo_dia = ? AND ativo = 1 ORDER BY ordem, id").all(usuarioId, tipo) as { id: number }[]
     ).map((l) => l.id);
-    for (const id of existentes.slice(refeicoes.length)) db.prepare("DELETE FROM plano_refeicao WHERE id = ?").run(id);
+    for (const id of existentes.slice(refeicoes.length)) db.prepare("UPDATE plano_refeicao SET ativo = 0 WHERE id = ?").run(id);
     const insR = db.prepare("INSERT INTO plano_refeicao (usuario_id, tipo_dia, nome, ordem) VALUES (?, ?, ?, ?)");
     const updR = db.prepare("UPDATE plano_refeicao SET nome = ?, ordem = ? WHERE id = ?");
     const delI = db.prepare("DELETE FROM plano_item WHERE refeicao_id = ?");
@@ -77,7 +77,7 @@ export function salvarPlanoAlimentar(db: Banco, usuarioId: number, tipo: TipoDia
 
 export function obterPlanoAlimentar(db: Banco, usuarioId: number, tipo: TipoDia): RefeicaoPlano[] {
   const refeicoes = db
-    .prepare("SELECT id, nome FROM plano_refeicao WHERE usuario_id = ? AND tipo_dia = ? ORDER BY ordem, id")
+    .prepare("SELECT id, nome FROM plano_refeicao WHERE usuario_id = ? AND tipo_dia = ? AND ativo = 1 ORDER BY ordem, id")
     .all(usuarioId, tipo) as { id: number; nome: string }[];
   const itens = db.prepare(
     "SELECT alimento, quantidade, unidade, kcal, taco_id, opcao, opcao_nome FROM plano_item WHERE refeicao_id = ? ORDER BY opcao, id",
@@ -93,6 +93,29 @@ export function obterPlanoAlimentar(db: Banco, usuarioId: number, tipo: TipoDia)
     }
     return { id: r.id, nome: r.nome, itens: opcoes[0]?.itens ?? [], opcoes, kcal: opcoes.length ? Math.max(...opcoes.map((o) => o.kcal)) : 0 };
   });
+}
+
+// ---------- O cardápio de cada dia (decisão 130) ----------
+
+/** O cardápio que vale num dia: o guardado quando o dia passou ou, sem ele (hoje), o atual do tipo de dia. */
+export function planoDoDia(db: Banco, usuarioId: number, data: string, tipo: TipoDia): RefeicaoPlano[] {
+  const l = db
+    .prepare("SELECT v.conteudo_json FROM dia d JOIN plano_versao v ON v.id = d.plano_versao_id WHERE d.usuario_id = ? AND d.data = ?")
+    .get(usuarioId, data) as { conteudo_json: string } | undefined;
+  return l ? (JSON.parse(l.conteudo_json) as RefeicaoPlano[]) : obterPlanoAlimentar(db, usuarioId, tipo);
+}
+
+/** Guarda o cardápio atual num dia que passou (só na primeira vez), para ele não mudar com o cardápio novo. */
+export function fixarPlanoDoDia(db: Banco, usuarioId: number, data: string, tipo: TipoDia): void {
+  const dia = db.prepare("SELECT plano_versao_id FROM dia WHERE usuario_id = ? AND data = ?").get(usuarioId, data) as { plano_versao_id: number | null } | undefined;
+  if (!dia || dia.plano_versao_id !== null) return;
+  const plano = obterPlanoAlimentar(db, usuarioId, tipo);
+  if (plano.length === 0) return;
+  const json = JSON.stringify(plano);
+  db.prepare("INSERT OR IGNORE INTO plano_versao (usuario_id, conteudo_json) VALUES (?, ?)").run(usuarioId, json);
+  db.prepare(
+    "UPDATE dia SET plano_versao_id = (SELECT id FROM plano_versao WHERE usuario_id = ? AND conteudo_json = ?) WHERE usuario_id = ? AND data = ?",
+  ).run(usuarioId, json, usuarioId, data);
 }
 
 // ---------- Respostas do montador de dieta (decisão 45) ----------

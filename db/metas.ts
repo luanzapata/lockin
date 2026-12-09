@@ -40,7 +40,7 @@ export function comObjetivo(d: Omit<DefinicaoMeta, "objetivo"> & { objetivo?: st
   return { ...d, objetivo: "emagrecer" } as DefinicaoMeta;
 }
 
-export type Meta = DefinicaoMeta & { id: number; versaoParametros: string; criadaEm: string };
+export type Meta = DefinicaoMeta & { id: number; versaoParametros: string; criadaEm: string; vigenteDesde: string | null };
 
 interface LinhaMeta {
   id: number;
@@ -56,10 +56,11 @@ interface LinhaMeta {
   gordura_metodo: GorduraDaMeta["metodo"] | null;
   versao_parametros: string;
   criada_em: string;
+  vigente_desde: string | null;
 }
 
 function paraMeta(l: LinhaMeta): Meta {
-  const base = { id: l.id, pesoAlvoKg: l.peso_alvo_kg, versaoParametros: l.versao_parametros, criadaEm: l.criada_em };
+  const base = { id: l.id, pesoAlvoKg: l.peso_alvo_kg, versaoParametros: l.versao_parametros, criadaEm: l.criada_em, vigenteDesde: l.vigente_desde };
   if (l.modo === "manter" && l.gordura_nivel && l.data_alvo) {
     return {
       ...base, objetivo: "recomposicao", modo: "manter", dataAlvo: l.data_alvo,
@@ -79,7 +80,8 @@ function paraMeta(l: LinhaMeta): Meta {
     : { ...base, objetivo: "emagrecer", modo: "ritmo", ritmo: { unidade: l.ritmo_unidade!, valor: l.ritmo_valor! } };
 }
 
-export function salvarMeta(db: Banco, usuarioId: number, m: DefinicaoMeta, versaoParametros: string): number {
+/** `vigenteDesde`: o dia (no fuso da pessoa) em que a meta passa a valer (decisão 130). */
+export function salvarMeta(db: Banco, usuarioId: number, m: DefinicaoMeta, versaoParametros: string, vigenteDesde: string | null = null): number {
   if ("dataAlvo" in m) validarData(m.dataAlvo);
   const g = "gordura" in m ? m.gordura : null;
   return transacao(db, () => {
@@ -87,8 +89,8 @@ export function salvarMeta(db: Banco, usuarioId: number, m: DefinicaoMeta, versa
     const r = db
       .prepare(
         `INSERT INTO meta (usuario_id, objetivo, peso_alvo_kg, modo, data_alvo, ritmo_unidade, ritmo_valor,
-           gordura_inicial_pct, gordura_alvo_pct, gordura_nivel, gordura_metodo, ativa, versao_parametros, criada_em)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+           gordura_inicial_pct, gordura_alvo_pct, gordura_nivel, gordura_metodo, ativa, versao_parametros, criada_em, vigente_desde)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
       )
       .run(
         usuarioId, m.objetivo, m.pesoAlvoKg, m.modo,
@@ -96,7 +98,7 @@ export function salvarMeta(db: Banco, usuarioId: number, m: DefinicaoMeta, versa
         m.modo === "ritmo" ? m.ritmo.unidade : null,
         m.modo === "ritmo" ? m.ritmo.valor : null,
         g?.inicialPct ?? null, g?.alvoPct ?? null, g?.nivel ?? null, g?.metodo ?? null,
-        versaoParametros, agoraIso(),
+        versaoParametros, agoraIso(), vigenteDesde,
       );
     return Number(r.lastInsertRowid);
   });

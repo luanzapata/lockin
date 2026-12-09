@@ -141,6 +141,6 @@ export function definirMeta(db: Banco, usuarioId: number, def: DefinicaoMeta, ho
       motivos: previa.motivos, sugestao: previa.sugestao,
     });
   }
-  const id = salvarMeta(db, usuarioId, def, P.versao);
+  const id = salvarMeta(db, usuarioId, def, P.versao, hoje);
   return { id, previa };
 }

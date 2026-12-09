@@ -452,4 +452,17 @@ export const MIGRACOES: string[] = [
     PRIMARY KEY (usuario_id, data)
   );
   `,
+  // 16: histórico que não muda sozinho (decisão 130): desde que dia cada meta vale, refeição do plano desligada em vez
+  //     de apagada e o cardápio que valia em cada dia passado (cada versão diferente é guardada uma vez só).
+  `
+  ALTER TABLE meta ADD COLUMN vigente_desde TEXT;
+  ALTER TABLE plano_refeicao ADD COLUMN ativo INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0, 1));
+  CREATE TABLE plano_versao (
+    id INTEGER PRIMARY KEY,
+    usuario_id INTEGER NOT NULL REFERENCES usuario(id) ON DELETE CASCADE,
+    conteudo_json TEXT NOT NULL,
+    UNIQUE (usuario_id, conteudo_json)
+  );
+  ALTER TABLE dia ADD COLUMN plano_versao_id INTEGER REFERENCES plano_versao(id);
+  `,
 ];

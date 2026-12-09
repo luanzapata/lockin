@@ -141,6 +141,9 @@ App pessoal para controlar treino e dieta: calcula gasto calórico, déficit e p
 - **Uma meta só** (decisão 126): Perfil, Dieta e painel usam a meta da semana (`previaDaSemana` em `servicos/fluxoCadastro.ts`); o rascunho
   da meta só vale durante o cadastro; o Perfil recarrega ao salvar a meta; o treino do destino conta a musculação cadastrada
   (`musculacaoPorSemana`, `treinoDoDestino`); "Ajustar o cardápio" devolve `aindaLonge`; a barra de progresso explica quando anda.
+- **Revisão de dezembro** (decisão 130): déficit da semana preso no limite seguro (`deficitMaximoSeguro`, `limite` em `planoDaSemana`);
+  meta de cada dia (`metaDoDia`) e cardápio de cada dia (`planoDoDia`, migração 16); no celular, `naVez` e a chave `revisao` evitam
+  que duas cópias do app gravem uma por cima da outra. Testes em `servicos/revisao.test.ts`.
 - **Identidade** (decisão 48): nome "lockin" minúsculo desenhado em SVG no cabeçalho (`web/marca.svg`), logo de
   fechadura-pessoa (`web/icone.svg`), destaque vermelho em `web/estilo.css`.
 

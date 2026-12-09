@@ -59,6 +59,8 @@ export function decisaoDaSemanaPassada(db: Banco, usuarioId: number, hoje: Data,
   if (Math.round(saldo) === 0) return null;
 
   const plano = planoDaSemana(db, usuarioId, hoje, P, C);
+  // Decisão 130: com a meta fora do limite seguro, primeiro a pessoa escolhe uma data nova (aviso do painel).
+  if (plano.limite) return null;
   const D = plano.deficit.D;
   if (!(D > 0)) return null;
   const base = {

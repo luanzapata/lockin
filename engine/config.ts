@@ -24,6 +24,8 @@ export interface Parametros {
   idadeMinima: number;
   janelaMediaMovelDias: number;
   janelaRitmoRealDias: number;
+  /** Decisão 130: projeção de chegada além disso conta como peso parado. */
+  projecaoMaximaDias: number;
   intensidadeLeveMaximo: number;
   intensidadeModeradaMaximo: number;
   categoriaSubstituidaPorTreino: string;
@@ -103,7 +105,7 @@ interface ArquivoParametros {
 const NUMERICOS = [
   "tef", "kcalPorKgGordura", "semaforoLimiteVerdeAmarelo", "semaforoLimiteAmareloVermelho",
   "pisoCaloricoFeminino", "pisoCaloricoMasculino", "deficitMaximoFracaoGastoTotal", "imcMinimoPesoAlvo",
-  "idadeMinima", "janelaMediaMovelDias", "janelaRitmoRealDias", "intensidadeLeveMaximo",
+  "idadeMinima", "janelaMediaMovelDias", "janelaRitmoRealDias", "projecaoMaximaDias", "intensidadeLeveMaximo",
   "intensidadeModeradaMaximo", "redistribuicaoAumentoMaximoKcal", "deslizesRepetidosQuantidade",
   "deslizesRepetidosJanelaDias", "presumidosSeguidosParaConfirmacao", "prazoDetalhamentoDias",
   "lembretesMaximoPorDiaPendente", "fracaoMaximaMargemConsumo", "plausibilidadeFracaoBasal",

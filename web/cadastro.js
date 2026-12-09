@@ -1,7 +1,7 @@
 // Cadastro em etapas (SPEC 3): corpo → triagem → meta → rotina → treinos → alimentação → preferências → revisão.
 // Cada etapa salva no servidor, que valida tudo com o motor. A tela só mostra e envia.
 import {
-  api, aoParar, AVISO_CARDAPIO_LONGE, cap, dataBr, DIAS_CURTOS, DIAS_SEMANA, html, MOTIVOS_SEMAFORO, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO, SEMAFORO_GANHO,
+  api, aoParar, AVISO_CARDAPIO_LONGE, cap, dataBr, DIAS_CURTOS, DIAS_SEMANA, html, MOTIVOS_SEMAFORO, mostrarErro, textoLimite, nf, NOME_TIPO, numero, SEMAFORO, SEMAFORO_GANHO,
 } from "./ui.js";
 import { kcalDaPorcao, ligarBuscaTaco, porcaoDaTaco, tacoInstalada } from "./alimentos.js";
 import { icone } from "./pixel.js";
@@ -2328,6 +2328,7 @@ function desenharBalanco(quadro, b, recarregar, podeAjustarMeta = true) {
         <small>${manter ? "no gasto do dia, para manter o peso" : p.deficit.ganho ? `por dia · ${nf(p.deficit.ganho.kcalAMais ?? 0)} kcal acima do que mantém o peso` : `por dia · déficit de ${nf(p.deficit.D)} kcal`}</small></div>
     </dl>
     ${manter ? "" : previaHtml(p, null, { completo: true, avaliacao: true })}
+    ${p.limite ? html`<p class="aviso atencao">${textoLimite(p.limite, p.metaCalorica)} Escolha uma data nova:</p>` : ""}
     ${p.cor === "vermelho" && p.sugestao ? html`
       <div class="sugestoes">
         ${p.sugestao.primeiraSegura ? html`<button type="button" class="botao secundario pequeno" data-usar="${p.sugestao.primeiraSegura}">Mudar a data para ${dataBr(p.sugestao.primeiraSegura)}</button>` : ""}

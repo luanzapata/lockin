@@ -13,7 +13,7 @@ import { type StatusDia, checarPlausibilidade, precisaPedirConfirmacao, prazoExp
 import { deficitFeito } from "../engine/resumo";
 import { ErroMotor } from "../engine/erros";
 import { type Treino, gastoDoDia } from "../engine/gasto";
-import { listarRefeicoes, obterPlanoAlimentar } from "../db/alimentacao";
+import { listarRefeicoes, planoDoDia } from "../db/alimentacao";
 import type { Banco } from "../db/conexao";
 import { type OQueMudou, listarAjustesTreino, obterDia, obterRespostaTreino, salvarFechamentoDia, salvarStatusDia } from "../db/dias";
 import { listarPesos } from "../db/pesos";
@@ -101,7 +101,7 @@ export function gastoRealDoDia(
 }
 
 function ingestaoDoDia(db: Banco, usuarioId: number, data: Data, tipo: "util" | "folga", status: StatusDia): number {
-  const plano = obterPlanoAlimentar(db, usuarioId, tipo);
+  const plano = planoDoDia(db, usuarioId, data, tipo);
   if (plano.length === 0) {
     throw new ErroMotor("CADASTRO_INCOMPLETO", "Preencha o plano alimentar antes de fechar o dia.", { item: "alimentacao", tipo });
   }

@@ -5,19 +5,19 @@
  */
 import { calcularTmb, type ResultadoTmb } from "../engine/basal";
 import { CATALOGO, type Catalogo, PARAMETROS, type Parametros } from "../engine/config";
-import { type Data, idadeEmAnos, inicioDaSemana } from "../engine/datas";
+import { type Data, dataNoFuso, diasEntre, idadeEmAnos, inicioDaSemana, somarDias } from "../engine/datas";
 import { deficitManutencao, deficitModoData, deficitModoRitmo, type PlanoDeficit } from "../engine/deficit";
 import { ErroMotor } from "../engine/erros";
 import { gastoMedioDoDia } from "../engine/gasto";
 import { metaDaSemana, verificarPlanoAlimentar } from "../engine/metaCalorica";
 import { type RegistroPeso, pesoTendencia } from "../engine/peso";
-import { avaliarSemaforo, corMaisGrave, type ResultadoSemaforo } from "../engine/semaforo";
+import { avaliarSemaforo, corMaisGrave, deficitMaximoSeguro, type ResultadoSemaforo } from "../engine/semaforo";
 import { corDoPesoDeChegada, planoDeGanho } from "../engine/ganho";
 import { avaliarTriagem } from "../engine/triagem";
 import { totalDoPlano } from "../db/alimentacao";
 import type { DefinicaoMeta } from "../db/metas";
 import type { Banco } from "../db/conexao";
-import { obterMetaAtiva } from "../db/metas";
+import { type Meta, historicoDeMetas, obterMetaAtiva } from "../db/metas";
 import { listarPesos } from "../db/pesos";
 import { type TipoDia, listarTreinosPlanejados, obterBlocosDoPerfil, obterDiasDaSemana } from "../db/rotina";
 import { type Perfil, obterPerfil } from "../db/usuarios";
@@ -77,10 +77,24 @@ export interface GastoSemana {
   composicao: { basal: number; rotina: number; treinos: number };
 }
 
+/** Decisão 130: a meta não cabe no que é seguro; as calorias ficam no limite e a pessoa escolhe uma data nova. */
+export interface LimiteSeguro {
+  motivo: "data_passou" | "acima_do_seguro";
+  /** A data escolhida na meta (null na meta por ritmo). */
+  dataEscolhida: Data | null;
+  kgQueFaltam: number;
+  /** Chegada com o déficit seguro; null quando não há déficit seguro. */
+  dataPossivel: Data | null;
+}
+
 export interface PlanoSemana extends GastoSemana {
+  /** O déficit usado na semana. Com `limite`, é o maior déficit seguro, e a data é a possível com ele. */
   deficit: PlanoDeficit;
   metaCalorica: number;
+  /** O semáforo da meta como a pessoa a definiu. */
   semaforo: ResultadoSemaforo;
+  /** Decisão 130: preenchido quando a meta pede mais do que é seguro ou a data dela passou. */
+  limite: LimiteSeguro | null;
   avisosPlanoAlimentar: Partial<Record<TipoDia, { total: number; diferenca: number; fracao: number; aviso: boolean }>>;
 }
 
@@ -161,20 +175,63 @@ export function comPesoDeChegada<T extends { cor: ResultadoSemaforo["cor"]; moti
   return { ...s, cor: corMaisGrave(s.cor, c.cor), motivos: [...s.motivos, ...c.motivos] };
 }
 
+/**
+ * Decisão 130: a meta que valia num dia. Corrigir um dia antigo usa a meta daquele dia, não a de agora. Metas salvas
+ * antes da migração 16 valem desde o dia em que foram criadas, no fuso da pessoa.
+ */
+export function metaDoDia(db: Banco, usuarioId: number, data: Data): Meta | null {
+  if (!obterMetaAtiva(db, usuarioId)) return null;
+  const metas = historicoDeMetas(db, usuarioId);
+  const { fuso } = obterPerfil(db, usuarioId);
+  return metas.filter((m) => (m.vigenteDesde ?? dataNoFuso(fuso, new Date(m.criadaEm))) <= data).at(-1) ?? metas[0]!;
+}
+
+/**
+ * Decisão 130 (regra 1: nenhuma recomendação automática leva ao vermelho): o déficit da semana nunca passa do maior
+ * déficit seguro. Quando a meta pede mais, ou a data dela já passou, o plano segue no limite seguro, com a data
+ * possível, e o semáforo continua mostrando que a meta definida está no vermelho.
+ */
+function deficitSeguroDaSemana(meta: Meta, g: GastoSemana, P: Parametros) {
+  const kg = g.pesoTendencia.kg;
+  const base = { G: g.gMedio, sexo: g.corpo.sexo };
+  const passou = meta.modo === "data" && kg > meta.pesoAlvoKg && diasEntre(g.segunda, meta.dataAlvo) <= 0;
+  const pedido = passou ? null : deficitDaMeta(meta, kg, g.segunda, P, g.gMedio);
+  if (pedido) {
+    const semaforo = comPesoDeChegada(
+      avaliarSemaforo({ ...base, ritmoPercentualSemana: pedido.ritmoPercentualSemana, D: pedido.D }, P), meta, g.corpo.alturaCm, P,
+    );
+    if (semaforo.cor !== "vermelho" || !(pedido.D > 0)) return { deficit: pedido, semaforo, limite: null };
+    return { ...noLimite("acima_do_seguro"), semaforo };
+  }
+  const r = noLimite("data_passou");
+  const s = avaliarSemaforo({ ...base, ritmoPercentualSemana: r.deficit.ritmoPercentualSemana, D: r.deficit.D }, P);
+  return { ...r, semaforo: { ...s, cor: "vermelho" as const, motivos: ["data_passou" as const] } };
+
+  function noLimite(motivo: LimiteSeguro["motivo"]): { deficit: PlanoDeficit; limite: LimiteSeguro } {
+    const D = deficitMaximoSeguro({ G: g.gMedio, pesoTendencia: kg, sexo: g.corpo.sexo }, P);
+    const kgAPerder = kg - meta.pesoAlvoKg;
+    const dias = D > 0 ? Math.ceil((kgAPerder * P.kcalPorKgGordura) / D) : null;
+    const dataPossivel = dias === null ? null : somarDias(g.segunda, dias);
+    const dataEscolhida = "dataAlvo" in meta ? meta.dataAlvo : null;
+    const ritmoKgSemana = (D * 7) / P.kcalPorKgGordura;
+    return {
+      deficit: {
+        kgAPerder, D, ritmoKgSemana, ritmoPercentualSemana: (ritmoKgSemana / kg) * 100,
+        dataAlvo: dataPossivel ?? dataEscolhida ?? g.segunda, diasRestantes: dias ?? 0, metaAtingida: false,
+      },
+      limite: { motivo, dataEscolhida, kgQueFaltam: kgAPerder, dataPossivel },
+    };
+  }
+}
+
 export function planoDaSemana(db: Banco, usuarioId: number, data: Data, P: Parametros = PARAMETROS, C: Catalogo = CATALOGO): PlanoSemana {
   const g = gastoDaSemana(db, usuarioId, data, P, C);
-  const meta = obterMetaAtiva(db, usuarioId);
+  const meta = metaDoDia(db, usuarioId, data);
   if (!meta) incompleto("meta", "Defina uma meta para gerar o plano.");
-  const { segunda, corpo, tipos, gPorDia } = g;
-  const pt = g.pesoTendencia;
-
-  const deficit = deficitDaMeta(meta, pt.kg, segunda, P, g.gMedio);
+  const { tipos, gPorDia } = g;
+  const { deficit, semaforo, limite } = deficitSeguroDaSemana(meta, g, P);
 
   const semana = metaDaSemana(gPorDia, deficit.D, P);
-  const semaforo = comPesoDeChegada(
-    avaliarSemaforo({ ritmoPercentualSemana: deficit.ritmoPercentualSemana, G: semana.gMedio, D: deficit.D, sexo: corpo.sexo }, P),
-    meta, corpo.alturaCm, P,
-  );
 
   const avisosPlanoAlimentar: PlanoSemana["avisosPlanoAlimentar"] = {};
   for (const t of new Set(tipos)) {
@@ -182,5 +239,5 @@ export function planoDaSemana(db: Banco, usuarioId: number, data: Data, P: Param
     if (total > 0) avisosPlanoAlimentar[t] = { total, ...verificarPlanoAlimentar(total, semana.meta, P) };
   }
 
-  return { ...g, deficit, metaCalorica: semana.meta, semaforo, avisosPlanoAlimentar };
+  return { ...g, deficit, metaCalorica: semana.meta, semaforo, limite, avisosPlanoAlimentar };
 }

@@ -3,7 +3,7 @@
 import {
   blocoDefinicao, camposGanho, destinoHtml, marcarEscolhas, mensagemMeta, NIVEIS, OBJETIVOS, objetivoDe, previaHtml, reduzirFoto, treinoDoDestino,
 } from "./cadastro.js";
-import { aoParar, api, AVISO_CARDAPIO_LONGE, dataBr, html, mostrarErro, MOTIVOS_SEMAFORO, nf, numero, SEMAFORO, SEMAFORO_GANHO } from "./ui.js";
+import { aoParar, api, AVISO_CARDAPIO_LONGE, dataBr, html, mostrarErro, MOTIVOS_SEMAFORO, nf, numero, SEMAFORO, SEMAFORO_GANHO, textoLimite } from "./ui.js";
 import { icone } from "./pixel.js";
 
 const METODOS = { estimativa_visual: "estimativa visual", dexa: "DEXA", bioimpedancia_clinica: "bioimpedância clínica", dobras_profissional: "dobras cutâneas (profissional)" };
@@ -38,6 +38,7 @@ export async function telaPerfil(alvo, { metaSalva = false } = {}) {
           <div class="semaforo-topo"><span class="luz" aria-hidden="true"></span><strong>${s.titulo}</strong>: ${s.texto}</div>
           ${motivos.length && p.previa.cor !== "verde" ? html`<p>Porque ${motivos.join("; ")}.</p>` : ""}
         </div>
+        ${p.previa.limite ? html`<p class="aviso atencao">${textoLimite(p.previa.limite, p.previa.metaCalorica)} Escolha uma data nova em "Mudar o objetivo ou a meta".</p>` : ""}
         ${p.progresso ? barraProgresso(p.progresso, p.hoje) : ""}
         <dl class="numeros compacto resumo-meta">
           <div><dt>Calorias por dia</dt><dd>${p.previa.metaCalorica !== null ? html`${nf(p.previa.metaCalorica)} <span class="unidade">kcal</span>` : "—"}</dd>
@@ -220,7 +221,7 @@ function ligarBackup(caixa, hoje) {
     mostrarErro(erro, null);
     try {
       const motor = await globalThis.lockinPronto;
-      const blob = new Blob([motor.exportar()], { type: "application/octet-stream" });
+      const blob = new Blob([await motor.exportar()], { type: "application/octet-stream" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `lockin-${hoje ?? new Date().toISOString().slice(0, 10)}.sqlite`;

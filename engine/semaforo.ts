@@ -8,7 +8,7 @@
  */
 import type { Parametros, Sexo } from "./config";
 import { exigirNumeroFinito, exigirPositivo } from "./erros";
-import { gastoTotal, metaCalorica } from "./metaCalorica";
+import { gastoTotal, metaCalorica, metaMinimaSegura } from "./metaCalorica";
 import { ritmoPercentualDeDeficit } from "./deficit";
 
 export type Cor = "verde" | "amarelo" | "vermelho";
@@ -16,7 +16,9 @@ export type Cor = "verde" | "amarelo" | "vermelho";
 export type MotivoSemaforo =
   | "ritmo_agressivo" | "ritmo_acima_do_limite" | "abaixo_do_piso" | "deficit_acima_do_limite"
   // Ganho de massa (decisão 111): peso de chegada no sobrepeso (amarelo) ou na obesidade (vermelho).
-  | "alvo_sobrepeso" | "alvo_obesidade";
+  | "alvo_sobrepeso" | "alvo_obesidade"
+  // Decisão 130: a data da meta chegou e o peso ainda não.
+  | "data_passou";
 
 export interface ResultadoSemaforo {
   cor: Cor;
@@ -89,4 +91,17 @@ export function avaliarSemaforoPorDeficit(
     { ritmoPercentualSemana: ritmoPercentualDeDeficit(e.D, e.pesoTendencia, P), G: e.G, D: e.D, sexo: e.sexo },
     P,
   );
+}
+
+/**
+ * Decisão 130: o maior déficit diário (kcal inteiras) que não deixa o semáforo vermelho, pelos três critérios da
+ * SPEC 5 (ritmo, piso de calorias e fração máxima do gasto total). Zero quando nem um déficit pequeno é seguro.
+ */
+export function deficitMaximoSeguro(e: { G: number; pesoTendencia: number; sexo: Sexo }, P: Parametros): number {
+  exigirPositivo(e.G, "G");
+  exigirPositivo(e.pesoTendencia, "peso tendência");
+  const piso = e.sexo === "masculino" ? P.pisoCaloricoMasculino : P.pisoCaloricoFeminino;
+  const porRitmo = ((P.semaforoLimiteAmareloVermelho / 100) * e.pesoTendencia * P.kcalPorKgGordura) / 7;
+  const porCalorias = e.G - Math.max(piso, metaMinimaSegura(e.G, P)) * (1 - P.tef);
+  return Math.max(Math.floor(Math.min(porRitmo, porCalorias)), 0);
 }

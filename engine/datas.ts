@@ -32,6 +32,11 @@ export function validarData(data: Data): Data {
   return data;
 }
 
+/** A data (AAAA-MM-DD) de um instante no fuso informado. */
+export function dataNoFuso(fuso: string, instante: Date): Data {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: fuso, year: "numeric", month: "2-digit", day: "2-digit" }).format(instante);
+}
+
 /** Número de dias de `de` até `ate` (positivo se `ate` for depois). */
 export function diasEntre(de: Data, ate: Data): number {
   return Math.round((paraMs(ate) - paraMs(de)) / MS_POR_DIA);

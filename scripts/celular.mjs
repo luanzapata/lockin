@@ -48,4 +48,11 @@ const marca = '<script type="module" src="app.js"></script>';
 if (!indice.includes(marca)) throw new Error("index.html mudou: não achei o script das telas.");
 writeFileSync(`${destino}index.html`, indice.replace(marca, `<script type="module" src="motor.js"></script>\n  ${marca}`));
 
+// 6. Tudo o que o app precisa para abrir sem internet já na primeira visita (decisão 130).
+const extras = ["motor.js", "sql-wasm-browser.wasm", "dados/taco.json", "dados/pof.json"].filter((f) => existsSync(`${destino}${f}`));
+const sw = readFileSync(`${destino}sw.js`, "utf8");
+const lista = "const TELAS = [";
+if (!sw.includes(lista)) throw new Error("sw.js mudou: não achei a lista de telas.");
+writeFileSync(`${destino}sw.js`, sw.replace(lista, `${lista}\n  ${extras.map((f) => JSON.stringify(f)).join(", ")},`));
+
 console.log("App do celular montado em dist-celular/.");

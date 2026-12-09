@@ -1,7 +1,7 @@
 // Dia a dia (SPEC 6): painel, check-in, "algo mudou", detalhar o dia e registrar peso.
 // A tela só mostra e envia: o servidor (motor) calcula gasto, ingestão, saldo e projeção.
 import { kcalDaPorcao, ligarBuscaTaco, tacoInstalada } from "./alimentos.js";
-import { aoParar, api, AVISO_CARDAPIO_LONGE, cap, dataBr, DIAS_SEMANA, html, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO } from "./ui.js";
+import { aoParar, api, AVISO_CARDAPIO_LONGE, cap, dataBr, DIAS_SEMANA, html, mostrarErro, nf, NOME_TIPO, numero, SEMAFORO, textoLimite } from "./ui.js";
 import { icone } from "./pixel.js";
 
 const STATUS = {
@@ -90,6 +90,8 @@ export async function telaPainel(alvo, irPara) {
     </header>
 
     ${avisos.length ? html`<section class="cartao avisos"><h2>Pendências</h2><ul class="itens">${avisos}</ul></section>` : ""}
+    ${p.meta.limite ? html`<div class="aviso atencao aviso-acao" role="status"><span>${textoLimite(p.meta.limite, p.metaCalorica)}</span>
+      <a class="botao pequeno" href="#/dieta">Escolher nova data</a></div>` : ""}
     ${avisoSemana ? html`<p class="aviso info" role="status">${avisoSemana}</p>` : ""}
     ${p.semanaPassada ? cartaoSemanaPassada(p.semanaPassada) : ""}
 

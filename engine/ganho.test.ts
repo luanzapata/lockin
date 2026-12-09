@@ -65,9 +65,9 @@ import { projecaoChegada } from "./peso";
 describe("projeção de chegada ao ganhar massa (decisão 111)", () => {
   it("usa o ritmo real para cima e avisa quando o peso não sobe", () => {
     const base = { pesoTendencia: 70, pesoAlvo: 72, hoje: "2026-12-07", ganhar: true };
-    expect(projecaoChegada({ ...base, ritmo: { kgPorSemana: 0.2, percentualPorSemana: 0.29 } })).toEqual({ tipo: "data", data: "2027-02-15", dias: 70 });
-    expect(projecaoChegada({ ...base, ritmo: { kgPorSemana: -0.1, percentualPorSemana: -0.1 } })).toEqual({ tipo: "sem_subida" });
-    expect(projecaoChegada({ ...base, pesoTendencia: 72.1, ritmo: { kgPorSemana: 0.1, percentualPorSemana: 0.1 } }).tipo).toBe("atingida");
+    expect(projecaoChegada({ ...base, ritmo: { kgPorSemana: 0.2, percentualPorSemana: 0.29 } }, P)).toEqual({ tipo: "data", data: "2027-02-15", dias: 70 });
+    expect(projecaoChegada({ ...base, ritmo: { kgPorSemana: -0.1, percentualPorSemana: -0.1 } }, P)).toEqual({ tipo: "sem_subida" });
+    expect(projecaoChegada({ ...base, pesoTendencia: 72.1, ritmo: { kgPorSemana: 0.1, percentualPorSemana: 0.1 } }, P).tipo).toBe("atingida");
   });
 });
 

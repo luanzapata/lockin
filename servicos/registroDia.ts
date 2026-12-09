@@ -17,7 +17,7 @@ import { metaDoDiaComCardio } from "../engine/metaCalorica";
 import { compararComAsOpcoes, macrosDaPorcao, refeicaoBoaParaOCardapio } from "../engine/alimentos";
 import {
   type ItemAlimento, type ItemRealizado, type RefeicaoParaSalvar, listarRefeicoes, marcarOpcaoComida, obterPlanoAlimentar, opcoesComidas,
-  registrarRefeicao, removerRefeicao, salvarPlanoAlimentar,
+  fixarPlanoDoDia, planoDoDia, registrarRefeicao, removerRefeicao, salvarPlanoAlimentar,
 } from "../db/alimentacao";
 import { type Banco, transacao } from "../db/conexao";
 import {
@@ -73,10 +73,15 @@ export function fecharDiasPassados(db: Banco, usuarioId: number, hoje: Data, P: 
   if (!inicio) return [];
   const ontem = somarDias(hoje, -1);
   const pedemConfirmacao: Data[] = [];
+  const tipos = obterDiasDaSemana(db, usuarioId);
   for (let d = inicio; d <= ontem; d = somarDias(d, 1)) {
-    if (obterDia(db, usuarioId, d)?.fechadoEm) continue;
-    const r = fecharDia(db, usuarioId, d, {}, P, C);
-    if (r.tipo === "requer_confirmacao") pedemConfirmacao.push(d);
+    if (!obterDia(db, usuarioId, d)?.fechadoEm) {
+      const r = fecharDia(db, usuarioId, d, {}, P, C);
+      if (r.tipo === "requer_confirmacao") pedemConfirmacao.push(d);
+    }
+    // Decisão 130: o dia passou, então fica com o cardápio que valia nele.
+    const tipo = tipos[diaDaSemana(d)];
+    if (tipo) fixarPlanoDoDia(db, usuarioId, d, tipo);
   }
   return pedemConfirmacao;
 }
@@ -98,7 +103,9 @@ export function registrarSeguiOPlano(db: Banco, usuarioId: number, data: unknown
   return transacao(db, () => {
     // "Segui o plano" desfaz exceções registradas antes para esse dia.
     for (const r of listarRefeicoes(db, usuarioId, d)) removerRefeicao(db, usuarioId, r.id);
-    for (const a of listarAjustesTreino(db, usuarioId, d)) removerAjusteTreino(db, usuarioId, a.id);
+    // Decisões 120 e 130: treinar ou descansar não é exceção, então o treino marcado e a resposta do dia continuam.
+    for (const a of listarAjustesTreino(db, usuarioId, d)) if (a.tipo !== "feito") removerAjusteTreino(db, usuarioId, a.id);
+    if (obterRespostaTreino(db, usuarioId, d) === "treinei" && listarAjustesTreino(db, usuarioId, d).length === 0) salvarRespostaTreino(db, usuarioId, d, null);
     seguiOPlano(db, usuarioId, d);
     return refechar(db, usuarioId, d, P, C);
   });
@@ -192,7 +199,7 @@ export function salvarDetalhesDoDia(
   const estimativa = e.estimativa === true;
   const tipo = obterDiasDaSemana(db, usuarioId)[diaDaSemana(d)];
   if (!tipo) throw new ErroMotor("CADASTRO_INCOMPLETO", "Defina o tipo de cada dia da semana.", { item: "rotina" });
-  const idsPlano = new Set(obterPlanoAlimentar(db, usuarioId, tipo).map((r) => r.id));
+  const idsPlano = new Set(planoDoDia(db, usuarioId, d, tipo).map((r) => r.id));
   // Decisão 120: qualquer treino da pessoa vale em qualquer dia (e os já marcados no dia, mesmo de uma ficha antiga).
   const idsTreinos = new Set([
     ...listarTreinosPlanejados(db, usuarioId).map((t) => t.id),
@@ -258,7 +265,7 @@ export function detalhesDoDia(db: Banco, usuarioId: number, data: unknown, hoje:
       ? { ingestao: registrado.ingestao, gastoReal: registrado.gastoReal, deficitPlanejado: registrado.deficitPlanejado, saldo: registrado.saldo,
           deficitFeito: deficitFeito(registrado.saldo, registrado.deficitPlanejado!) }
       : null,
-    plano: obterPlanoAlimentar(db, usuarioId, tipo),
+    plano: planoDoDia(db, usuarioId, d, tipo),
     // Proteína do dia: meta e o que foi marcado como comido (mesma conta do painel, decisão 57).
     proteina: proteinaDoDia(db, usuarioId, d, hoje, taco, P),
     // Medidas caseiras (decisões 51 e 80) para registrar "2 fatias de pizza" em vez de gramas.
@@ -315,7 +322,8 @@ export function proteinaDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
   const registradas = listarRefeicoes(db, usuarioId, data);
   const substituidas = new Set(registradas.map((r) => r.substituiPlanoRefeicaoId).filter((x): x is number => x !== null));
   const marcadas = opcoesComidas(db, usuarioId, data);
-  const refeicoes = obterPlanoAlimentar(db, usuarioId, tipo).map((r) => ({
+  const plano = planoDoDia(db, usuarioId, data, tipo);
+  const refeicoes = plano.map((r) => ({
     id: r.id,
     nome: r.nome,
     substituida: substituidas.has(r.id),
@@ -391,7 +399,7 @@ export function proteinaDoDia(db: Banco, usuarioId: number, data: Data, hoje: Da
       const planoR = Math.max(...r.opcoes.map((o) => o.kcal));
       const alvoR = (restoKcal * planoR) / planoQueFalta;
       const protR = (restoProteina * planoR) / planoQueFalta;
-      const opcoesR = obterPlanoAlimentar(db, usuarioId, tipo).find((x) => x.id === r.id)!.opcoes.map((o) => {
+      const opcoesR = plano.find((x) => x.id === r.id)!.opcoes.map((o) => {
         const nova = reescalarOpcao(
           o.itens.map((i) => ({ alimento: i.alimento, quantidade: i.quantidade, kcal: i.kcal, tacoId: i.tacoId ?? null })),
           alvoR, alvoR * (1 - P.toleranciaPorcaoAbaixo), kcalMap, P, CARDAPIO, macros, protR,
@@ -458,7 +466,7 @@ export function ajustarRefeicaoDoDia(
 ) {
   const d = exigirDiaValido(db, usuarioId, data, hoje);
   const tipo = tipoDoDia(db, usuarioId, d) ?? "util";
-  const refeicao = obterPlanoAlimentar(db, usuarioId, tipo).find((x) => x.id === refeicaoId);
+  const refeicao = planoDoDia(db, usuarioId, d, tipo).find((x) => x.id === refeicaoId);
   if (!refeicao) invalido("Essa refeição não está no plano desse dia.", { refeicaoId });
   if (itens !== null && (!Array.isArray(itens) || itens.length === 0)) invalido("Informe o que você comeu.");
   // Reconstrói as exceções atuais do dia, trocando só a desta refeição.
@@ -478,7 +486,16 @@ export function ajustarRefeicaoDoDia(
   const ajustes = listarAjustesTreino(db, usuarioId, d).map((a) => ({ ...a }));
   // "Voltar ao plano" também desmarca a opção (decisão 120: ela pode ter sido marcada junto com a versão ajustada).
   if (itens === null) marcarOpcaoComida(db, usuarioId, d, refeicao!.id, null);
-  const fechamento = salvarDetalhesDoDia(db, usuarioId, d, { refeicoes, ajustes, estimativa: registro?.estimativa ?? false }, hoje, taco, P, C);
+  let fechamento = salvarDetalhesDoDia(db, usuarioId, d, { refeicoes, ajustes, estimativa: registro?.estimativa ?? false }, hoje, taco, P, C);
+  // Decisão 130: desfazer o ajuste de uma refeição não confirma o dia. Sem outra refeição registrada, ele volta a
+  // presumido. "Treinei" e cardio não são mudança do plano (decisões 120 e 122); treino trocado, não feito ou com outra
+  // duração é, e mantém o dia alterado.
+  const mudouTreino = ajustes.some((a) => a.tipo === "trocado" || a.tipo === "nao_feito" || (a.tipo === "feito" && a.minutos !== null));
+  if (itens === null && atuais.length === 0 && !mudouTreino) {
+    salvarStatusDia(db, usuarioId, d, { status: "presumido" });
+    if (d === hoje) limparFechamentoDia(db, usuarioId, d);
+    else fechamento = refechar(db, usuarioId, d, P, C);
+  }
   return { fechamento, proteina: proteinaDoDia(db, usuarioId, d, hoje, taco, P) };
 }
 
@@ -665,7 +682,7 @@ export function marcarComida(
   const d = typeof data === "string" ? validarData(data) : hoje;
   if (d > hoje) invalido("Não dá para marcar um dia que ainda não chegou.");
   const tipo = tipoDoDia(db, usuarioId, d) ?? "util";
-  const refeicao = obterPlanoAlimentar(db, usuarioId, tipo).find((r) => r.id === refeicaoId);
+  const refeicao = planoDoDia(db, usuarioId, d, tipo).find((r) => r.id === refeicaoId);
   if (!refeicao) invalido("Essa refeição não está no plano desse dia.", { refeicaoId });
   if (opcao !== null && !refeicao!.opcoes.some((o) => o.numero === opcao)) invalido("Opção inválida.", { opcao });
   // Decisão 120: com as porções do dia ajustadas (treino, descanso ou o que já foi comido), marcar a opção registra
@@ -712,7 +729,7 @@ export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros =
   const pesos = listarPesos(db, usuarioId, hoje);
   const tendencia = tendenciaAte(pesos, hoje, P);
   const ritmo = ritmoReal(pesos, hoje, P);
-  const projecao = projecaoChegada({ pesoTendencia: tendencia?.kg ?? null, pesoAlvo: meta.pesoAlvoKg, ritmo, hoje, ganhar: meta.objetivo === "ganhar" });
+  const projecao = projecaoChegada({ pesoTendencia: tendencia?.kg ?? null, pesoAlvo: meta.pesoAlvoKg, ritmo, hoje, ganhar: meta.objetivo === "ganhar" }, P);
   // Progresso até o peso-alvo desde o início do acompanhamento (decisão 53); só para emagrecer.
   const pesoInicial = tendenciaAte(pesos, inicio, P) ?? pesos[0] ?? null;
   const progresso =
@@ -764,6 +781,8 @@ export function painel(db: Banco, usuarioId: number, hoje: Data, P: Parametros =
       deficitDiario: semana.deficit.D,
       ritmoPercentualSemana: semana.deficit.ritmoPercentualSemana,
       metaAtingida: semana.deficit.metaAtingida,
+      // Decisão 130: a meta não cabe no que é seguro (ou a data passou); o painel pede uma data nova.
+      limite: semana.limite,
     },
     semaforo: semana.semaforo,
     metaCalorica: semana.metaCalorica,

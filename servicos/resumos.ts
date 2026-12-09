@@ -164,7 +164,7 @@ export function resumoSemanal(db: Banco, usuarioId: number, data: unknown, hoje:
   const segunda = inicioDaSemana(data);
   const domingo = somarDias(segunda, 6);
   if (domingo < inicio || segunda > hoje) throw new ErroMotor("ENTRADA_INVALIDA", "Essa semana está fora do acompanhamento.", { segunda });
-  const plano = planoDaSemana(db, usuarioId, maior(segunda, inicio), P, C);
+  const plano = planoDaSemana(db, usuarioId, menor(domingo, hoje), P, C);
   const dias = diasDoPeriodo(db, usuarioId, segunda, domingo, hoje, P);
 
   // Treinos: só nos dias já contabilizados (fechados); pendentes ficam de fora, como no saldo.
@@ -282,7 +282,7 @@ export function resumoMensal(db: Banco, usuarioId: number, mes: unknown, hoje: D
       variacao: comTendencia.length >= 2 ? tendenciaFinal! - comTendencia[0]!.tendencia! : null,
     },
     ritmoReal: ritmo,
-    projecao: projecaoChegada({ pesoTendencia: tendenciaFinal, pesoAlvo: meta.pesoAlvoKg, ritmo, hoje: referencia, ganhar: meta.objetivo === "ganhar" }),
+    projecao: projecaoChegada({ pesoTendencia: tendenciaFinal, pesoAlvo: meta.pesoAlvoKg, ritmo, hoje: referencia, ganhar: meta.objetivo === "ganhar" }, P),
     aderencia: aderencia(dias),
     saldo,
     deficitDoPeriodo: deficitDoPeriodo(contabilizados),
