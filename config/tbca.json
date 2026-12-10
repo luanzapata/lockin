@@ -1,6 +1,6 @@
 {
-  "fonte": "Tabela Brasileira de Composição de Alimentos (TBCA). Universidade de São Paulo (USP), Food Research Center (FoRC). Versão 7.2. São Paulo, 2023. Disponível em https://www.tbca.net.br/base-dados/composicao_alimentos.php (consultada em 29/11/2026, 02/12/2026, 03/12/2026 e 05/12/2026; valores por 100 g, primeira coluna da tabela). Medidas caseiras: IBGE, Tabela de Medidas Referidas da POF 2008-2009, ou a da própria ficha da TBCA quando o IBGE não tem (cada item diz qual).",
-  "criterio": "Decisão 117: da TBCA entram só alimentos que a TACO e o IBGE não têm (tilápia, peixes regionais e pratos japoneses; decisão 124: requeijão light e cream cheese tradicional e light; decisão 125: grão-de-bico pronto; decisão 127: linguiça calabresa; decisão 128: geleias de fruta; decisão 129: tortas de limão e de maracujá). O código de cada item é o da TBCA, para conferir no site.",
+  "fonte": "Tabela Brasileira de Composição de Alimentos (TBCA). Universidade de São Paulo (USP), Food Research Center (FoRC). Versão 7.2. São Paulo, 2023. Disponível em https://www.tbca.net.br/base-dados/composicao_alimentos.php (consultada em 29/11/2026, 02/12/2026, 03/12/2026, 05/12/2026 e 09/12/2026; valores por 100 g, primeira coluna da tabela). Medidas caseiras: IBGE, Tabela de Medidas Referidas da POF 2008-2009, ou a da própria ficha da TBCA quando o IBGE não tem (cada item diz qual).",
+  "criterio": "Decisão 117: da TBCA entram só alimentos que a TACO e o IBGE não têm (tilápia, peixes regionais e pratos japoneses; decisão 124: requeijão light e cream cheese tradicional e light; decisão 125: grão-de-bico pronto; decisão 127: linguiça calabresa; decisão 128: geleias de fruta; decisão 129: tortas de limão e de maracujá; decisão 131: sopa de feijão). O código de cada item é o da TBCA, para conferir no site.",
   "itens": [
     {
       "id": 980000001,
@@ -781,6 +781,40 @@
         "sobremesa",
         "maracuja"
       ]
+    },
+    {
+      "id": 980000042,
+      "codigo": "BRC0127T",
+      "nome": "Sopa de feijão",
+      "kcal": 62,
+      "proteinaG": 3.76,
+      "lipidiosG": 1.41,
+      "carboidratoG": 12.0,
+      "fibraG": 6.88,
+      "medida": {
+        "singular": "concha cheia",
+        "plural": "conchas cheias",
+        "gramas": 130,
+        "ref": "TBCA (USP), medida caseira da própria ficha BRC0127T: concha cheia, 130 g"
+      },
+      "apelidos": ["sopa", "caldo", "feijao"]
+    },
+    {
+      "id": 980000043,
+      "codigo": "BRC0129T",
+      "nome": "Sopa de feijão com macarrão",
+      "kcal": 65,
+      "proteinaG": 3.47,
+      "lipidiosG": 1.18,
+      "carboidratoG": 12.5,
+      "fibraG": 4.91,
+      "medida": {
+        "singular": "concha cheia",
+        "plural": "conchas cheias",
+        "gramas": 130,
+        "ref": "TBCA (USP), medida caseira da própria ficha BRC0129T: concha cheia, 130 g"
+      },
+      "apelidos": ["sopa", "caldo", "feijao", "macarrao"]
     }
   ]
 }
