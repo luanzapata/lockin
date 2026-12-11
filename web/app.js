@@ -5,6 +5,7 @@ import { telaDia, telaPainel } from "./dia.js";
 import { telaPerfil } from "./perfil.js";
 import { telaResumos } from "./resumos.js";
 import { api, html } from "./ui.js";
+import { icone } from "./pixel.js";
 
 const conteudo = document.getElementById("conteudo");
 let estado = null;
@@ -18,16 +19,7 @@ const irPara = (rota) => {
 const telas = {
   "/": () => {
     if (!estado.cadastroConcluido) {
-      const comecou = estado.etapaCadastro !== "corpo";
-      conteudo.innerHTML = html`
-        <section class="cartao">
-          <h1>Bem-vindo ao lockin</h1>
-          <p>O lockin calcula quanto você gasta por dia, quanto precisa comer para chegar à sua meta
-          e se o ritmo é seguro. Para isso, primeiro ele precisa conhecer você.</p>
-          <p class="suave">O cadastro tem etapas curtas: corpo, saúde, objetivo, rotina, treinos, alimentação
-          e revisão. O progresso fica salvo, então dá para parar e continuar depois.</p>
-          <a class="botao" href="#/cadastro">${comecou ? "Continuar o cadastro" : "Começar o cadastro"}</a>
-        </section>`;
+      telaBoasVindas();
       return;
     }
     return telaPainel(conteudo, irPara);
@@ -43,6 +35,53 @@ const telas = {
   // Decisão 82: mudar a rotina depois do cadastro (a partir do Perfil).
   "/rotina": () => telaPlano(conteudo, "rotina"),
 };
+
+// Decisão 134: a primeira tela, no estilo da capa da skill. À esquerda, o que o lockin faz; à direita, as etapas
+// do cadastro como um menu de RPG, com a etapa atual marcada pela seta. Sem números de exemplo: a pessoa ainda não
+// tem plano, e a tela não inventa um.
+const ETAPAS_CADASTRO = [
+  ["corpo", "Corpo", "peso, altura e idade", "balanca"],
+  ["triagem", "Saúde", "perguntas rápidas de segurança", "bandeira"],
+  ["meta", "Meta", "emagrecer, definir ou ganhar massa", "bandeira"],
+  ["rotina", "Rotina", "sono, trabalho e deslocamento", "calendario"],
+  ["treinos", "Treinos", "o que você faz na semana", "haltere"],
+  ["alimentacao", "Alimentação", "o lockin monta a dieta, ou você usa a sua", "prato"],
+  ["revisao", "Revisão", "confere tudo antes de salvar", "moeda"],
+];
+
+function telaBoasVindas() {
+  const atual = Math.max(ETAPAS_CADASTRO.findIndex(([c]) => c === estado.etapaCadastro), 0);
+  const comecou = atual > 0;
+  const passos = ETAPAS_CADASTRO.map(([, nome, descricao, desenho], i) => {
+    const marca = i < atual ? "feito" : i === atual ? "atual" : "";
+    return html`<li class="${marca}">
+      <span class="bv-seta" aria-hidden="true">${i < atual ? "✓" : i === atual ? "▶" : ""}</span>
+      ${icone(desenho, 18)}
+      <span><strong>${nome}</strong><small>${descricao}</small></span>
+    </li>`;
+  });
+  conteudo.innerHTML = html`
+    <section class="boas-vindas">
+      <div class="bv-texto">
+        <p class="bv-chamada">${comecou ? "Bem-vindo de volta" : "Bem-vindo ao lockin"}</p>
+        <h1 class="bv-titulo">Sua dieta e seu treino, <em>calculados</em>, não chutados.</h1>
+        <p class="bv-sub">O lockin calcula quanto você gasta por dia, quanto comer para chegar à sua meta e se o
+        ritmo é seguro. Depois, monta junto com você o cardápio e o treino.</p>
+        <ul class="bv-lista">
+          <li>Antes de qualquer número, umas perguntas de saúde para ver se um plano é seguro para você</li>
+          <li>Comida brasileira em medidas de casa: colher, concha, fatia</li>
+          <li>Treino montado pelas regras do ACSM, do jeito que cabe na sua semana</li>
+          <li>Seus dados ficam só neste aparelho</li>
+        </ul>
+        <a class="botao bv-botao" href="#/cadastro">${comecou ? "Continuar o cadastro" : "Começar o cadastro"}</a>
+      </div>
+      <aside class="cartao bv-etapas">
+        <h2>${comecou ? "Onde você parou" : "Como vai ser"}</h2>
+        <ol>${passos}</ol>
+        <p class="suave">O progresso fica salvo: dá para parar e continuar depois.</p>
+      </aside>
+    </section>`;
+}
 
 /** "#/cadastro/meta" → { rota: "/cadastro", resto: "meta" } */
 function rotaAtual() {
