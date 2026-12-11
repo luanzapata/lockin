@@ -6,3 +6,7 @@ dados/
 *.db
 # App do celular montado por npm run celular (decisão 106)
 dist-celular/
+
+# Skill da Agensi: o zip e o script gerado não vão para o GitHub (node skill-agensi/montar.mjs refaz)
+skill-agensi/lockin-skill.zip
+skill-agensi/pacote/lockin/scripts/
