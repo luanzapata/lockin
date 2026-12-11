@@ -12,7 +12,7 @@
 import { imc } from "./basal";
 import type { Parametros, Sexo } from "./config";
 import { type Data, diasEntre, somarDias } from "./datas";
-import { ErroMotor, exigirPositivo } from "./erros";
+import { ErroMotor, exigirPositivo, exigirSexo } from "./erros";
 
 /** Decisão 113: "imc" é a estimativa pelo IMC e pela idade, quando a pessoa não informa a cintura. */
 export type MetodoGordura = "medida" | "cintura" | "imc";
@@ -23,6 +23,7 @@ export const NIVEIS_GORDURA: readonly NivelGordura[] = ["definido", "em_forma", 
 export function gorduraPelaCintura(e: { sexo: Sexo; alturaCm: number; cinturaCm: number }, P: Parametros): number {
   exigirPositivo(e.alturaCm, "altura");
   exigirPositivo(e.cinturaCm, "cintura");
+  exigirSexo(e.sexo);
   const constante = e.sexo === "masculino" ? P.rfmConstanteMasculino : P.rfmConstanteFeminino;
   return constante - P.rfmFatorAlturaCintura * (e.alturaCm / e.cinturaCm);
 }
@@ -33,6 +34,7 @@ export function gorduraPelaCintura(e: { sexo: Sexo; alturaCm: number; cinturaCm:
  */
 export function gorduraPeloImc(e: { sexo: Sexo; pesoKg: number; alturaCm: number; idade: number }, P: Parametros): number {
   exigirPositivo(e.idade, "idade");
+  exigirSexo(e.sexo);
   return P.deurenbergFatorImc * imc(e.pesoKg, e.alturaCm) + P.deurenbergFatorIdade * e.idade
     - (e.sexo === "masculino" ? P.deurenbergMasculino : 0) - P.deurenbergConstante;
 }
@@ -69,6 +71,7 @@ export function recomposicaoMantendoOPeso(e: { pesoKg: number; inicialPct: numbe
 
 /** Meta de % de gordura de cada nível, para o sexo. */
 export function alvoDoNivel(nivel: NivelGordura, sexo: Sexo, P: Parametros): number {
+  exigirSexo(sexo);
   const m = sexo === "masculino";
   if (nivel === "definido") return m ? P.gorduraDefinidoMasculino : P.gorduraDefinidoFeminino;
   if (nivel === "em_forma") return m ? P.gorduraEmFormaMasculino : P.gorduraEmFormaFeminino;

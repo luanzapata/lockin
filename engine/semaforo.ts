@@ -7,7 +7,7 @@
  *           OU déficit acima da fração máxima do gasto total com TEF (decisão fechada 11).
  */
 import type { Parametros, Sexo } from "./config";
-import { exigirNumeroFinito, exigirPositivo } from "./erros";
+import { exigirNumeroFinito, exigirPositivo, exigirSexo } from "./erros";
 import { gastoTotal, metaCalorica, metaMinimaSegura } from "./metaCalorica";
 import { ritmoPercentualDeDeficit } from "./deficit";
 
@@ -53,6 +53,7 @@ export function avaliarSemaforo(
 ): ResultadoSemaforo {
   exigirPositivo(e.G, "G");
   exigirNumeroFinito(e.D, "D");
+  exigirSexo(e.sexo);
   const porRitmo = corPorRitmo(e.ritmoPercentualSemana, P);
   const motivos: MotivoSemaforo[] = [...porRitmo.motivos];
   let cor: Cor = porRitmo.cor;
@@ -100,6 +101,7 @@ export function avaliarSemaforoPorDeficit(
 export function deficitMaximoSeguro(e: { G: number; pesoTendencia: number; sexo: Sexo }, P: Parametros): number {
   exigirPositivo(e.G, "G");
   exigirPositivo(e.pesoTendencia, "peso tendência");
+  exigirSexo(e.sexo);
   const piso = e.sexo === "masculino" ? P.pisoCaloricoMasculino : P.pisoCaloricoFeminino;
   const porRitmo = ((P.semaforoLimiteAmareloVermelho / 100) * e.pesoTendencia * P.kcalPorKgGordura) / 7;
   const porCalorias = e.G - Math.max(piso, metaMinimaSegura(e.G, P)) * (1 - P.tef);

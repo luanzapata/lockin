@@ -59,3 +59,9 @@ describe("SPEC 3.2: IMC do peso-alvo", () => {
     expect(validarPesoAlvo(56.65625, 175, P).aceito).toBe(true);
   });
 });
+
+describe("Sexo inválido é recusado (revisão de 11/12/2026)", () => {
+  it.each(["male", "M", "Masculino", ""])("\"%s\" lança ENTRADA_INVALIDA em vez de virar feminino", (sexo) => {
+    expect(() => tmbMifflinStJeor(sexo as never, 80, 180, 30)).toThrow(/Sexo deve ser/);
+  });
+});

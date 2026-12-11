@@ -2,7 +2,7 @@
  * Meta de água (decisão 102). Funções puras: a meta vem dos parâmetros (EFSA), e a garrafa é a da própria pessoa.
  */
 import type { Parametros } from "./config";
-import { ErroMotor, exigirNumeroFinito } from "./erros";
+import { ErroMotor, exigirNumeroFinito, exigirSexo } from "./erros";
 
 /**
  * Quanto beber por dia, em ml (decisão 104): 1 ml por kcal gasta no dia (NRC 1989), então a meta depende do corpo,
@@ -10,6 +10,7 @@ import { ErroMotor, exigirNumeroFinito } from "./erros";
  * Sem o gasto (cadastro incompleto), fica no mínimo.
  */
 export function metaDeAgua(sexo: "masculino" | "feminino" | null, gastoKcal: number | null, P: Parametros): number {
+  if (sexo !== null) exigirSexo(sexo);
   const minimo = sexo === "masculino" ? P.aguaMlPorDiaMasculino : P.aguaMlPorDiaFeminino;
   if (gastoKcal === null) return minimo;
   exigirNumeroFinito(gastoKcal, "gasto do dia");

@@ -17,10 +17,9 @@ export interface RegistroPeso {
 export function pesoTendencia(registros: RegistroPeso[], data: Data, P: Parametros): number | null {
   validarData(data);
   const inicio = somarDias(data, -(P.janelaMediaMovelDias - 1));
-  const naJanela = registros.filter((r) => {
-    exigirPositivo(r.kg, "peso");
-    return diasEntre(inicio, r.data) >= 0 && diasEntre(r.data, data) >= 0;
-  });
+  // Só os pesos que entram na média são validados: um registro inválido antigo não quebra a conta de hoje.
+  const naJanela = registros.filter((r) => diasEntre(inicio, r.data) >= 0 && diasEntre(r.data, data) >= 0);
+  naJanela.forEach((r) => exigirPositivo(r.kg, "peso"));
   if (naJanela.length === 0) return null;
   return naJanela.reduce((s, r) => s + r.kg, 0) / naJanela.length;
 }

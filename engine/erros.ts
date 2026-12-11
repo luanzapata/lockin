@@ -33,6 +33,16 @@ export function exigirNumeroFinito(valor: number, nome: string): void {
   }
 }
 
+/**
+ * Sexo só "masculino" ou "feminino". Sem esta checagem, qualquer outro texto ("male", "M", "Masculino") caía no
+ * cálculo feminino sem aviso: basal menor e o piso de calorias errado no semáforo.
+ */
+export function exigirSexo(valor: unknown): void {
+  if (valor !== "masculino" && valor !== "feminino") {
+    throw new ErroMotor("ENTRADA_INVALIDA", `Sexo deve ser "masculino" ou "feminino" (recebido: ${String(valor)}).`, { sexo: valor });
+  }
+}
+
 export function exigirPositivo(valor: number, nome: string): void {
   exigirNumeroFinito(valor, nome);
   if (valor <= 0) {

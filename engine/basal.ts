@@ -2,7 +2,7 @@
  * Metabolismo basal (SPEC 4.1) e IMC (SPEC 3.2).
  */
 import type { Parametros, Sexo } from "./config";
-import { ErroMotor, exigirPositivo } from "./erros";
+import { ErroMotor, exigirPositivo, exigirSexo } from "./erros";
 
 export interface DadosCorpo {
   sexo: Sexo;
@@ -22,6 +22,7 @@ export interface ResultadoTmb {
 
 /** Mifflin-St Jeor: 10 × peso + 6,25 × altura − 5 × idade + 5 (homens) ou − 161 (mulheres). */
 export function tmbMifflinStJeor(sexo: Sexo, pesoKg: number, alturaCm: number, idade: number): number {
+  exigirSexo(sexo);
   exigirPositivo(pesoKg, "peso");
   exigirPositivo(alturaCm, "altura");
   if (!Number.isFinite(idade) || idade < 0) throw new ErroMotor("ENTRADA_INVALIDA", "Idade inválida.", { idade });

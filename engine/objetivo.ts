@@ -7,7 +7,7 @@
  */
 import { imc } from "./basal";
 import type { Parametros, Sexo } from "./config";
-import { exigirPositivo } from "./erros";
+import { exigirPositivo, exigirSexo } from "./erros";
 
 export type Objetivo = "emagrecer" | "recomposicao" | "ganhar";
 export const OBJETIVOS: readonly Objetivo[] = ["emagrecer", "recomposicao", "ganhar"];
@@ -67,6 +67,7 @@ export function sugerirObjetivo(
   if (valor >= P.imcSobrepeso) motivos.push("imc_sobrepeso");
   if (e.cinturaCm !== null) {
     exigirPositivo(e.cinturaCm, "cintura");
+    exigirSexo(e.sexo);
     const limite = e.sexo === "masculino" ? P.cinturaRiscoMasculino : P.cinturaRiscoFeminino;
     if (e.cinturaCm >= limite) motivos.push("cintura_risco");
   }

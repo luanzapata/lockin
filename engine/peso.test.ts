@@ -44,3 +44,14 @@ describe("SPEC 4.7: ritmo real (14 dias) e projeção", () => {
       .toEqual({ tipo: "atingida", data: hoje });
   });
 });
+
+describe("Peso inválido fora da janela não quebra a média (revisão de 11/12/2026)", () => {
+  it("um registro de 0 kg antigo é ignorado", () => {
+    const comErroAntigo: RegistroPeso[] = [{ data: INICIO, kg: 0 }, ...queda.slice(1)];
+    expect(pesoTendencia(comErroAntigo, hoje, P)).toBeCloseTo(87.4, 9);
+  });
+  it("um registro de 0 kg dentro da janela continua sendo recusado", () => {
+    const comErroRecente: RegistroPeso[] = [...queda.slice(0, -1), { data: hoje, kg: 0 }];
+    expect(() => pesoTendencia(comErroRecente, hoje, P)).toThrow();
+  });
+});
