@@ -17,11 +17,28 @@ import {
   rotinaDasRespostas, somarDias, validarData, validarPesoAlvo,
 } from "../../engine";
 import { metaDeAgua } from "../../engine/agua";
-import type { EntradaTreino, PlanoDeficit, RespostasDia, Sexo } from "../../engine";
+import { CARDAPIO, montarCardapio } from "../../engine";
+import { macrosDaPorcao } from "../../engine/alimentos";
+import type { EntradaTreino, MedidaCaseira, PlanoDeficit, RespostasDia, Sexo } from "../../engine";
+import { juntarBases, selecionarPof } from "../../servicos/pof";
+import { type AlimentoTaco, alimentoPorId, buscarAlimentos, comNomesClaros, porcaoTaco } from "../../servicos/taco";
+import { medidasDaTbca } from "../../servicos/tbca";
+import { medidasDeMarca } from "../../servicos/marcas";
+// Módulo montado pelo montar.mjs a partir de dados/taco.json e dados/pof.json (fora do git).
+import { pof as POF, taco as TACO } from "lockin:alimentos";
 
 const AVISO =
-  "O lockin organiza números com fontes públicas (Mifflin-St Jeor, Compendium 2024, ACSM, ISSN, OMS, EFSA). " +
+  "O lockin organiza números com fontes públicas (Mifflin-St Jeor, Compendium 2024, ACSM, ISSN, OMS, EFSA, " +
+  "TACO/NEPA-UNICAMP, IBGE POF 2008-2009, TBCA/USP e rótulos dos fabricantes). " +
   "Não substitui orientação de médico, nutricionista ou profissional de educação física.";
+
+/** A mesma base de alimentos do app: TACO, pratos do IBGE, TBCA e produtos de marca (decisões 80, 110 e 117). */
+const BASE = juntarBases(
+  { ...TACO, alimentos: comNomesClaros(TACO.alimentos) },
+  POF ? { ...POF, alimentos: selecionarPof(POF.alimentos) } : null,
+)!;
+const ALIMENTOS: AlimentoTaco[] = BASE.alimentos;
+const MEDIDAS: Record<string, MedidaCaseira> = { ...CARDAPIO.medidas, ...medidasDaTbca(), ...medidasDeMarca() };
 
 const arred = (n: number) => Math.round(n);
 const um = (n: number) => Math.round(n * 10) / 10;
@@ -166,6 +183,61 @@ function bloqueado(mensagem: string, detalhes: Record<string, unknown>) {
   return { liberado: true, bloqueado: true, mensagem, ...detalhes, aviso: AVISO };
 }
 
+interface EntradaCardapio extends EntradaPlano {
+  dieta: { refeicoesPorDia: number; estilo: string; restricoes?: string[]; outrasOpcoes?: number[] };
+}
+
+/** Cardápio pela meta do próprio plano: o agente não passa calorias nem proteína, o motor calcula. */
+function cardapio(e: EntradaCardapio) {
+  const r = plano(e);
+  if (!r.liberado || "bloqueado" in r) return r;
+  const d = e.dieta;
+  if (!d || typeof d !== "object") invalido("Informe a dieta: refeicoesPorDia e estilo.", { campo: "dieta" });
+  const estilo = CARDAPIO.estilos.find((x) => x.codigo === d.estilo);
+  if (!estilo) invalido("Estilo de alimentação desconhecido. Veja dieta.estilos em opcoes.", { estilo: d.estilo });
+  const excluir = [...new Set([...(d.restricoes ?? []), ...estilo.exclui])];
+  const kcal = new Map(ALIMENTOS.map((a) => [a.id, a.kcal]));
+  const macros = new Map(ALIMENTOS.map((a) => [a.id, { proteinaG: a.proteinaG, carboidratoG: a.carboidratoG, lipidiosG: a.lipidiosG }]));
+  const proposta = montarCardapio(
+    {
+      metaKcal: r.metaDiariaKcal, refeicoesPorDia: d.refeicoesPorDia, excluir, deslocamentos: d.outrasOpcoes,
+      pisoKcal: e.sexo === "masculino" ? P.pisoCaloricoMasculino : P.pisoCaloricoFeminino, proteinaG: r.macros.proteinaG,
+    },
+    CARDAPIO, kcal, P, macros,
+  );
+  return { metaDiariaKcal: r.metaDiariaKcal, macros: r.macros, plano: r.plano, cardapio: proposta, aviso: AVISO };
+}
+
+/** Busca na mesma lista do app (só os itens do dia a dia, com nomes simples). Valores por 100 g. */
+function alimentos(e: { busca: string; limite?: number }) {
+  if (typeof e?.busca !== "string" || !e.busca.trim()) invalido("Informe o que buscar (busca).", { campo: "busca" });
+  const achados = buscarAlimentos(ALIMENTOS, e.busca, Math.min(Math.max(e.limite ?? 15, 1), 50));
+  return {
+    alimentos: achados.map((a) => ({
+      id: a.id, nome: a.nome, por100g: { kcal: a.kcal, proteinaG: a.proteinaG, gorduraG: a.lipidiosG, carboidratoG: a.carboidratoG, fibraG: a.fibraG },
+      medidaCaseira: MEDIDAS[String(a.id)] ?? null,
+    })),
+  };
+}
+
+/** Calorias e macros de uma porção, em gramas ou em medidas caseiras (quando o alimento tem medida). */
+function porcao(e: { id: number; gramas?: number; medidas?: number }) {
+  const a = alimentoPorId(ALIMENTOS, e?.id);
+  const medida = MEDIDAS[String(a.id)] ?? null;
+  let gramas = e.gramas;
+  if (gramas === undefined && e.medidas !== undefined) {
+    if (!medida) invalido("Esse alimento não tem medida caseira; informe em gramas.", { id: a.id });
+    gramas = e.medidas * medida.gramas;
+  }
+  const { kcal } = porcaoTaco(ALIMENTOS, a.id, gramas);
+  const m = macrosDaPorcao({ proteinaG: a.proteinaG, carboidratoG: a.carboidratoG, lipidiosG: a.lipidiosG }, gramas!);
+  return {
+    id: a.id, nome: a.nome, gramas, kcal: arred(kcal),
+    proteinaG: m.proteinaG === null ? null : um(m.proteinaG), gorduraG: m.lipidiosG === null ? null : um(m.lipidiosG),
+    carboidratoG: m.carboidratoG === null ? null : um(m.carboidratoG), medidaCaseira: medida,
+  };
+}
+
 function opcoes() {
   const pr = CATALOGO.perguntasRotina;
   return {
@@ -179,6 +251,11 @@ function opcoes() {
       locais: TREINO.locais.map((l) => ({ codigo: l.codigo, nome: l.nome, atividade: l.atividade })),
       divisoes: ["auto", ...TREINO.divisoes.map((d) => d.codigo)],
       focos: TREINO.focos.map((f) => ({ codigo: f.codigo, nome: f.nome })),
+    },
+    dieta: {
+      refeicoesPorDia: Object.keys(CARDAPIO.estruturas).map(Number),
+      estilos: CARDAPIO.estilos.map((x) => ({ codigo: x.codigo, nome: x.nome })),
+      restricoes: CARDAPIO.restricoes,
     },
     metodosGorduraConfiaveis: P.metodosGorduraConfiaveis,
     ritmosDeGanho: opcoesDeGanho(P).map((o) => ({ codigo: o.codigo, percentualPorSemana: o.ritmoPctSemana })),
@@ -206,7 +283,10 @@ async function principal() {
     if (comando === "opcoes") saida = opcoes();
     else if (comando === "plano") saida = plano((await lerEntrada(arg)) as EntradaPlano);
     else if (comando === "treino") saida = { ficha: montarTreino((await lerEntrada(arg)) as EntradaTreino, TREINO), aviso: AVISO };
-    else invalido('Comando desconhecido. Use "opcoes", "plano" ou "treino".', { comando });
+    else if (comando === "cardapio") saida = cardapio((await lerEntrada(arg)) as EntradaCardapio);
+    else if (comando === "alimentos") saida = alimentos((await lerEntrada(arg)) as { busca: string });
+    else if (comando === "porcao") saida = porcao((await lerEntrada(arg)) as { id: number });
+    else invalido('Comando desconhecido. Use "opcoes", "plano", "cardapio", "alimentos", "porcao" ou "treino".', { comando });
     process.stdout.write(JSON.stringify(saida, null, 2) + "\n");
   } catch (erro) {
     const e = erro instanceof ErroMotor ? { codigo: erro.codigo, mensagem: erro.message, detalhes: erro.detalhes } : { codigo: "ERRO", mensagem: String(erro) };

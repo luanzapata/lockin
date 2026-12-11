@@ -1,6 +1,6 @@
 ---
 name: lockin
-description: Calorie and workout planner with a deterministic engine (no AI math). Computes basal metabolic rate (Mifflin-St Jeor or Katch-McArdle), daily energy expenditure from a 24-hour routine (Compendium of Physical Activities 2024), a daily calorie target to lose, maintain or gain weight, a safety traffic light, protein/fat/carb targets and water, and builds a gym or home workout plan by ACSM rules. Use when the user asks how many calories to eat, wants a diet target to lose or gain weight by a date or pace, asks for their TDEE or BMR, or wants a beginner-to-advanced workout split. A mandatory health screening runs first and unsafe goals are refused.
+description: Brazilian diet and workout planner with a deterministic engine (no AI math). Computes BMR (Mifflin-St Jeor or Katch-McArdle), daily energy expenditure from a 24-hour routine (Compendium of Physical Activities 2024), a daily calorie target to lose, maintain or gain weight with a safety traffic light, protein/fat/carb and water targets, a full day menu of Brazilian foods in household measures (TACO, IBGE, TBCA; vegetarian, vegan and allergy options), calories of any food portion, and a gym or home workout plan by ACSM rules. Use when the user asks how many calories to eat, wants a diet or meal plan to lose or gain weight, asks the calories of a food, asks for their TDEE or BMR, or wants a workout split. A mandatory health screening runs first and unsafe goals are refused.
 license: Proprietary, use only. See LICENSE.md.
 ---
 
@@ -13,10 +13,15 @@ Requires Node.js 20 or newer. No network access, no API keys, no data leaves the
 ## Commands
 
 ```
-node scripts/lockin.mjs opcoes            # valid codes for routine, activities and workouts
-node scripts/lockin.mjs plano '<json>'    # calorie plan (JSON can also come on stdin)
-node scripts/lockin.mjs treino '<json>'   # workout plan
+node scripts/lockin.mjs opcoes              # valid codes for routine, activities, diet and workouts
+node scripts/lockin.mjs plano '<json>'      # calorie plan (JSON can also come on stdin)
+node scripts/lockin.mjs cardapio '<json>'   # calorie plan + a full day menu
+node scripts/lockin.mjs alimentos '<json>'  # search foods: { "busca": "feijão" }
+node scripts/lockin.mjs porcao '<json>'     # one portion: { "id": 567, "gramas": 150 } or { "id": 567, "medidas": 2 }
+node scripts/lockin.mjs treino '<json>'     # workout plan
 ```
+
+On Windows PowerShell, quoting JSON on the command line is fragile: pipe it on stdin instead (`'<json>' | node scripts/lockin.mjs plano`).
 
 Paths are relative to this skill's folder. Field names and messages are in Portuguese (the app is Brazilian); translate them for the user in your answer.
 
@@ -64,6 +69,23 @@ Example:
 - `macros` (grams per day) and `aguaMl` (ml per day).
 - Always end with the `aviso` text, translated.
 
+## Day menu
+
+Use `cardapio` with the same JSON as `plano` plus `dieta`:
+
+```json
+"dieta": { "refeicoesPorDia": 4, "estilo": "tudo", "restricoes": ["porco", "leite"], "outrasOpcoes": [0, 1, 0, 0] }
+```
+
+- `refeicoesPorDia`, `estilo` (eat everything, vegetarian, vegan) and `restricoes` (allergies or foods the user does not eat) come from `opcoes` → `dieta`. Ask about allergies before building a menu.
+- `outrasOpcoes` (optional): per meal, how many times the user asked for different options.
+- The calorie and protein targets come from the plan itself; you never pass them. If the plan is refused or blocked, there is no menu.
+- Each meal returns 3 options with portions in household measures (spoons, ladles, slices) and grams, plus calories and macros. Show the household measure first.
+
+## Foods and portions
+
+`alimentos` searches the same everyday list the app uses (Brazilian names; values per 100 g, plus the household measure when there is one). Then `porcao` gives calories and macros for an amount in grams or in household measures. Use these to answer "how many calories in…" questions and to swap a menu item for another of similar calories; do not estimate food values yourself.
+
 ## Workout plan
 
 ```json
@@ -75,3 +97,7 @@ Days are 0 = Monday … 6 = Sunday. `local`, `nivel`, `divisao` and the optional
 ## Tone
 
 Neutral. No scolding, no exaggerated praise, never suggest exercising more in order to eat more, and no medical advice.
+
+## Data sources
+
+Foods: TACO 4th edition (NEPA/UNICAMP, 2011), IBGE POF 2008-2009 (prepared dishes and household measures), TBCA (FoRC/USP) and manufacturers' labels for branded products. Activities: Compendium of Physical Activities 2024. Workouts: ACSM guidelines. Protein: ISSN. Water: EFSA. Brand names identify products only; no brand endorses this skill.
