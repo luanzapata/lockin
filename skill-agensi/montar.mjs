@@ -21,7 +21,7 @@ const alimentosVirtuais = {
   name: "lockin-alimentos",
   setup(b) {
     b.onResolve({ filter: /^lockin:alimentos$/ }, () => ({ path: "lockin:alimentos", namespace: "lockin" }));
-    b.onLoad({ filter: /.*/, namespace: "lockin" }, () => ({
+    b.onLoad({ filter: /^lockin:alimentos$/, namespace: "lockin" }, () => ({
       contents: `export const taco = ${readFileSync(tacoArq, "utf8")};\n` +
         `export const pof = ${existsSync(pofArq) ? readFileSync(pofArq, "utf8") : "null"};\n`,
       loader: "js",
@@ -29,8 +29,21 @@ const alimentosVirtuais = {
   },
 };
 
+// A TBCA (USP) não pode ir num produto pago: licença CC BY-NC-ND 4.0, sem uso comercial nem reprodução.
+// O servicos/tbca.ts vira um módulo vazio, para os dados dela nem entrarem no arquivo da skill.
+const semTbca = {
+  name: "sem-tbca",
+  setup(b) {
+    b.onResolve({ filter: /(^|\/)tbca$/ }, () => ({ path: "sem-tbca", namespace: "lockin" }));
+    b.onLoad({ filter: /^sem-tbca$/, namespace: "lockin" }, () => ({
+      contents: "export const alimentosDaTbca = () => []; export const medidasDaTbca = () => ({});",
+      loader: "js",
+    }));
+  },
+};
+
 await build({
-  plugins: [alimentosVirtuais],
+  plugins: [semTbca, alimentosVirtuais],
   entryPoints: [`${aqui}fonte/cli.ts`],
   outfile: `${pacote}/scripts/lockin.mjs`,
   bundle: true,

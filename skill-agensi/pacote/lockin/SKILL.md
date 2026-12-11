@@ -1,6 +1,6 @@
 ---
 name: lockin
-description: Brazilian diet and workout planner with a deterministic engine (no AI math). Computes BMR (Mifflin-St Jeor or Katch-McArdle), daily energy expenditure from a 24-hour routine (Compendium of Physical Activities 2024), a daily calorie target to lose, maintain or gain weight with a safety traffic light, protein/fat/carb and water targets, a full day menu of Brazilian foods in household measures (TACO, IBGE, TBCA; vegetarian, vegan and allergy options), calories of any food portion, and a gym or home workout plan by ACSM rules. Use when the user asks how many calories to eat, wants a diet or meal plan to lose or gain weight, asks the calories of a food, asks for their TDEE or BMR, or wants a workout split. A mandatory health screening runs first and unsafe goals are refused.
+description: Brazilian diet and workout planner with a deterministic engine (no AI math). Computes BMR (Mifflin-St Jeor or Katch-McArdle), daily energy expenditure from a 24-hour routine (Compendium of Physical Activities 2024), a daily calorie target to lose, maintain or gain weight with a safety traffic light, protein/fat/carb and water targets, a full day menu of Brazilian foods in household measures (TACO and IBGE tables; vegetarian, vegan and allergy options), calories of any food portion, and a gym or home workout plan by ACSM rules. Use when the user asks how many calories to eat, wants a diet or meal plan to lose or gain weight, asks the calories of a food, asks for their TDEE or BMR, or wants a workout split. Accepts metric or imperial units (lb, ft/in, oz). A mandatory health screening runs first and unsafe goals are refused.
 license: Proprietary, use only. See LICENSE.md.
 ---
 
@@ -17,7 +17,7 @@ node scripts/lockin.mjs opcoes              # valid codes for routine, activitie
 node scripts/lockin.mjs plano '<json>'      # calorie plan (JSON can also come on stdin)
 node scripts/lockin.mjs cardapio '<json>'   # calorie plan + a full day menu
 node scripts/lockin.mjs alimentos '<json>'  # search foods: { "busca": "feijão" }
-node scripts/lockin.mjs porcao '<json>'     # one portion: { "id": 567, "gramas": 150 } or { "id": 567, "medidas": 2 }
+node scripts/lockin.mjs porcao '<json>'     # one portion: { "id": 567, "gramas": 150 }, { "id": 567, "oz": 5 } or { "id": 567, "medidas": 2 }
 node scripts/lockin.mjs treino '<json>'     # workout plan
 ```
 
@@ -41,12 +41,12 @@ Pass the answers in `triagem` (booleans) and `idade`. **Never assume or fill the
 Run `opcoes` to see the valid codes, then ask:
 
 - `sexo`: `"masculino"` or `"feminino"` (exactly these words; translate from the user's answer).
-- `pesoKg`, `alturaCm`.
+- Weight and height in the user's own units: `pesoKg` and `alturaCm`, **or** `pesoLb` and `alturaPes` + `alturaPol` (feet and inches). Same for the target: `pesoAlvoKg` or `pesoAlvoLb`. Pass exactly what the user said; **never convert units yourself**. When imperial units are used, every weight in the result also comes in pounds (`...Lb`, `lbPorSemana`) and water in US fluid ounces (`aguaOzFluidas`).
 - Optional `gordura`: `{ "percentual": 22, "metodo": "<one of metodosGorduraConfiaveis>" }` only if measured by one of those methods.
 - `rotina`: `sonoHoras`, `trabalho` (code from `rotina.trabalhos`, or `null`), `trabalhoHoras`, `deslocamento` (code from `rotina.deslocamentos`, or `null`), `deslocamentoMinutos` (round trip), `tarefasMinutos` (housework).
 - `treinos` (optional): `[{ "codigo": "<activity code>", "minutos": 60, "vezesPorSemana": 4 }]`. Gym strength training is `02054`.
 - `objetivo`: `"emagrecer"` (lose), `"manter"` (maintain / recomposition) or `"ganhar"` (gain).
-  - lose: `pesoAlvoKg` and either `dataAlvo` (`"AAAA-MM-DD"`) or `ritmo` (`{ "unidade": "kg" | "percentual", "valor": 0.5 }` per week).
+  - lose: `pesoAlvoKg` and either `dataAlvo` (`"AAAA-MM-DD"`) or `ritmo` (`{ "unidade": "kg" | "lb" | "percentual", "valor": 0.5 }` per week).
   - gain: `pesoAlvoKg` and `ritmoGanho` (`"devagar"` or `"rapido"`).
 
 Example:
@@ -65,7 +65,7 @@ Example:
 
 - `metaDiariaKcal` is the daily calorie target; `gastoDoDiaKcal` the estimated daily expenditure; `basal.kcal` the BMR.
 - `plano.semaforo`: `verde` (safe pace), `amarelo` (aggressive but allowed). Mention yellow plainly.
-- `"bloqueado": true`: the goal is unsafe (too fast, below the calorie floor, target BMI under 18.5, or gain target in obesity range). **Do not offer the original goal or a workaround.** Present what the script returned instead, such as `dataPossivelMaisCedo` and `metaComLimiteSeguroKcal`, or `pesoMinimoKg`.
+- `"bloqueado": true`: the goal is unsafe (too fast, below the calorie floor, target BMI under 18.5, or gain target in obesity range). **Do not offer the original goal or a workaround.** Present what the script returned instead, such as `dataPossivelMaisCedo` and `metaComLimiteSeguroKcal`, or `pesoMinimoKg` / `pesoMinimoLb`.
 - `macros` (grams per day) and `aguaMl` (ml per day).
 - Always end with the `aviso` text, translated.
 
@@ -84,7 +84,7 @@ Use `cardapio` with the same JSON as `plano` plus `dieta`:
 
 ## Foods and portions
 
-`alimentos` searches the same everyday list the app uses (Brazilian names; values per 100 g, plus the household measure when there is one). Then `porcao` gives calories and macros for an amount in grams or in household measures. Use these to answer "how many calories in…" questions and to swap a menu item for another of similar calories; do not estimate food values yourself.
+Food names are in Brazilian Portuguese (search in Portuguese, e.g. "frango" for chicken; translate them for the user). `alimentos` searches the same everyday list the app uses (Brazilian names; values per 100 g, plus the household measure when there is one). Then `porcao` gives calories and macros for an amount in grams or in household measures. Use these to answer "how many calories in…" questions and to swap a menu item for another of similar calories; do not estimate food values yourself.
 
 ## Workout plan
 
@@ -100,4 +100,4 @@ Neutral. No scolding, no exaggerated praise, never suggest exercising more in or
 
 ## Data sources
 
-Foods: TACO 4th edition (NEPA/UNICAMP, 2011), IBGE POF 2008-2009 (prepared dishes and household measures), TBCA (FoRC/USP) and manufacturers' labels for branded products. Activities: Compendium of Physical Activities 2024. Workouts: ACSM guidelines. Protein: ISSN. Water: EFSA. Brand names identify products only; no brand endorses this skill.
+Foods: TACO 4th edition (NEPA/UNICAMP, 2011), IBGE POF 2008-2009 (prepared dishes and household measures) and manufacturers' labels for branded products. Activities: Compendium of Physical Activities 2024. Workouts: ACSM guidelines. Protein: ISSN. Water: EFSA. Brand names identify products only; no brand endorses this skill.
