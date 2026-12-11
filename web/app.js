@@ -5,7 +5,6 @@ import { telaDia, telaPainel } from "./dia.js";
 import { telaPerfil } from "./perfil.js";
 import { telaResumos } from "./resumos.js";
 import { api, html } from "./ui.js";
-import { icone } from "./pixel.js";
 
 const conteudo = document.getElementById("conteudo");
 let estado = null;
@@ -36,50 +35,28 @@ const telas = {
   "/rotina": () => telaPlano(conteudo, "rotina"),
 };
 
-// Decisão 134: a primeira tela, no estilo da capa da skill. À esquerda, o que o lockin faz; à direita, as etapas
-// do cadastro como um menu de RPG, com a etapa atual marcada pela seta. Sem números de exemplo: a pessoa ainda não
-// tem plano, e a tela não inventa um.
+// Decisões 134 e 135: a primeira tela, limpa. Uma coluna só: título, uma frase, a barra das 7 etapas do cadastro
+// (com a etapa atual, para quem volta) e o botão. Sem números de exemplo: a pessoa ainda não tem plano.
 const ETAPAS_CADASTRO = [
-  ["corpo", "Corpo", "peso, altura e idade", "balanca"],
-  ["triagem", "Saúde", "perguntas rápidas de segurança", "bandeira"],
-  ["meta", "Meta", "emagrecer, definir ou ganhar massa", "bandeira"],
-  ["rotina", "Rotina", "sono, trabalho e deslocamento", "calendario"],
-  ["treinos", "Treinos", "o que você faz na semana", "haltere"],
-  ["alimentacao", "Alimentação", "o lockin monta a dieta, ou você usa a sua", "prato"],
-  ["revisao", "Revisão", "confere tudo antes de salvar", "moeda"],
+  ["corpo", "Corpo"], ["triagem", "Saúde"], ["meta", "Meta"], ["rotina", "Rotina"],
+  ["treinos", "Treinos"], ["alimentacao", "Alimentação"], ["revisao", "Revisão"],
 ];
 
 function telaBoasVindas() {
   const atual = Math.max(ETAPAS_CADASTRO.findIndex(([c]) => c === estado.etapaCadastro), 0);
   const comecou = atual > 0;
-  const passos = ETAPAS_CADASTRO.map(([, nome, descricao, desenho], i) => {
-    const marca = i < atual ? "feito" : i === atual ? "atual" : "";
-    return html`<li class="${marca}">
-      <span class="bv-seta" aria-hidden="true">${i < atual ? "✓" : i === atual ? "▶" : ""}</span>
-      ${icone(desenho, 18)}
-      <span><strong>${nome}</strong><small>${descricao}</small></span>
-    </li>`;
-  });
+  const barra = ETAPAS_CADASTRO.map((_, i) => html`<span class="${i < atual ? "feito" : i === atual ? "atual" : ""}"></span>`);
   conteudo.innerHTML = html`
     <section class="boas-vindas">
-      <div class="bv-texto">
-        <p class="bv-chamada">${comecou ? "Bem-vindo de volta" : "Bem-vindo ao lockin"}</p>
-        <h1 class="bv-titulo">Sua dieta e seu treino, <em>calculados</em>, não chutados.</h1>
-        <p class="bv-sub">O lockin calcula quanto você gasta por dia, quanto comer para chegar à sua meta e se o
-        ritmo é seguro. Depois, monta junto com você o cardápio e o treino.</p>
-        <ul class="bv-lista">
-          <li>Antes de qualquer número, umas perguntas de saúde para ver se um plano é seguro para você</li>
-          <li>Comida brasileira em medidas de casa: colher, concha, fatia</li>
-          <li>Treino montado pelas regras do ACSM, do jeito que cabe na sua semana</li>
-          <li>Seus dados ficam só neste aparelho</li>
-        </ul>
-        <a class="botao bv-botao" href="#/cadastro">${comecou ? "Continuar o cadastro" : "Começar o cadastro"}</a>
-      </div>
-      <aside class="cartao bv-etapas">
-        <h2>${comecou ? "Onde você parou" : "Como vai ser"}</h2>
-        <ol>${passos}</ol>
-        <p class="suave">O progresso fica salvo: dá para parar e continuar depois.</p>
-      </aside>
+      <p class="bv-chamada">${comecou ? "Bem-vindo de volta" : "Bem-vindo ao lockin"}</p>
+      <h1 class="bv-titulo">Sua dieta e seu treino, <em>calculados</em>.</h1>
+      <p class="bv-sub">Responda algumas perguntas e o lockin monta sua meta de calorias, seu cardápio e seu treino.</p>
+      <div class="bv-barra" aria-hidden="true">${barra}</div>
+      <p class="bv-etapa">${comecou
+        ? `Etapa ${atual + 1} de ${ETAPAS_CADASTRO.length}: ${ETAPAS_CADASTRO[atual][1]}`
+        : `${ETAPAS_CADASTRO.length} etapas curtas · o progresso fica salvo`}</p>
+      <a class="botao bv-botao" href="#/cadastro">${comecou ? "Continuar" : "Começar"}</a>
+      <p class="bv-rodape">Seus dados ficam só neste aparelho.</p>
     </section>`;
 }
 

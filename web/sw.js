@@ -2,7 +2,7 @@
 // Estratégia "rede primeiro": quando há conexão, sempre pega a versão nova (as atualizações aparecem ao reabrir);
 // sem conexão, usa a última cópia guardada. As operações /api nunca são guardadas (os números vêm sempre na hora).
 // No celular (decisão 106), as fotos ficam no próprio aparelho: o pedido "api/fotos/123" é atendido daqui.
-const CACHE = "lockin-telas-v6";
+const CACHE = "lockin-telas-v7";
 // Na versão do celular, scripts/celular.mjs acrescenta o motor, o SQLite e as tabelas de alimentos (decisão 130).
 const TELAS = [
   "./", "index.html", "estilo.css", "app.js", "ui.js", "dia.js", "cadastro.js", "resumos.js", "perfil.js",
